@@ -1,11 +1,14 @@
-import { aTimeout, expect, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNode } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
-import { clickOnElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
+import type CsDropdown from '../dropdown/dropdown.js';
+import type CsTooltip from '../tooltip/tooltip.js';
 import type CsButton from './button.js';
 
 const variants = ['brand', 'highlight', 'information', 'success', 'neutral', 'warning', 'danger'];
@@ -219,6 +222,50 @@ describe('<cs-button>', () => {
           `);
           const link = el.shadowRoot!.querySelector('a')!;
           expect(link?.getAttribute('rel')).to.equal('1');
+        });
+
+        it('should keep the ARIA other components give it on whichever element it renders as href toggles', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="actions">Actions</cs-button>
+                <cs-dropdown-item>Archive</cs-dropdown-item>
+              </cs-dropdown>
+              <cs-tooltip for="actions">More actions</cs-tooltip>
+            </div>
+          `);
+          const button = el.querySelector<CsButton>('cs-button')!;
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+
+          /** The tooltip, the dropdown's state and nothing on the host, on the element `selector` finds. */
+          const expectWired = async (selector: string, role: string, expanded: string) => {
+            await button.updateComplete;
+            const roleElement = button.shadowRoot!.querySelector<HTMLElement>(selector)!;
+            const node = (await axNode(`#actions ${selector}`))!;
+
+            expect(node).to.include({ role, name: 'Actions' });
+            if (!isWebkit) {
+              expect(node.description).to.equal('More actions');
+            }
+            expect(roleElement.ariaDescribedByElements ?? []).to.have.members([tooltip]);
+            expect(roleElement.getAttribute('aria-haspopup')).to.equal('menu');
+            expect(roleElement.getAttribute('aria-expanded')).to.equal(expanded);
+            expect([...button.attributes].filter((attribute) => attribute.name.startsWith('aria-'))).to.be.empty;
+          };
+
+          await expectWired('button', 'button', 'false');
+
+          button.href = '#archive';
+          await expectWired('a', 'link', 'false');
+
+          const shown = oneEvent(dropdown, 'cs-after-show');
+          dropdown.open = true;
+          await shown;
+          await expectWired('a', 'link', 'true');
+
+          button.removeAttribute('href');
+          await expectWired('button', 'button', 'true');
         });
       });
 

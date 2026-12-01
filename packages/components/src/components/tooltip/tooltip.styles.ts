@@ -14,6 +14,12 @@ export default css`
     white-space: normal;
   }
 
+  /* Out of the accessibility tree and the reading order while closed. An element that is itself hidden still lends its
+     text to the anchor that references it, where a shown one with hidden content lends nothing. */
+  :host(:not(:state(visible))) {
+    display: none;
+  }
+
   .tooltip {
     /* The border color defaults to the background, and the arrow shares both with the body, so each default is
        written once here. Prefixed because this element is a <cs-popup>, whose own tree inherits them. */

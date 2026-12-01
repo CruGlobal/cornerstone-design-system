@@ -2,11 +2,12 @@ import { aTimeout, expect, nextFrame, oneEvent, waitUntil } from '@open-wc/testi
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNode } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { clientFixture, fixtures } from '../../internal/test/fixture.js';
-import { moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import { isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
 
@@ -60,6 +61,36 @@ describe('<cs-dropdown>', () => {
           const nativeButton = trigger.shadowRoot!.querySelector('[part~="button"]')!;
 
           expect(nativeButton.getAttribute('aria-expanded')).to.equal('true');
+        });
+
+        it('should put its state on a cs-button trigger, open and closed, and write nothing on the trigger host', async () => {
+          const el = await fixture<CsDropdown>(html`
+            <cs-dropdown>
+              <cs-button slot="trigger" id="trigger">Dropdown</cs-button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+          `);
+          const trigger = el.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('#trigger')!;
+          const hostAria = () => [...trigger.attributes].filter((attribute) => attribute.name.startsWith('aria-'));
+          await trigger.updateComplete;
+
+          let node = (await axNode('#trigger [part~="button"]'))!;
+          const roleElement = trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          expect(node).to.include({ role: 'button', name: 'Dropdown', haspopup: 'menu' });
+          expect(roleElement.getAttribute('aria-expanded')).to.equal('false');
+          expect(hostAria()).to.be.empty;
+
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await shown;
+
+          node = (await axNode('#trigger [part~="button"]'))!;
+          // WebKit's snapshot never reports `expanded`, so there the attribute alone is checked.
+          if (!isWebkit) {
+            expect(node.expanded).to.be.true;
+          }
+          expect(roleElement.getAttribute('aria-expanded')).to.equal('true');
+          expect(hostAria()).to.be.empty;
         });
 
         it('should have role="menu" on the menu container', async () => {

@@ -10,6 +10,7 @@ import { CsSelectEvent } from '../../events/select.js';
 import { CsShowEvent } from '../../events/show.js';
 import { activeElements, getDeepestActiveElement } from '../../internal/active-elements.js';
 import { animateWithClass } from '../../internal/animate.js';
+import { ariaContractOf } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
@@ -550,8 +551,8 @@ export default class CsDropdown extends CornerstoneElement {
     const hasSubmenu = items.some((item) => item.hasSubmenu);
 
     items.forEach((item, index) => {
-      item.setAttribute('aria-posinset', String(index + 1));
-      item.setAttribute('aria-setsize', String(items.length));
+      item.setAriaState('aria-posinset', String(index + 1));
+      item.setAriaState('aria-setsize', String(items.length));
       item.active = index === 0;
       item.checkboxAdjacent = hasCheckbox;
       item.submenuAdjacent = hasSubmenu;
@@ -766,29 +767,32 @@ export default class CsDropdown extends CornerstoneElement {
     }
   }
 
-  /** Syncs aria attributes on the slotted trigger element and the menu based on the dropdown's current state */
+  /**
+   * Syncs aria attributes on the slotted trigger element and the menu based on the dropdown's current state. A trigger
+   * that wraps its role element, such as `<cs-button>`, takes them through its ARIA contract; any other trigger takes
+   * them on itself.
+   */
   private async syncAriaAttributes() {
     const trigger = this.getTrigger();
-    let nativeButton: HTMLButtonElement | undefined;
 
     if (!trigger) {
       return;
     }
 
-    if (trigger.localName === 'cs-button') {
-      await customElements.whenDefined('cs-button');
-      await (trigger as CsButton).updateComplete;
-      nativeButton = trigger.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
+    const contract = await ariaContractOf(trigger);
+    const expanded = this.open ? 'true' : 'false';
+
+    if (contract) {
+      contract.setAriaState('aria-haspopup', 'menu');
+      contract.setAriaState('aria-expanded', expanded);
     } else {
-      nativeButton = trigger as HTMLButtonElement;
-    }
+      if (!trigger.hasAttribute('id')) {
+        trigger.setAttribute('id', uniqueId('cs-dropdown-trigger-'));
+      }
 
-    if (!nativeButton.hasAttribute('id')) {
-      nativeButton.setAttribute('id', uniqueId('cs-dropdown-trigger-'));
+      trigger.setAttribute('aria-haspopup', 'menu');
+      trigger.setAttribute('aria-expanded', expanded);
     }
-
-    nativeButton.setAttribute('aria-haspopup', 'menu');
-    nativeButton.setAttribute('aria-expanded', this.open ? 'true' : 'false');
 
     this.menu?.setAttribute('aria-expanded', 'false');
   }

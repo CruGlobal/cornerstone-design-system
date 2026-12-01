@@ -6,6 +6,7 @@ import { CsAfterShowEvent } from '../../events/after-show.js';
 import { CsHideEvent } from '../../events/hide.js';
 import { CsShowEvent } from '../../events/show.js';
 import { animateWithClass } from '../../internal/animate.js';
+import { ariaContractOf, hasAriaContract } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
@@ -34,6 +35,10 @@ import styles from './tooltip.styles.js';
  * @csspart tooltip__popup - The popup's exported `popup` part. Use this to target the tooltip's popup container.
  * @csspart tooltip__arrow - The popup's exported `arrow` part. Use this to target the tooltip's arrow.
  * @csspart body - The tooltip's body where its content is rendered.
+ *
+ * @cssstate visible - Applied while the tooltip is on screen, from the start of its show animation to the end of its
+ *  hide animation. The tooltip is hidden at all other times, so it is out of the accessibility tree while its text
+ *  still describes its anchor.
  *
  * @cssproperty [--cs-tooltip-max-width=30ch] - The maximum width of the tooltip before its content will wrap.
  * @cssproperty [--cs-tooltip-arrow-size=0.375rem] - The size of the arrow. Set it to `0` to remove the arrow.
@@ -172,7 +177,7 @@ export default class CsTooltip extends CornerstoneElement {
     this.eventController.abort();
 
     if (this.anchor) {
-      this.removeFromAriaLabelledBy(this.anchor, this.id);
+      this.stopDescribingAnchor(this.anchor);
     }
   }
 
@@ -181,6 +186,7 @@ export default class CsTooltip extends CornerstoneElement {
 
     // If the tooltip is visible on init, update its position
     if (this.open) {
+      this.customStates.set('visible', true);
       this.popup.active = true;
       this.popup.reposition();
     }
@@ -254,31 +260,53 @@ export default class CsTooltip extends CornerstoneElement {
     return triggers.includes(triggerType);
   }
 
-  /** Adds the tooltip ID to the aria-labelledby attribute */
-  private addToAriaLabelledBy(element: Element, id: string) {
-    const currentLabel = element.getAttribute('aria-labelledby') || '';
-    const labels = currentLabel.split(/\s+/).filter(Boolean);
+  /**
+   * Adds the tooltip to its anchor's description, never its name, which would replace the anchor's visible label
+   * (#230). A `cs-*` control that wraps the element owning its role takes it through its ARIA contract. A `cs-*` host
+   * with neither a contract nor a role of its own wraps the element that owns its role, so ARIA written on the host
+   * would describe only a generic wrapper, and the tooltip leaves it alone. Anything else, a native element or a `cs-*`
+   * host that owns its role, takes the tooltip's id in `aria-describedby`.
+   */
+  private async describeAnchor(anchor: Element) {
+    const isLibraryElement = anchor.localName.startsWith('cs-');
+    const contract = await ariaContractOf(anchor);
 
-    // Only add if not already present
-    if (!labels.includes(id)) {
-      labels.push(id);
-      element.setAttribute('aria-labelledby', labels.join(' '));
+    // A `cs-*` host's role is set during its update.
+    if (!contract && isLibraryElement) {
+      await (anchor as CornerstoneElement).updateComplete;
+    }
+
+    // Retargeted or removed while the anchor was being defined or updated.
+    if (anchor !== this.anchor || !this.isConnected) {
+      return;
+    }
+
+    if (contract) {
+      contract.addAriaRelation('aria-describedby', this);
+    } else if (!isLibraryElement || anchor.hasAttribute('role')) {
+      const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+      if (!ids.includes(this.id)) {
+        anchor.setAttribute('aria-describedby', [...ids, this.id].join(' '));
+      }
     }
   }
 
-  /** Removes the tooltip ID from the aria-labelledby attribute */
-  private removeFromAriaLabelledBy(element: Element, id: string) {
-    const currentLabel = element.getAttribute('aria-labelledby') || '';
-    const labels = currentLabel.split(/\s+/).filter(Boolean);
+  private stopDescribingAnchor(anchor: Element) {
+    if (hasAriaContract(anchor)) {
+      anchor.removeAriaRelation('aria-describedby', this);
+      return;
+    }
 
-    // Remove the ID
-    const filteredLabels = labels.filter((label) => label !== id);
+    const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+    if (!ids.includes(this.id)) {
+      return;
+    }
 
-    if (filteredLabels.length > 0) {
-      element.setAttribute('aria-labelledby', filteredLabels.join(' '));
+    const others = ids.filter((id) => id !== this.id);
+    if (others.length > 0) {
+      anchor.setAttribute('aria-describedby', others.join(' '));
     } else {
-      // Remove the attribute if empty
-      element.removeAttribute('aria-labelledby');
+      anchor.removeAttribute('aria-describedby');
     }
   }
 
@@ -318,6 +346,7 @@ export default class CsTooltip extends CornerstoneElement {
         this.addOpenListeners();
       }
 
+      this.customStates.set('visible', true);
       this.body.hidden = false;
       this.popup.active = true;
       await animateWithClass(this.popup.popup, 'show-with-scale');
@@ -351,6 +380,7 @@ export default class CsTooltip extends CornerstoneElement {
 
       this.popup.active = false;
       this.body.hidden = true;
+      this.customStates.set('visible', false);
 
       this.dispatchEvent(new CsAfterHideEvent());
     }
@@ -374,14 +404,7 @@ export default class CsTooltip extends CornerstoneElement {
     const { signal } = this.eventController;
 
     if (newAnchor) {
-      /**
-       * We use `aria-labelledby` because it seems to have the most consistent screen reader experience.
-       * Particularly for our "special" focusable elements like `<cs-button>`, `<cs-input>` etc.
-       * aria-describedby usually in some screen readers is required to be on the actually focusable element,
-       * whereas with `aria-labelledby` it'll still read on first focus. The APG does and WAI-ARIA does recommend aria-describedby
-       * so perhaps once we have cross-root aria, we can revisit this decision.
-       */
-      this.addToAriaLabelledBy(newAnchor, this.id);
+      void this.describeAnchor(newAnchor);
 
       newAnchor.addEventListener('blur', this.handleBlur, { capture: true, signal });
       newAnchor.addEventListener('focus', this.handleFocus, { capture: true, signal });
@@ -391,7 +414,7 @@ export default class CsTooltip extends CornerstoneElement {
     }
 
     if (oldAnchor) {
-      this.removeFromAriaLabelledBy(oldAnchor, this.id);
+      this.stopDescribingAnchor(oldAnchor);
       oldAnchor.removeEventListener('blur', this.handleBlur, { capture: true });
       oldAnchor.removeEventListener('focus', this.handleFocus, { capture: true });
       oldAnchor.removeEventListener('click', this.handleClick);
