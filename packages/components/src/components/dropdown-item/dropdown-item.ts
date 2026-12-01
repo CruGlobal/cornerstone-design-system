@@ -2,12 +2,7 @@ import type { PropertyValues } from 'lit';
 import { html } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { animateWithClass } from '../../internal/animate.js';
-import {
-  type AriaContract,
-  AriaContractController,
-  type AriaRelation,
-  type AriaState,
-} from '../../internal/aria-contract.js';
+import { type AriaContract, AriaContractController, type AriaState } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { HasSlotController } from '../../internal/slot.js';
@@ -44,11 +39,13 @@ import styles from './dropdown-item.styles.js';
  * @cssproperty [--cs-hide-duration=var(--cs-transition-fast)] - The duration of the submenu's hide animation.
  */
 @customElement('cs-dropdown-item')
-export default class CsDropdownItem extends CornerstoneElement implements AriaContract {
+export default class CsDropdownItem extends CornerstoneElement implements Pick<AriaContract, 'setAriaState'> {
   static css = styles;
 
   private readonly hasSlotController = new HasSlotController(this, '[default]', 'start', 'end');
-  // The host owns the menu item role today. A link item (#179) will move it to an inner `<a>`.
+  // The host owns the menu item role today, so ARIA relationships land on it like on any element, and a tooltip takes
+  // the plain `aria-describedby` path. Only the states its dropdown sets go through the contract, so a link item (#179)
+  // can move them to an inner `<a>`.
   private readonly ariaContract = new AriaContractController(this, () => this);
 
   // The submenu's show or hide in progress, so `openSubmenu()` and `closeSubmenu()` can resolve once it settles.
@@ -177,16 +174,6 @@ export default class CsDropdownItem extends CornerstoneElement implements AriaCo
   /** Update the has-submenu custom state */
   private updateHasSubmenuState() {
     this.customStates.set('has-submenu', this.hasSubmenu);
-  }
-
-  /** @internal Part of `AriaContract`, for other Cornerstone components. */
-  addAriaRelation(relation: AriaRelation, element: Element) {
-    this.ariaContract.addRelation(relation, element);
-  }
-
-  /** @internal Part of `AriaContract`, for other Cornerstone components. */
-  removeAriaRelation(relation: AriaRelation, element: Element) {
-    this.ariaContract.removeRelation(relation, element);
   }
 
   /** @internal Part of `AriaContract`, for other Cornerstone components. */

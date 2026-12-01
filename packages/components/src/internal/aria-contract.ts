@@ -29,9 +29,12 @@ export interface AriaContract {
   setAriaState(state: AriaState, value: string | null): void;
 }
 
-/** @internal Whether an element implements `AriaContract` now. A `cs-*` element has no methods until it is defined. */
+/**
+ * @internal Whether an element implements all of `AriaContract` now. A `cs-*` element has no methods until it is
+ * defined. `cs-dropdown-item` takes only `setAriaState` from its dropdown, so it is not one.
+ */
 export function hasAriaContract(element: Element): element is Element & AriaContract {
-  return 'addAriaRelation' in element;
+  return 'addAriaRelation' in element && 'removeAriaRelation' in element && 'setAriaState' in element;
 }
 
 /**
