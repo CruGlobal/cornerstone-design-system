@@ -8,6 +8,7 @@ import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { clientFixture, fixtures } from '../../internal/test/fixture.js';
 import { isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import type CsButton from '../button/button.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
 
@@ -91,6 +92,56 @@ describe('<cs-dropdown>', () => {
           }
           expect(roleElement.getAttribute('aria-expanded')).to.equal('true');
           expect(hostAria()).to.be.empty;
+        });
+
+        it('should take its popup state back from a cs-button that leaves the trigger slot', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          el.append(trigger);
+          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+
+          // A later render must not put them back.
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().hasAttribute('aria-haspopup')).to.be.false;
+          expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+          expect(await axNodeInTree('#trigger [part~="button"]')).to.not.have.property('haspopup');
+        });
+
+        it('should take its popup state back when it leaves the page, and give it again when it returns', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          dropdown.remove();
+          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().hasAttribute('aria-haspopup')).to.be.false;
+          expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+
+          el.append(dropdown);
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
         });
 
         it('should have role="menu" on the menu container', async () => {

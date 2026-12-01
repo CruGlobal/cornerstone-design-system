@@ -10,7 +10,7 @@ import { CsSelectEvent } from '../../events/select.js';
 import { CsShowEvent } from '../../events/show.js';
 import { activeElements, getDeepestActiveElement } from '../../internal/active-elements.js';
 import { animateWithClass } from '../../internal/animate.js';
-import { ariaContractOf } from '../../internal/aria-contract.js';
+import { type AriaContract, ariaContractOf } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
@@ -61,6 +61,9 @@ export default class CsDropdown extends CornerstoneElement {
   private userTypedQuery = '';
   private userTypedTimeout: ReturnType<typeof setTimeout>;
   private openSubmenuStack: CsDropdownItem[] = [];
+  // The trigger that took the popup states through its ARIA contract. The contract keeps them, so they are cleared
+  // when it leaves the slot or the dropdown leaves the page.
+  private contractTrigger: AriaContract | null = null;
 
   @query('slot:not([name])') defaultSlot: HTMLSlotElement;
   @query('#menu') private menu: HTMLDivElement;
@@ -96,8 +99,18 @@ export default class CsDropdown extends CornerstoneElement {
   /** The offset of the dropdown menu along its trigger. */
   @property({ type: Number }) skidding = 0;
 
+  connectedCallback() {
+    super.connectedCallback();
+
+    // Moved in the DOM: give the trigger back the states disconnecting took away. No slot changes on a move.
+    if (this.hasUpdated) {
+      void this.syncAriaAttributes();
+    }
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.releaseContractTrigger();
     clearInterval(this.userTypedTimeout);
     this.closeAllSubmenus();
 
@@ -774,17 +787,23 @@ export default class CsDropdown extends CornerstoneElement {
    */
   private async syncAriaAttributes() {
     const trigger = this.getTrigger();
+    const contract = trigger ? await ariaContractOf(trigger) : null;
 
-    if (!trigger) {
+    // The trigger was replaced or removed.
+    if (this.contractTrigger !== contract) {
+      this.releaseContractTrigger();
+    }
+
+    if (!trigger || !this.isConnected) {
       return;
     }
 
-    const contract = await ariaContractOf(trigger);
     const expanded = this.open ? 'true' : 'false';
 
     if (contract) {
       contract.setAriaState('aria-haspopup', 'menu');
       contract.setAriaState('aria-expanded', expanded);
+      this.contractTrigger = contract;
     } else {
       if (!trigger.hasAttribute('id')) {
         trigger.setAttribute('id', uniqueId('cs-dropdown-trigger-'));
@@ -795,6 +814,13 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     this.menu?.setAttribute('aria-expanded', 'false');
+  }
+
+  /** Clears the popup states from the last trigger that took them through its ARIA contract. */
+  private releaseContractTrigger() {
+    this.contractTrigger?.setAriaState('aria-haspopup', null);
+    this.contractTrigger?.setAriaState('aria-expanded', null);
+    this.contractTrigger = null;
   }
 
   render() {
