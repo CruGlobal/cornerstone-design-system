@@ -137,8 +137,11 @@ restoration target for anything that closes or removes itself. No component has 
 (`formAssociated` plus `ElementInternals.setFormValue()`), `<label for>` (the component renders the label in the
 same shadow root as the input), and radio grouping by `name` (the group owner renders the inputs).
 
-**ARIA references cannot cross a shadow root.** An `aria-labelledby` or `aria-controls` IDREF resolves only
-within its own tree, so a composite widget keeps the referring and referenced nodes in one shadow root.
+**An ID reference cannot cross a shadow root.** An `aria-labelledby`, `aria-describedby` or `aria-controls` ID
+reference resolves only within its own tree, so a composite widget keeps the referring and referenced nodes in one
+shadow root. Element reflection, such as the `ariaDescribedByElements` property, can point outward, from inside a
+shadow root to an element in the page. Cornerstone uses it only inside its own components, for example to point the
+control inside a `cs-button` at its `cs-tooltip`.
 
 **`delegatesFocus` is for components whose host is a single interactive control** — a button, a text field. It
 is not for composites, where it collapses a deliberate focus model into "whatever is focusable first" and makes
@@ -147,6 +150,29 @@ is not for composites, where it collapses a deliberate focus model into "whateve
 **Focus order follows the flattened tree.** The shadow root's DOM order *is* the focus order, so it matches the
 visual order, and no focusable element is repositioned with `order`, `row-reverse` or grid placement (2.4.3,
 1.3.2).
+
+## ARIA on a `cs-*` element
+
+ARIA you put on a `cs-*` element works only when that element owns its role.
+
+**Some hosts own their role**, such as `cs-tab`, `cs-option`, `cs-radio`, `cs-rating`, `cs-tree-item`,
+`cs-dropdown-item` and a `cs-icon` with a `label`. ARIA on these works as it does on any element.
+
+**Others wrap their control**, such as `cs-button`, `cs-breadcrumb-item` and every form control except `cs-radio`
+and `cs-rating`. The real control sits inside the component's shadow root, and the host around it has no role. ARIA
+meant for the control, such as `aria-label`, `aria-describedby` or `aria-current`, stays on that wrapper and never
+reaches the control. Cornerstone does not copy it inward, because a copy either leaves the same ARIA on two elements
+or goes stale when your app changes the original. Use these instead:
+
+- **A name** comes from the content: visible text, or a `label` on a slotted `cs-icon` or `cs-avatar` when a button
+  shows only an icon. A form control takes its `label`. `cs-button` has no `label` of its own.
+- **A description** comes from `hint` on a form control, or from a [`cs-tooltip`](/components/tooltip). A tooltip
+  reaches the control inside `cs-button` and `cs-input`. On the other wrappers its text does not reach assistive
+  technology yet (see [Known gaps](#known-gaps)).
+- **`aria-current`** has no way in yet. A `current` property on `cs-button` and `cs-breadcrumb-item` is planned
+  (UIUX-213).
+- **`aria-expanded` and `aria-haspopup`** come from [`cs-dropdown`](/components/dropdown). Put the button in its
+  `trigger` slot, and the dropdown sets both on the control.
 
 ## Known gaps
 

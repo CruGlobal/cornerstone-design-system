@@ -19,7 +19,7 @@ description: "Tooltips display brief contextual information when the user hovers
 <cs-button appearance="filled" id="my-button">Hover Me</cs-button>
 ```
 
-Point the `for` attribute at the `id` of the element the tooltip describes, and Cornerstone wires up positioning and accessibility for you.
+Point the `for` attribute at the `id` of the element the tooltip describes. The tooltip positions itself next to that element and adds its text to the element's description, while closed as well as open. It never names the element, so give the element its own name: visible text, or a `label` on a slotted icon. On most form controls other than `cs-input`, and on `cs-avatar`, the tooltip's text does not reach assistive technology yet. [Known gaps](/resources/accessibility#known-gaps) on the Accessibility page lists each one.
 
 :::warning
 <strong>Keep tooltips to text and presentational content.</strong><br />
@@ -159,8 +159,8 @@ Set `trigger="manual"` and toggle the `open` attribute to control the tooltip yo
 
 ```html {.example}
 <div class="manual-trigger-example">
-  <cs-tooltip for="manual-trigger-tooltip" trigger="manual" class="manual-tooltip">This is an avatar!</cs-tooltip>
-  <cs-avatar id="manual-trigger-tooltip" label="User"></cs-avatar>
+  <cs-tooltip for="manual-trigger-tooltip" trigger="manual" class="manual-tooltip">Your saved drafts are here</cs-tooltip>
+  <cs-button id="manual-trigger-tooltip">Drafts</cs-button>
 
   <cs-divider></cs-divider>
 
