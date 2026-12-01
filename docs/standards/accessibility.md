@@ -32,12 +32,54 @@ for (3.2.1, 3.2.2).
 **Shadow DOM changes three things; check each**
 
 - An `aria-labelledby`, `aria-controls` or `aria-describedby` IDREF resolves only inside its own shadow
-  root. Look for a reference across the boundary, which silently resolves to nothing.
+  root. Look for a reference across the boundary, which silently resolves to nothing. Element reflection
+  (`ariaDescribedByElements` and its siblings) can point from a shadow root out to its host's tree in every
+  supported browser; Cornerstone uses it only through the ARIA contract below.
 - `label` and `hint` are slots with the attribute as fallback. The accessible name comes from the rendered
   element (`aria-labelledby="label"`), never from `this.label`; a slotted label leaves the property empty.
 - `delegatesFocus` is for a host that is a single control (`cs-button`, `cs-input`). On a composite with
   roving focus it collapses the focus model; `cs-radio-group` and `cs-color-picker` are the recorded
   exceptions under review, not precedents.
+
+**ARIA on a `cs-*` element**
+
+ARIA on a `cs-*` host follows [#230](https://github.com/CruGlobal/cornerstone-design-system/issues/230), which has
+the reasoning, the forwarding shapes it rejected and the accessibility ruling. Host ARIA is never copied inward.
+
+- **A host that owns its role** (`cs-tab`, `cs-option`, `cs-radio`, `cs-rating`, `cs-tree-item`, a plain
+  `cs-dropdown-item`, a `cs-icon` with `label`): ARIA on the host lands on the role, as on any element.
+- **A host that wraps the element owning its role** (`cs-button`, `cs-breadcrumb-item`, a link
+  `cs-dropdown-item`, and every form control except `cs-radio` and `cs-rating`): that element gets its ARIA from
+  the component, never from ARIA on the host. ARIA on such a host stays on a generic wrapper and reaches no control.
+  - Names come from content: the default slot, a slotted `cs-icon` or `cs-avatar` `label`, or visually hidden
+    text after the visible text. A form field takes `label`, with `cs-visually-hidden-label` only where something
+    visible already labels it. `cs-button` has no `label` property, and a tooltip never names.
+  - A state an app sets is a property named after the ARIA state without `aria-`, taking the ARIA token as given:
+    `current`, not `isCurrent` or `active`. Each one is added when a consumer needs it, not ahead of time.
+  - Library components wire each other through the internal ARIA contract (`AriaContract` in
+    `packages/components/src/internal/aria-contract.ts`): `addAriaRelation`, `removeAriaRelation` and
+    `setAriaState`. The control keeps the values and writes them on its role element after every update, using
+    element reflection for relationships, with its own references first. No library component writes ARIA on
+    another's wrapper host or reaches into another's shadow root to set it. A plain element, such as a native
+    `<button>` trigger, takes the attribute on itself.
+  - A wrapper that has not taken the contract gets nothing from another component, never host ARIA instead. That
+    is a known gap until it takes the contract, and the accessibility page's known-gaps table names each one.
+  - ARIA left on a wrapper host is to log a console warning naming the replacement (UIUX-218). Until that lands
+    it fails silently.
+- **`cs-tooltip` describes its anchor and never names it.** Its text describes the anchor while the tooltip is
+  closed as well as open, and a closed tooltip is out of the tree. A library component whose own tooltip only
+  repeats text its anchor already exposes, such as `cs-copy-button`'s label or `cs-slider`'s value, does not wire
+  that tooltip as a description.
+- **Tests read the accessibility tree, not axe alone**, since axe passes ARIA left on a host. Read the role element
+  with `axNode` (`packages/components/src/internal/test/ax-node.ts`) in both render modes on all three engines.
+  WebKit's snapshot does not report the ARIA description (its `description` field can hold part of the name
+  instead) or `expanded`, so there the test checks the DOM wiring, such as `ariaDescribedByElements` or the
+  attribute, and says so.
+
+Look for: an `aria-*` attribute set on another component's host; a `shadowRoot` query that sets ARIA inside another
+component; a tooltip, `aria-label` or `aria-labelledby` used to name a wrapped control; a state property named
+something other than its ARIA state; a name or description asserted with axe alone, or read from WebKit's
+`description` field.
 
 **Focus**
 
@@ -105,6 +147,8 @@ so.
 ### Accessibility Checklist
 
 - Name, role and value correct, and the name comes from the rendered label: Yes/No/N/A
+- A wrapped control's ARIA comes from content, a state property or the ARIA contract, never the host, and a test
+  reads it from the tree: Yes/No/N/A
 - Keyboard path complete, focus visible, no trap, restoration target named: Yes/No/N/A
 - Every state has a non-colour signal: Yes/No/N/A
 - Contrast stated as resolved pairs per brand × scheme, alpha composited: Yes/No/N/A
