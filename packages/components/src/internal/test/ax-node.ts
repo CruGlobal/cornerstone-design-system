@@ -5,7 +5,11 @@ import { executeServerCommand } from '@web/test-runner-commands';
 export interface AxNode {
   role: string;
   name: string;
-  /** Never reported by WebKit, even for a native `<button aria-describedby>`. */
+  /**
+   * The ARIA description in Chromium and Firefox. In WebKit this field is not the ARIA description: it is missing for
+   * a native `<button aria-describedby>`, and on a range `cs-slider` thumb it holds part of the name. Never assert on
+   * it in WebKit.
+   */
   description?: string;
   expanded?: boolean;
   haspopup?: string;

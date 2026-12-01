@@ -11,7 +11,8 @@ describe('ax-node (client-only)', () => {
     expect(await axNode('#save')).to.include({ role: 'button', name: 'Save' });
   });
 
-  it('should read the description, except in WebKit, whose snapshot never reports one', async () => {
+  // Skipped on WebKit: its `description` field is not the ARIA description, so there is nothing to read.
+  (isWebkit ? it.skip : it)('should read the description', async () => {
     await fixture(
       html`<div>
         <button id="delete" aria-describedby="note">Delete</button>
@@ -19,7 +20,7 @@ describe('ax-node (client-only)', () => {
       </div>`,
     );
 
-    expect((await axNode('#delete'))!.description).to.equal(isWebkit ? undefined : 'Undo is gone');
+    expect((await axNode('#delete'))!.description).to.equal('Undo is gone');
   });
 
   it('should read an element that is out of the tree as null', async () => {
