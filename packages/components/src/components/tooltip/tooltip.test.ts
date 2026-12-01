@@ -136,6 +136,37 @@ describe('<cs-tooltip>', () => {
       });
 
       describe('describes its anchor and never names it', () => {
+        it('should stay out of the tree while closed when a page sets display on it', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <style>
+                cs-tooltip {
+                  display: block;
+                }
+              </style>
+              <cs-button id="anchor">Save</cs-button>
+              <cs-tooltip id="tip" for="anchor">Save your work</cs-tooltip>
+            </div>
+          `);
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          await settle(el);
+
+          expect(tooltip.hidden).to.be.true;
+          await expectNotExposed(tooltip);
+          await expectDescribed(el, anchors[0], tooltip);
+
+          await tooltip.show();
+          await settle(el);
+          expect(tooltip.hidden).to.be.false;
+          expect(tooltip.checkVisibility()).to.be.true;
+
+          await tooltip.hide();
+          await settle(el);
+          expect(tooltip.hidden).to.be.true;
+          await expectNotExposed(tooltip);
+          await expectDescribed(el, anchors[0], tooltip);
+        });
+
         for (const anchor of anchors) {
           it(`should keep the name of ${anchor.kind} and describe it with its text, closed, open and closed again`, async () => {
             const el = await fixture<HTMLDivElement>(staticHtml`

@@ -15,7 +15,8 @@ export default css`
   }
 
   /* Out of the accessibility tree and the reading order while closed. An element that is itself hidden still lends its
-     text to the anchor that references it, where a shown one with hidden content lends nothing. */
+     text to the anchor that references it, where a shown one with hidden content lends nothing. The script also sets
+     the hidden attribute while closed, so a page that sets display on the tooltip cannot show it. */
   :host(:not(:state(visible))) {
     display: none;
   }
