@@ -19,7 +19,7 @@ description: "Tooltips display brief contextual information when the user hovers
 <cs-button appearance="filled" id="my-button">Hover Me</cs-button>
 ```
 
-Point the `for` attribute at the `id` of the element the tooltip describes. The tooltip positions itself next to that element and adds its text to the element's description, while closed as well as open. It never names the element, so give the element its own name: visible text, or a `label` on a slotted icon. On most form controls other than `cs-input`, and on `cs-avatar`, the tooltip's text does not reach assistive technology yet. [Known gaps](/resources/accessibility#known-gaps) on the Accessibility page lists each one.
+Point the `for` attribute at the `id` of the element the tooltip describes. The tooltip positions itself next to that element and adds its text to the element's description, while closed as well as open. It never names the element, so give the element its own name: visible text, or a `label` on a slotted icon. On most form controls other than `cs-input`, and on other `cs-*` elements that wrap their control, such as `cs-avatar` and `cs-breadcrumb-item`, the tooltip's text does not reach assistive technology yet. See [Known gaps](/resources/accessibility#known-gaps) on the Accessibility page.
 
 :::warning
 <strong>Keep tooltips to text and presentational content.</strong><br />
