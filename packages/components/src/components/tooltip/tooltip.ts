@@ -112,6 +112,13 @@ export default class CsTooltip extends CornerstoneElement {
 
   @property() for: string | null = null;
 
+  /**
+   * @internal Whether the tooltip adds itself to its anchor's description. A Cornerstone component turns it off for a
+   * tooltip whose text only repeats what the anchor already exposes, such as `cs-copy-button`'s label or `cs-slider`'s
+   * value, which would otherwise be read twice.
+   */
+  @property({ attribute: false }) describesAnchor = true;
+
   @state() anchor: null | Element = null;
 
   private eventController = new AbortController();
@@ -276,8 +283,8 @@ export default class CsTooltip extends CornerstoneElement {
       await (anchor as CornerstoneElement).updateComplete;
     }
 
-    // Retargeted or removed while the anchor was being defined or updated.
-    if (anchor !== this.anchor || !this.isConnected) {
+    // Retargeted, removed or turned off while the anchor was being defined or updated.
+    if (anchor !== this.anchor || !this.isConnected || !this.describesAnchor) {
       return;
     }
 
@@ -423,6 +430,21 @@ export default class CsTooltip extends CornerstoneElement {
     }
 
     this.anchor = newAnchor;
+  }
+
+  // Not waiting for the first update: a server-rendered tooltip connects, and describes its anchor, before the parent
+  // that turns this off hydrates and sets it.
+  @watch('describesAnchor')
+  handleDescribesAnchorChange() {
+    if (!this.anchor) {
+      return;
+    }
+
+    if (this.describesAnchor) {
+      void this.describeAnchor(this.anchor);
+    } else {
+      this.stopDescribingAnchor(this.anchor);
+    }
   }
 
   @watch(['distance', 'placement', 'skidding'])

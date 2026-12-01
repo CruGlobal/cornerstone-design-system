@@ -180,6 +180,23 @@ describe('<cs-tooltip>', () => {
             await expectDescribed(el, { kind: 'a native <button>', name: 'Other', roleElement: '#other' }, tooltip);
           });
 
+          it(`should stop and start describing ${anchor.kind} as describesAnchor turns off and on`, async () => {
+            const el = await fixture<HTMLDivElement>(staticHtml`
+              <div>${unsafeStatic(anchor.markup!)}<cs-tooltip id="tip" for="anchor">Save your work</cs-tooltip></div>
+            `);
+            const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+            await settle(el);
+            await expectDescribed(el, anchor, tooltip);
+
+            tooltip.describesAnchor = false;
+            await settle(el);
+            await expectNotDescribed(el, anchor, tooltip);
+
+            tooltip.describesAnchor = true;
+            await settle(el);
+            await expectDescribed(el, anchor, tooltip);
+          });
+
           it(`should leave nothing behind on ${anchor.kind} when the tooltip is removed`, async () => {
             const el = await fixture<HTMLDivElement>(staticHtml`
               <div>${unsafeStatic(anchor.markup!)}<cs-tooltip id="tip" for="anchor">Save your work</cs-tooltip></div>

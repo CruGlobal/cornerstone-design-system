@@ -1,12 +1,42 @@
 import { expect, oneEvent } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
+import { axNode } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
-import { clickOnElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import { serialize } from '../../utilities/form.js';
+import type CsTooltip from '../tooltip/tooltip.js';
 import type CsSlider from './slider.js';
+
+/**
+ * A slider's tooltip shows its thumb's `aria-valuetext`, so it must not describe the thumb as well. Checked with the
+ * tooltips closed and then open. WebKit's snapshot has no ARIA description, so there only the DOM is checked.
+ */
+async function expectNotDescribedByTooltips(slider: CsSlider, thumbIds: string[], sliders: string[]) {
+  const tooltips = [...slider.shadowRoot!.querySelectorAll<CsTooltip>('cs-tooltip')];
+  // Without a tooltip pointed at each thumb there is nothing to test.
+  expect(tooltips.map((tooltip) => tooltip.anchor?.id)).to.have.members(thumbIds);
+
+  for (const open of [false, true]) {
+    if (open) {
+      await Promise.all(tooltips.map((tooltip) => tooltip.show()));
+    }
+
+    for (const selector of sliders) {
+      const node = (await axNode(`#${slider.id} ${selector}`))!;
+      expect(node.role).to.equal('slider');
+      if (!isWebkit) {
+        expect(node.description ?? '').to.equal('');
+      }
+    }
+
+    for (const tooltip of tooltips) {
+      expect(tooltip.anchor!.hasAttribute('aria-describedby')).to.be.false;
+    }
+  }
+}
 
 describe('<cs-slider>', () => {
   runFormControlBaseTests({ tagName: 'cs-slider', formValue: { dirtyValue: 42 } });
@@ -17,6 +47,23 @@ describe('<cs-slider>', () => {
         it('should pass accessibility tests', async () => {
           const el = await fixture<CsSlider>(html`<cs-slider label="Volume"></cs-slider>`);
           await expect(el).to.be.accessible();
+        });
+
+        it('should not be described by its own tooltip, which repeats its value', async () => {
+          const el = await fixture<CsSlider>(html`<cs-slider id="volume" label="Volume" with-tooltip></cs-slider>`);
+          await el.updateComplete;
+
+          // The tooltip points at the thumb's box; the element with the slider role is `#slider`.
+          await expectNotDescribedByTooltips(el, ['thumb'], ['#slider']);
+        });
+
+        it('should not let its own tooltips describe either thumb of a range, as they repeat their values', async () => {
+          const el = await fixture<CsSlider>(html`
+            <cs-slider id="price" label="Price" range min-value="20" max-value="80" with-tooltip></cs-slider>
+          `);
+          await el.updateComplete;
+
+          await expectNotDescribedByTooltips(el, ['thumb-min', 'thumb-max'], ['#thumb-min', '#thumb-max']);
         });
 
         it('should have correct aria attributes when disabled', async () => {
