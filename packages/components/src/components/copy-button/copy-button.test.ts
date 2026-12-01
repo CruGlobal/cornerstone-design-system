@@ -2,7 +2,7 @@ import { aTimeout, expect, waitUntil } from '@open-wc/testing';
 import { resetMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
-import { axNode } from '../../internal/test/ax-node.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { clickOnElement, isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
@@ -13,7 +13,7 @@ const ignoredRules: string[] = [];
 
 /** The default button is named by its label and not described by its own tooltip, whose text is that label. */
 async function expectNamedNotDescribed(el: CsCopyButton, name: string) {
-  const node = (await axNode(`#${el.id} #copy-button`))!;
+  const node = await axNodeInTree(`#${el.id} #copy-button`);
   const button = el.shadowRoot!.querySelector('#copy-button')!;
 
   expect(node).to.include({ role: 'button', name });
@@ -72,7 +72,7 @@ describe('<cs-copy-button>', () => {
           await tooltip.updateComplete;
           expect(tooltip.anchor).to.equal(trigger);
 
-          const node = (await axNode('#custom'))!;
+          const node = await axNodeInTree('#custom');
           expect(node).to.include({ role: 'button', name: 'Copy link' });
           // WebKit's snapshot has no ARIA description, so there only the DOM is checked.
           if (!isWebkit) {

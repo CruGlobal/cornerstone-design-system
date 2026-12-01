@@ -1,6 +1,6 @@
 import { expect, fixture } from '@open-wc/testing';
 import { html } from 'lit';
-import { axNode, axText } from './ax-node.js';
+import { axNode, axNodeInTree, axText } from './ax-node.js';
 import { isWebkit } from './pointer-utilities.js';
 
 // Client-only: this is a test helper with no server rendering of its own.
@@ -20,7 +20,7 @@ describe('ax-node (client-only)', () => {
       </div>`,
     );
 
-    expect((await axNode('#delete'))!.description).to.equal('Undo is gone');
+    expect((await axNodeInTree('#delete')).description).to.equal('Undo is gone');
   });
 
   it('should read an element that is out of the tree as null', async () => {
@@ -47,13 +47,26 @@ describe('ax-node (client-only)', () => {
     expect(String(error)).to.include('No element matches #nothing-has-this-id');
   });
 
-  it('should read the text an element shows from the leaves beneath it', async () => {
+  it('should fail with a clear message when an element that should be in the tree is not', async () => {
+    await fixture(html`<div><p id="gone" hidden>Gone</p></div>`);
+
+    let error: unknown;
+    try {
+      await axNodeInTree('#gone');
+    } catch (caught) {
+      error = caught;
+    }
+    expect(String(error)).to.include('#gone has no node in the accessibility tree');
+  });
+
+  // Skipped on WebKit: Playwright's snapshot of a generic element, such as this `div`, is empty on Linux WebKit.
+  (isWebkit ? it.skip : it)('should read the text an element shows from the leaves beneath it', async () => {
     await fixture(
       html`<div id="text">
         <p>Save <strong>your</strong> work</p>
       </div>`,
     );
 
-    expect(axText((await axNode('#text'))!)).to.equal('Save your work');
+    expect(axText(await axNodeInTree('#text'))).to.equal('Save your work');
   });
 });

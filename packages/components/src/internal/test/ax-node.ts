@@ -25,6 +25,10 @@ type AxNodeResult = AxNode | { missing: true } | { notInTree: true };
  *
  * Unlike `a11ySnapshot`, this keeps nodes that have nothing to say, so a node that is out of the tree reads as `null`
  * rather than as one that is in it but empty. It throws when nothing matches, where `a11ySnapshot` reads the whole page.
+ *
+ * On Linux WebKit the snapshot of a generic element, such as a `div` or a `cs-*` host, comes back empty and reads as
+ * `null`, though a control such as a button reads as it does elsewhere. So in WebKit, read controls only, or check the
+ * DOM. Use `axNodeInTree()` wherever a node is expected.
  */
 export async function axNode(selector: string): Promise<AxNode | null> {
   // Firefox and WebKit update their accessibility trees when they render, so wait for two frames after a DOM change.
@@ -38,6 +42,17 @@ export async function axNode(selector: string): Promise<AxNode | null> {
   }
 
   return 'notInTree' in result ? null : result;
+}
+
+/** The node of an element that must be in the accessibility tree. Fails with a clear message when it is not. */
+export async function axNodeInTree(selector: string): Promise<AxNode> {
+  const node = await axNode(selector);
+
+  if (!node) {
+    throw new Error(`${selector} has no node in the accessibility tree`);
+  }
+
+  return node;
 }
 
 /** The text a node and its descendants show, read from the leaves of the tree. */

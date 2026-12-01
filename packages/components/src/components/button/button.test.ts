@@ -2,7 +2,7 @@ import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
-import { axNode } from '../../internal/test/ax-node.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
@@ -242,7 +242,7 @@ describe('<cs-button>', () => {
           const expectWired = async (selector: string, role: string, expanded: string) => {
             await button.updateComplete;
             const roleElement = button.shadowRoot!.querySelector<HTMLElement>(selector)!;
-            const node = (await axNode(`#actions ${selector}`))!;
+            const node = await axNodeInTree(`#actions ${selector}`);
 
             expect(node).to.include({ role, name: 'Actions' });
             if (!isWebkit) {

@@ -3,7 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import sinon from 'sinon';
-import { type AxNode, axNode, axText } from '../../internal/test/ax-node.js';
+import { type AxNode, axNode, axNodeInTree, axText } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
@@ -72,7 +72,7 @@ async function settle(container: HTMLElement) {
  */
 async function expectDescribed(container: HTMLElement, anchor: Anchor, tooltip: CsTooltip) {
   const roleElement = queryDeep(container, anchor.roleElement);
-  const node = (await axNode(anchor.roleElement))!;
+  const node = await axNodeInTree(anchor.roleElement);
 
   expect(node.name).to.equal(anchor.name);
   if (!isWebkit) {
@@ -87,7 +87,7 @@ async function expectDescribed(container: HTMLElement, anchor: Anchor, tooltip: 
 
 async function expectNotDescribed(container: HTMLElement, anchor: Anchor, tooltip: CsTooltip) {
   const roleElement = queryDeep(container, anchor.roleElement);
-  const node = (await axNode(anchor.roleElement))!;
+  const node = await axNodeInTree(anchor.roleElement);
 
   expect(node.name).to.equal(anchor.name);
   if (!isWebkit) {
@@ -151,9 +151,14 @@ describe('<cs-tooltip>', () => {
             await tooltip.show();
             await settle(el);
             await expectDescribed(el, anchor, tooltip);
-            // The text a sighted user sees is the text the anchor is described by.
+            // The text a sighted user sees is the text the anchor is described by. Playwright's snapshot of the tooltip
+            // host is empty on Linux WebKit, as for any generic element, so there the text shown is read from the DOM.
             expect(tooltip.checkVisibility()).to.be.true;
-            expect(axText((await axNode('#tip'))!)).to.equal('Save your work');
+            if (isWebkit) {
+              expect(tooltip.innerText.trim()).to.equal('Save your work');
+            } else {
+              expect(axText(await axNodeInTree('#tip'))).to.equal('Save your work');
+            }
 
             await tooltip.hide();
             await settle(el);

@@ -2,7 +2,7 @@ import { aTimeout, expect, nextFrame, oneEvent, waitUntil } from '@open-wc/testi
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
-import { axNode } from '../../internal/test/ax-node.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
@@ -74,7 +74,7 @@ describe('<cs-dropdown>', () => {
           const hostAria = () => [...trigger.attributes].filter((attribute) => attribute.name.startsWith('aria-'));
           await trigger.updateComplete;
 
-          let node = (await axNode('#trigger [part~="button"]'))!;
+          let node = await axNodeInTree('#trigger [part~="button"]');
           const roleElement = trigger.shadowRoot!.querySelector('[part~="button"]')!;
           expect(node).to.include({ role: 'button', name: 'Dropdown', haspopup: 'menu' });
           expect(roleElement.getAttribute('aria-expanded')).to.equal('false');
@@ -84,7 +84,7 @@ describe('<cs-dropdown>', () => {
           el.open = true;
           await shown;
 
-          node = (await axNode('#trigger [part~="button"]'))!;
+          node = await axNodeInTree('#trigger [part~="button"]');
           // WebKit's snapshot never reports `expanded`, so there the attribute alone is checked.
           if (!isWebkit) {
             expect(node.expanded).to.be.true;

@@ -2,7 +2,7 @@ import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
-import { axNode } from '../../internal/test/ax-node.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
@@ -47,7 +47,7 @@ describe('<cs-input>', () => {
           await tooltip.updateComplete;
           await input.updateComplete;
 
-          let node = (await axNode('#email input'))!;
+          let node = await axNodeInTree('#email input');
           expect(node).to.include({ role: 'textbox', name: 'Email' });
           if (!isWebkit) {
             expect(node.description).to.equal('Use your work address We never share it');
@@ -58,7 +58,7 @@ describe('<cs-input>', () => {
           tooltip.remove();
           await input.updateComplete;
 
-          node = (await axNode('#email input'))!;
+          node = await axNodeInTree('#email input');
           if (!isWebkit) {
             expect(node.description).to.equal('Use your work address');
           }

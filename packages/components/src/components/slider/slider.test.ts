@@ -1,7 +1,7 @@
 import { expect, oneEvent } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
-import { axNode } from '../../internal/test/ax-node.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
@@ -25,7 +25,7 @@ async function expectNotDescribedByTooltips(slider: CsSlider, thumbIds: string[]
     }
 
     for (const selector of sliders) {
-      const node = (await axNode(`#${slider.id} ${selector}`))!;
+      const node = await axNodeInTree(`#${slider.id} ${selector}`);
       expect(node.role).to.equal('slider');
       if (!isWebkit) {
         expect(node.description ?? '').to.equal('');
