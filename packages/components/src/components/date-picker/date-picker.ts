@@ -1,10 +1,12 @@
 import { html, isServer, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { CsChangeEvent } from '../../events/change.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { announce } from '../../internal/live-announcer.js';
+import { HasSlotController } from '../../internal/slot.js';
 import sizeStyles from '../../styles/component/size.styles.js';
 import visuallyHidden from '../../styles/component/visually-hidden.styles.js';
 import { LocalizeController } from '../../utilities/localize.js';
@@ -53,12 +55,17 @@ const REFERENCE_SUNDAY: CalendarDate = { year: 2023, month: 1, day: 1 };
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
-/** A cached `Intl.DateTimeFormat` that reads every date in UTC, which is how `calendar-date.ts` builds them. */
+/**
+ * A cached `Intl.DateTimeFormat` that reads every date in UTC, which is how `calendar-date.ts` builds them. The calendar
+ * is pinned to Gregorian, because the grid and every value are Gregorian dates. Without it a locale whose default
+ * calendar is another one (`fa` is Persian, `th` is Buddhist) would name a different month and day than the cell shows.
+ * The option also overrides a `-u-ca-` extension in the locale tag.
+ */
 function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${locale}|${JSON.stringify(options)}`;
   let format = dateFormats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
+    format = new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory', timeZone: 'UTC' });
     dateFormats.set(key, format);
   }
   return format;
@@ -89,9 +96,12 @@ interface Constraints {
  *
  * @dependency cs-icon
  *
+ * @slot label - The picker's label, shown above the month. Alternatively, use the `label` attribute.
+ *
  * @event cs-change - Emitted when the user picks a date. Read the new date from the picker's `value`.
  *
  * @csspart date-picker - The component's outer wrapper.
+ * @csspart label - The label above the month. It names the grid together with the month title.
  * @csspart header - The row holding the month title and the navigation buttons.
  * @csspart title - The month and year on show. It also names the grid.
  * @csspart navigation-button - The previous and next month buttons.
@@ -110,6 +120,7 @@ export default class CsDatePicker extends CornerstoneElement {
 
   readonly localize = new LocalizeController(this);
 
+  private readonly hasSlotController = new HasSlotController(this, 'label');
   private constraintCache: { key: string; value: Constraints } | null = null;
   private refocusAfterUpdate = false;
 
@@ -121,6 +132,15 @@ export default class CsDatePicker extends CornerstoneElement {
    * attribute always holds the current date. A value that isn't a real date shows no selection.
    */
   @property({ reflect: true }) value = '';
+
+  /**
+   * The picker's label, shown above the month. Screen readers hear it with the month, such as "Due date May 2026",
+   * so two pickers on one page can be told apart. If you need to display HTML, use the `label` slot instead.
+   */
+  @property() label = '';
+
+  /** Only required for SSR. Set to `true` if you're slotting in a `label` element. */
+  @property({ attribute: 'ssr-label', type: Boolean }) ssrLabel = false;
 
   /** The earliest date that can be picked, as `YYYY-MM-DD`. */
   @property() min = '';
@@ -135,7 +155,8 @@ export default class CsDatePicker extends CornerstoneElement {
   @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
 
   /**
-   * The date to mark as today, as `YYYY-MM-DD`. When empty, today comes from the user's clock and time zone. Set it
+   * The date to mark as today, as `YYYY-MM-DD`. When empty, today comes from the user's clock and time zone, read each
+   * time the picker renders, so a page left open past midnight marks the old day until the picker next renders. Set it
    * when your app's day follows another time zone, or so the server and the browser render the same today.
    */
   @property() today = '';
@@ -145,7 +166,8 @@ export default class CsDatePicker extends CornerstoneElement {
 
   /**
    * The BCP-47 locale for the month and weekday names, the digits and the first day of the week. When empty, the
-   * inherited `lang` is used. The button labels follow `lang`.
+   * picker's own `lang` is used, else the page's `<html lang>`, else the browser's language. The button labels follow
+   * `lang`. The calendar is always Gregorian.
    */
   @property() locale = '';
 
@@ -176,6 +198,16 @@ export default class CsDatePicker extends CornerstoneElement {
     }
   }
 
+  protected firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+
+    // Hydration has to render what the server did, so it took the direction from the host alone (see `isRtl`). Render
+    // once more now that the page's direction can be read, or the month arrows keep the server's way round.
+    if (this.didSSR) {
+      this.requestUpdate();
+    }
+  }
+
   protected updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
@@ -193,12 +225,17 @@ export default class CsDatePicker extends CornerstoneElement {
   }
 
   private get isRtl(): boolean {
-    // `localize.dir()` reads the document, which the server doesn't have.
-    return isServer ? this.dir === 'rtl' : this.localize.dir() === 'rtl';
+    // `localize.dir()` reads the document, which the server doesn't have. Hydration reads the host too, so it renders
+    // what the server did; `firstUpdated` then renders again with the page's direction.
+    return this.didSSR && !this.hasUpdated ? this.dir === 'rtl' : this.localize.dir() === 'rtl';
   }
 
   private resolvedFirstDayOfWeek(locale: string): number {
-    const index = WEEKDAY_TOKENS.indexOf(this.firstDayOfWeek as WeekdayToken);
+    // Read the way `disabled-days-of-week` is, so `Mon` works in both. `String` because a script can set anything.
+    const token = String(this.firstDayOfWeek ?? '')
+      .trim()
+      .toLowerCase();
+    const index = WEEKDAY_TOKENS.indexOf(token as WeekdayToken);
     return index === -1 ? firstDayOfWeekFor(locale) : index;
   }
 
@@ -206,13 +243,13 @@ export default class CsDatePicker extends CornerstoneElement {
     return parseIsoDate(this.today) ?? localToday();
   }
 
-  /** The day the tab stop sits on: the user's last move, else the value, else today kept inside `min` and `max`. */
+  /**
+   * The day the tab stop sits on: the user's last move, else the value, else today, kept inside `min` and `max`. Kept
+   * inside because a month outside them has no day that can take focus, so the grid would have no tab stop.
+   */
   private get resolvedActiveDate(): CalendarDate {
-    if (this.activeDate) {
-      return this.activeDate;
-    }
     const { lower, upper } = this.constraints;
-    return parseIsoDate(this.value) ?? clampDate(this.resolvedToday, lower, upper);
+    return clampDate(this.activeDate ?? parseIsoDate(this.value) ?? this.resolvedToday, lower, upper);
   }
 
   /** `min`, `max` and the disabled lists, read once per change rather than once per cell. */
@@ -459,6 +496,9 @@ export default class CsDatePicker extends CornerstoneElement {
     const previousUnavailable = !this.disabled && this.isPreviousMonthUnavailable;
     const nextUnavailable = !this.disabled && this.isNextMonthUnavailable;
 
+    // The grid is named by the rendered label, so a slotted label counts, and then by the month.
+    const hasLabel = !!this.label || this.hasSlotController.test('label', 'ssrLabel');
+
     const renderDay = (date: CalendarDate | null) => {
       const isUnavailable = date !== null && this.isUnavailable(date);
       const isDisabled = date !== null && (this.disabled || isUnavailable);
@@ -485,6 +525,9 @@ export default class CsDatePicker extends CornerstoneElement {
 
     return html`
       <div part="date-picker" class="date-picker">
+        <div id="label" part="label" class=${classMap({ label: true, 'has-label': hasLabel })}>
+          <slot name="label">${this.label}</slot>
+        </div>
         <div part="header" class="header">
           <button
             type="button"
@@ -515,7 +558,7 @@ export default class CsDatePicker extends CornerstoneElement {
           part="grid"
           class="grid"
           role="grid"
-          aria-labelledby="title"
+          aria-labelledby=${hasLabel ? 'label title' : 'title'}
           aria-readonly=${ifDefined(this.readonly ? 'true' : undefined)}
           aria-disabled=${ifDefined(this.disabled ? 'true' : undefined)}
           @click=${this.handleGridClick}

@@ -13,6 +13,12 @@ use-cases:
   - show a month people can browse
   - block out dates that can't be booked
 description: Date pickers show a month as a grid of days, so people can browse the calendar and pick one date.
+contrast: |
+  # Read by scripts/check-contrast.js, which says what each column means.
+  #
+  # theme | scheme | foreground                | background                          | printed
+  [The selected day is a filled day inside a ring.]
+  all     | both   | --cs-color-brand-on-quiet | --cs-color-surface-{default,raised} | at least 3:1
 ---
 
 Date Picker is an inline calendar. It always shows a month, and it is not a form control, so it does not submit
@@ -26,10 +32,20 @@ birthday, use [Known Date](/components/known-date) instead.
 
 ## Examples
 
+### Label
+
+Use `label` to say what the date is for. It shows above the month, and screen readers hear it with the month, such as
+"Due date May 2026", so two pickers on one page can be told apart. For a label that contains HTML, use the `label`
+slot instead.
+
+```html {.example}
+<cs-date-picker label="Due date" value="2026-05-11"></cs-date-picker>
+```
+
 ### Initial Value
 
-Set `value` to a date as `YYYY-MM-DD`. The picker opens on that date's month. A value that isn't a real date, such as
-`2026-02-30`, shows no selection.
+Set `value` to a date as `YYYY-MM-DD`. The picker opens on that date's month, or on the nearest month inside `min` and
+`max` when the date is outside them. A value that isn't a real date, such as `2026-02-30`, shows no selection.
 
 ```html {.example}
 <cs-date-picker value="2026-05-11"></cs-date-picker>
@@ -92,7 +108,8 @@ A value that falls on a blocked date still shows as selected, so the picker neve
 
 The picker underlines today. By default today comes from the user's own clock and time zone. Set `today` to a
 `YYYY-MM-DD` date when your app's day follows another time zone, such as the one a booking is for, or so a page
-rendered on the server marks the same day the browser will.
+rendered on the server marks the same day the browser will. The picker reads the clock each time it renders, so a page
+left open past midnight marks the old day until the picker renders again.
 
 ```html {.example}
 <cs-date-picker today="2026-07-04"></cs-date-picker>
@@ -100,9 +117,11 @@ rendered on the server marks the same day the browser will.
 
 ### Localization
 
-Month and weekday names, digits and the first day of the week come from the inherited `lang`. Set `locale` to a
-BCP-47 tag to format the calendar in another locale. The navigation buttons' labels follow `lang`. In a
-right-to-left page the grid runs right to left and the arrow keys follow it.
+Month and weekday names, digits and the first day of the week come from the picker's own `lang`, else the page's
+`<html lang>`, else the browser's language. Set `locale` to a BCP-47 tag to format the calendar in another locale. The
+navigation buttons' labels follow `lang`. The calendar is always Gregorian, so a locale whose own calendar is another
+one, such as Persian, names the Gregorian month. In a right-to-left page the grid runs right to left and the arrow
+keys follow it.
 
 ```html {.example}
 <cs-date-picker lang="de" value="2026-05-11"></cs-date-picker>
@@ -159,7 +178,7 @@ inline picker with a form, copy `value` into a hidden input when `cs-change` fir
 
 ```html {.example}
 <form class="date-picker-form cs-stack">
-  <cs-date-picker value="2026-05-11"></cs-date-picker>
+  <cs-date-picker label="Due date" value="2026-05-11"></cs-date-picker>
   <input type="hidden" name="due_on" value="2026-05-11" />
   <div><cs-button type="submit">Save</cs-button></div>
   <p>Submitted: <output></output></p>
@@ -185,16 +204,17 @@ inline picker with a form, copy `value` into a hidden input when `cs-change` fir
 
 The grid follows the [WAI-ARIA date picker pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/).
 It is one tab stop, after the previous and next month buttons. Focus lands on the selected day, else today, else the
-first day that can be picked.
+first day that can be picked. Safari skips buttons on Tab unless the user turns on "Press Tab to highlight each item on
+a webpage" in its settings, so there the grid is the picker's only stop, and Page Up and Page Down change the month.
 
-| Key                         | Moves focus to                                       |
-| --------------------------- | ---------------------------------------------------- |
-| Right Arrow / Left Arrow    | The next or previous day                             |
-| Down Arrow / Up Arrow       | The same day next or last week                       |
-| Home / End                  | The first or last day of the week                    |
-| Page Down / Page Up         | The same day next or last month                      |
-| Shift+Page Down / Page Up   | The same day next or last year                       |
-| Enter / Space               | Picks the focused day                                |
+| Key                       | Moves focus to                    |
+| ------------------------- | --------------------------------- |
+| Right Arrow / Left Arrow  | The next or previous day          |
+| Down Arrow / Up Arrow     | The same day next or last week    |
+| Home / End                | The first or last day of the week |
+| Page Down / Page Up       | The same day next or last month   |
+| Shift+Page Down / Page Up | The same day next or last year    |
+| Enter / Space             | Picks the focused day             |
 
 Moving to a day the month doesn't have lands on its last day, so Page Down from 31 January lands on 28 or 29
 February. Days that can't be picked are skipped, and focus stops at `min` and `max`. In a right-to-left page, Left
@@ -235,12 +255,14 @@ Call `focus()` to move focus into the grid, onto the day that takes it.
 Everything the picker shows comes from its attributes, so a page refresh that morphs the page (such as a Turbo
 morph) leaves it correct:
 
-- A morph that sets a new `value` moves the picker to that date's month.
+- A morph that sets a new `value` moves the picker to that date's month, kept inside `min` and `max`.
 - A morph that sets the same `value` changes nothing, so the month the user browsed to stays on show.
 - A morph that removes `value` clears the selection.
 
 The picker keeps no listeners outside its own shadow root, so an element that is removed and inserted again works as
-before. When the server renders the picker, set `today` so the server and the browser mark the same day.
+before. When the server renders the picker, set `today` so the server and the browser mark the same day. A label put in
+the `label` slot needs `ssr-label` too, or the server renders it hidden and the grid is named by the month alone until
+the picker hydrates. A `label` attribute needs nothing extra.
 
 ## Theming
 
@@ -248,19 +270,22 @@ The picker has no custom properties of its own. It reads the theme's tokens, so 
 light or dark mode with no extra work. Restyle it by changing these tokens on a section of the page, or by styling its
 [CSS parts](#css-parts).
 
-| Token                                                  | What it styles                                       |
-| ------------------------------------------------------ | ---------------------------------------------------- |
-| `--cs-color-text-normal`                               | The month title and the day numbers                  |
-| `--cs-color-text-quiet`                                | The weekday names and days that can't be picked      |
-| `--cs-color-neutral-fill-quiet`                        | The hover fill on days and navigation buttons        |
-| `--cs-color-brand-fill-loud`                           | The selected day's fill                              |
-| `--cs-color-brand-on-loud`                             | The selected day's number                            |
-| `--cs-color-brand-on-quiet`                            | The ring around the selected day                     |
-| `--cs-focus-ring`, `--cs-focus-ring-offset`            | The focus indicator on days and navigation buttons   |
-| `--cs-border-width-m`                                  | The width of the ring around the selected day        |
-| `--cs-border-radius-m`                                 | The corners of days and navigation buttons           |
-| `--cs-font-weight-semibold`, `--cs-font-weight-bold`   | The title, weekday names and selected day; today     |
-| `--cs-font-size-xs` to `--cs-font-size-xl`             | The picker's size, through `size`                    |
+| Token                                                                        | What it styles                                         |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `--cs-form-control-label-color`                                              | The label's colour, the same as a form control's label |
+| `--cs-form-control-label-font-weight`, `--cs-form-control-label-line-height` | The label's weight and line height                     |
+| `--cs-color-text-normal`                                                     | The month title and the day numbers                    |
+| `--cs-color-text-quiet`                                                      | The weekday names and days that can't be picked        |
+| `--cs-color-neutral-fill-quiet`                                              | The hover fill on days and navigation buttons          |
+| `--cs-color-brand-fill-loud`                                                 | The selected day's fill                                |
+| `--cs-color-brand-on-loud`                                                   | The selected day's number                              |
+| `--cs-color-brand-on-quiet`                                                  | The ring around the selected day                       |
+| `--cs-focus-ring`, `--cs-focus-ring-offset`                                  | The focus indicator on days and navigation buttons     |
+| `--cs-border-width-m`                                                        | The width of the ring around the selected day          |
+| `--cs-border-radius-m`                                                       | The corners of days and navigation buttons             |
+| `--cs-font-weight-semibold`, `--cs-font-weight-bold`                         | The title, weekday names and selected day; today       |
+| `--cs-font-size-xs` to `--cs-font-size-xl`                                   | The picker's size, through `size`                      |
 
 The selected day is a filled day inside a ring. The ring takes the brand's foreground colour rather than its fill,
-so the selection stays visible where the fill is close to the page colour, as Cru's yellow is on white.
+so the selection stays visible where the fill is close to the page colour, as Cru's yellow is on white. In every shipped
+theme, light and dark, the ring keeps at least 3:1 against the page and against a raised surface such as a dialog.

@@ -1,9 +1,8 @@
-// German strings the locale tests assert. cspell:ignore Montag Vorheriger Monat Nächster
+// German and Persian words the locale tests assert or name. cspell:ignore Montag Vorheriger Monat Nächster Ordibehesht
 import { expect, html } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { a11ySnapshot, findAccessibilityNode, sendKeys } from '@web/test-runner-commands';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { clientFixture, fixtures } from '../../internal/test/fixture.js';
-import { isWebkit } from '../../internal/test/pointer-utilities.js';
 // The bundled build, so the strings register with the same localize registry the components read.
 import '../../../dist/bundled/translations/de.js';
 import type CsDialog from '../dialog/dialog.js';
@@ -45,6 +44,42 @@ function nextButton(el: CsDatePicker): HTMLButtonElement {
   return shadow(el).querySelector<HTMLButtonElement>('[part~="navigation-button-next"]')!;
 }
 
+interface AccessibilityNode {
+  role: string;
+  name?: string;
+  children: AccessibilityNode[];
+}
+
+const isFirefox = navigator.userAgent.includes('Firefox');
+
+/** A node's text as rendered: a slot contributes what is slotted into it, else its fallback content. */
+function renderedText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent ?? '';
+  }
+  const assigned = node instanceof HTMLSlotElement ? node.assignedNodes({ flatten: true }) : [];
+  return (assigned.length > 0 ? assigned : [...node.childNodes]).map(renderedText).join('');
+}
+
+/** The text of the elements the grid's `aria-labelledby` points at, in order, as the name is built from them. */
+function labelledByText(el: CsDatePicker): string {
+  const ids = shadow(el).querySelector('[part~="grid"]')!.getAttribute('aria-labelledby')!.split(' ');
+  return ids.map((id) => renderedText(shadow(el).getElementById(id)!).replace(/\s+/g, ' ').trim()).join(' ');
+}
+
+/**
+ * Checks the name the browser itself computes for the one grid on the page. Only Firefox can be asked: Playwright's
+ * snapshot keeps only "interesting" nodes, and Chromium and WebKit leave the grid out of it, with no option through the
+ * test runner's command to keep it. In those two, `labelledByText` is the check.
+ */
+async function expectGridName(name: string) {
+  if (!isFirefox) {
+    return;
+  }
+  const tree = (await a11ySnapshot({})) as unknown as AccessibilityNode;
+  expect(findAccessibilityNode(tree, (node) => node.role === 'grid')?.name).to.equal(name);
+}
+
 /** The text of the newest polite announcement in the shared live region. */
 function lastAnnouncement(): string | undefined {
   return document.querySelector('[role="log"][aria-live="polite"]')?.lastElementChild?.textContent ?? undefined;
@@ -56,6 +91,28 @@ function localTodayIso(): string {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
     .map((n, i) => String(n).padStart(i ? 2 : 4, '0'))
     .join('-');
+}
+
+/**
+ * Whether Tab moves to a plain `<button>` on this machine. It depends on the platform, not only the engine: WebKit on
+ * macOS skips buttons unless the user turns on full keyboard access, while WebKit on Linux, which CI runs, stops on
+ * them as Chromium and Firefox do.
+ */
+async function tabReachesButtons(): Promise<boolean> {
+  const probe = await clientFixture<HTMLDivElement>(html`
+    <div>
+      <input aria-label="Before the probe" />
+      <button type="button">Probe</button>
+      <input aria-label="After the probe" />
+    </div>
+  `);
+  try {
+    probe.querySelector('input')!.focus();
+    await sendKeys({ press: 'Tab' });
+    return document.activeElement === probe.querySelector('button');
+  } finally {
+    probe.remove();
+  }
 }
 
 async function press(el: CsDatePicker, key: string) {
@@ -107,6 +164,82 @@ describe('<cs-date-picker>', () => {
             html`<cs-date-picker disabled value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
           );
           await expect(el).to.be.accessible();
+        });
+
+        it('is accessible with a label', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker label="Due date" value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
+          );
+          await expect(el).to.be.accessible();
+        });
+
+        for (const size of ['s', 'l'] as const) {
+          it(`is accessible at size ${size}`, async () => {
+            const el = await fixture<CsDatePicker>(
+              html`<cs-date-picker size=${size} value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
+            );
+            await expect(el).to.be.accessible();
+          });
+        }
+
+        it('is accessible right to left', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker dir="rtl" locale="ar-EG" value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
+          );
+          await expect(el).to.be.accessible();
+        });
+
+        it('names the grid with its label and then the month', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker label="Due date" today="2026-05-04"></cs-date-picker>`,
+          );
+          const label = shadow(el).querySelector<HTMLElement>('[part~="label"]')!;
+          expect(label.textContent.trim()).to.equal('Due date');
+          expect(getComputedStyle(label).display).to.equal('block');
+          expect(shadow(el).querySelector('[part~="grid"]')!.getAttribute('aria-labelledby')).to.equal('label title');
+          expect(labelledByText(el)).to.equal('Due date May 2026');
+          await expectGridName('Due date May 2026');
+        });
+
+        it('names the grid with a slotted label', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker today="2026-05-04"
+              ><span slot="label">Start <b>date</b></span></cs-date-picker
+            >`,
+          );
+          await el.updateComplete;
+          const label = shadow(el).querySelector<HTMLElement>('[part~="label"]')!;
+          expect(getComputedStyle(label).display).to.equal('block');
+          expect(shadow(el).querySelector('[part~="grid"]')!.getAttribute('aria-labelledby')).to.equal('label title');
+          expect(labelledByText(el)).to.equal('Start date May 2026');
+          await expectGridName('Start date May 2026');
+        });
+
+        it('shows no label when none is given', async () => {
+          const el = await fixture<CsDatePicker>(html`<cs-date-picker today="2026-05-04"></cs-date-picker>`);
+          const label = shadow(el).querySelector<HTMLElement>('[part~="label"]')!;
+          expect(getComputedStyle(label).display).to.equal('none');
+          expect(shadow(el).querySelector('[part~="grid"]')!.getAttribute('aria-labelledby')).to.equal('title');
+          expect(labelledByText(el)).to.equal('May 2026');
+          await expectGridName('May 2026');
+        });
+
+        it('wraps a long label to the grid width rather than widening the picker', async () => {
+          const plain = await fixture<CsDatePicker>(html`<cs-date-picker today="2026-05-04"></cs-date-picker>`);
+          const labelled = await fixture<CsDatePicker>(
+            html`<cs-date-picker
+              today="2026-05-04"
+              label="Choose the day you would like the package delivered to your door"
+            ></cs-date-picker>`,
+          );
+          const width = (el: CsDatePicker, part: string) =>
+            shadow(el).querySelector(`[part~="${part}"]`)!.getBoundingClientRect().width;
+          expect(width(labelled, 'header')).to.be.closeTo(width(plain, 'header'), 1);
+          expect(width(labelled, 'label')).to.be.closeTo(width(labelled, 'grid'), 1);
+          const label = shadow(labelled).querySelector<HTMLElement>('[part~="label"]')!;
+          expect(label.getBoundingClientRect().height).to.be.greaterThan(
+            parseFloat(getComputedStyle(label).lineHeight),
+          );
         });
 
         it('names the grid with the month title and each day with its full date', async () => {
@@ -211,9 +344,16 @@ describe('<cs-date-picker>', () => {
         });
 
         it('marks the local date as today when today is not set', async () => {
-          const iso = localTodayIso();
+          // The clock is read on both sides of the render, so a run that crosses midnight still holds the day the
+          // picker read. Faking the clock would not reach the server render.
+          const before = localTodayIso();
           const el = await fixture<CsDatePicker>(html`<cs-date-picker></cs-date-picker>`);
-          expect(cell(el, iso).getAttribute('aria-current')).to.equal('date');
+          const after = localTodayIso();
+          const marked = [...shadow(el).querySelectorAll<HTMLElement>('[aria-current="date"]')].map(
+            (td) => td.dataset.date,
+          );
+          expect(marked).to.have.length(1);
+          expect([before, after]).to.include(marked[0]);
         });
 
         it('marks the date in the today attribute as today', async () => {
@@ -271,6 +411,40 @@ describe('<cs-date-picker>', () => {
           expect(tabStops(el)).to.deep.equal(['2026-08-10']);
         });
 
+        it('shows the nearest month inside min and max when the value is outside them', async () => {
+          const early = await fixture<CsDatePicker>(
+            html`<cs-date-picker
+              value="2026-03-15"
+              min="2026-05-10"
+              max="2026-06-20"
+              today="2026-05-04"
+            ></cs-date-picker>`,
+          );
+          expect(title(early)).to.equal('May 2026');
+          expect(tabStops(early)).to.deep.equal(['2026-05-10']);
+          early.focus();
+          expect(focusedDate(early)).to.equal('2026-05-10');
+
+          const late = await fixture<CsDatePicker>(
+            html`<cs-date-picker
+              value="2026-09-01"
+              min="2026-05-10"
+              max="2026-06-20"
+              today="2026-05-04"
+            ></cs-date-picker>`,
+          );
+          expect(title(late)).to.equal('June 2026');
+          expect(tabStops(late)).to.deep.equal(['2026-06-20']);
+
+          // A value set later takes the same path.
+          late.value = '2025-01-01';
+          await late.updateComplete;
+          expect(title(late)).to.equal('May 2026');
+          expect(tabStops(late)).to.deep.equal(['2026-05-10']);
+          // The value itself is kept, not clamped.
+          expect(late.value).to.equal('2025-01-01');
+        });
+
         it('focus() moves focus to the tab stop', async () => {
           const el = await fixture<CsDatePicker>(
             html`<cs-date-picker value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
@@ -289,6 +463,7 @@ describe('<cs-date-picker>', () => {
         });
 
         it('is one tab stop, reached after the navigation buttons', async () => {
+          const buttonsInTabOrder = await tabReachesButtons();
           // Inputs on both sides keep every Tab inside the page: a Tab that leaves it never returns in WebKit.
           const container = await fixture<HTMLDivElement>(html`
             <div>
@@ -309,11 +484,11 @@ describe('<cs-date-picker>', () => {
             }
           }
           expect(focusedDate(el)).to.equal('2026-05-11');
-          // WebKit leaves buttons out of the Tab order unless the user turns on full keyboard access.
+          // The month buttons are plain buttons, so Tab reaches them exactly when it reaches any other button here.
           expect(beforeGrid).to.deep.equal(
-            isWebkit
-              ? []
-              : ['navigation-button navigation-button-previous', 'navigation-button navigation-button-next'],
+            buttonsInTabOrder
+              ? ['navigation-button navigation-button-previous', 'navigation-button navigation-button-next']
+              : [],
           );
 
           await press(el, 'Tab');
@@ -691,6 +866,25 @@ describe('<cs-date-picker>', () => {
           expect(previousButton(el).querySelector('cs-icon')!.getAttribute('name')).to.equal('keyboard_arrow_right');
           expect(nextButton(el).querySelector('cs-icon')!.getAttribute('name')).to.equal('keyboard_arrow_left');
         });
+
+        it('point the right way when only the page is right to left', async () => {
+          // The server cannot see <html dir>, so a hydrated picker has to correct the arrows it was rendered with.
+          const root = document.documentElement;
+          const pageDir = root.getAttribute('dir');
+          root.setAttribute('dir', 'rtl');
+          try {
+            const el = await fixture<CsDatePicker>(html`<cs-date-picker today="2026-05-04"></cs-date-picker>`);
+            await el.updateComplete;
+            expect(previousButton(el).querySelector('cs-icon')!.getAttribute('name')).to.equal('keyboard_arrow_right');
+            expect(nextButton(el).querySelector('cs-icon')!.getAttribute('name')).to.equal('keyboard_arrow_left');
+          } finally {
+            if (pageDir === null) {
+              root.removeAttribute('dir');
+            } else {
+              root.setAttribute('dir', pageDir);
+            }
+          }
+        });
       });
 
       describe('min, max and disabled days', () => {
@@ -771,6 +965,44 @@ describe('<cs-date-picker>', () => {
           );
           expect(weekdayNames(el)[0]).to.equal('Saturday');
           expect(weekdayNames(el)[6]).to.equal('Friday');
+        });
+
+        it('reads first-day-of-week in any case, as disabled-days-of-week is read', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker first-day-of-week=" Mon " today="2026-05-04"></cs-date-picker>`,
+          );
+          expect(weekdayNames(el)[0]).to.equal('Monday');
+        });
+
+        it('falls back to the locale when first-day-of-week is set to something that is not a string', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker locale="en-US" today="2026-05-04"></cs-date-picker>`,
+          );
+          (el as unknown as { firstDayOfWeek: unknown }).firstDayOfWeek = 1;
+          await el.updateComplete;
+          expect(weekdayNames(el)[0]).to.equal('Sunday');
+        });
+
+        it('names Gregorian months and days in a locale whose own calendar is another one', async () => {
+          // In Persian's calendar 11 May 2026 is 21 Ordibehesht 1405, in Thai's Buddhist one it is in 2569, and the
+          // tag below asks for the Japanese era. The grid is Gregorian, so its names have to be too.
+          const persian = await fixture<CsDatePicker>(
+            html`<cs-date-picker locale="fa" value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
+          );
+          expect(title(persian)).to.contain('۲۰۲۶').and.not.contain('۱۴۰۵');
+          const label = cell(persian, '2026-05-11').getAttribute('aria-label')!;
+          expect(label).to.contain('۱۱').and.contain('۲۰۲۶');
+          expect(label).not.to.contain('۲۱');
+
+          const thai = await fixture<CsDatePicker>(
+            html`<cs-date-picker locale="th" value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
+          );
+          expect(title(thai)).to.contain('2026').and.not.contain('2569');
+
+          const japanese = await fixture<CsDatePicker>(
+            html`<cs-date-picker locale="ja-JP-u-ca-japanese" value="2026-05-11" today="2026-05-04"></cs-date-picker>`,
+          );
+          expect(title(japanese)).to.equal('2026年5月');
         });
 
         it('formats names and labels in the locale', async () => {
