@@ -17,7 +17,10 @@ class TestHost implements ReactiveControllerHost {
   }
 
   removeController(controller: ReactiveController) {
-    this.controllers.splice(this.controllers.indexOf(controller), 1);
+    const index = this.controllers.indexOf(controller);
+    if (index !== -1) {
+      this.controllers.splice(index, 1);
+    }
   }
 
   requestUpdate() {

@@ -47,7 +47,8 @@ ARIA on a `cs-*` host follows [#230](https://github.com/CruGlobal/cornerstone-de
 the reasoning, the forwarding shapes it rejected and the accessibility ruling. Host ARIA is never copied inward.
 
 Which of the two a component is shows in its code: a `role` set on the host itself, or a control element, such as
-`<button>`, `<input>` or an element with a `role`, rendered in its shadow root.
+`<button>`, `<input>` or an element with a `role`, rendered in its shadow root. A `role` on the host decides it, even
+when the shadow root also renders elements with roles of their own.
 
 - **A host that owns its role**, such as `cs-tab`, `cs-radio` or a `cs-icon` with `label`: ARIA on the host lands
   on the role, as on any element.
@@ -61,13 +62,13 @@ Which of the two a component is shows in its code: a `role` set on the host itse
     `current`, not `isCurrent` or `active`. Each one is added when a consumer needs it, not ahead of time.
   - Library components wire each other through the internal ARIA contract (`AriaContract` in
     `packages/components/src/internal/aria-contract.ts`): `addAriaRelation`, `removeAriaRelation` and
-    `setAriaState`. The control keeps the values and writes them on its role element after every update, using
-    element reflection for relationships, with its own references first. No library component writes ARIA on
+    `setAriaState`. The control keeps the values and, after every update, restores any its role element lacks,
+    using element reflection for relationships, with its own references first. No library component writes ARIA on
     another's wrapper host or reaches into another's shadow root to set it. A plain element, such as a native
     `<button>` trigger, takes the attribute on itself.
   - A wrapper that has not taken the contract gets nothing from another component, never host ARIA instead. That
     is a known gap until it takes the contract, and the accessibility page's known-gaps table names each one.
-  - ARIA left on a wrapper host will log a console warning naming the replacement (UIUX-218).
+  - UIUX-218 will add a console warning for ARIA left on a wrapper host, naming the replacement.
 - **`cs-tooltip` describes its anchor and never names it.** Its text describes the anchor while the tooltip is
   closed as well as open, and a closed tooltip is out of the tree. A library component whose own tooltip only
   repeats text its anchor already exposes, such as `cs-copy-button`'s label or `cs-slider`'s value, does not wire
