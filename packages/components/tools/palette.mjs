@@ -477,10 +477,13 @@ export function surfaceFor(mode, brandKeyStep) {
   ];
 }
 
-// A light or dark class takes the brand class on its own element or on a parent. The parent form skips an
-// element that carries its own brand class, so that brand's rules decide it; `:where()` adds no specificity.
-// The reference theme, `src/styles/themes/default.css`, carries the same selectors by hand.
-const OWN_BRAND_ABSENT = ":where(:not([class^='cs-theme-'], [class*=' cs-theme-']))";
+// A light or dark class takes the brand class on its own element or on any element it sits inside. The inside
+// form skips an element that carries its own brand class, so that brand's rules decide it; `:where()` adds no
+// specificity. HTML splits a class list on space, tab, line feed, form feed and carriage return, so the check
+// looks for `cs-theme-` at the start and after each of them. The reference theme,
+// `src/styles/themes/default.css`, carries the same selectors by hand.
+const OWN_BRAND_ABSENT =
+  ":where(:not([class^='cs-theme-'], [class*=' cs-theme-'], [class*='\\9 cs-theme-'], [class*='\\a cs-theme-'], [class*='\\c cs-theme-'], [class*='\\d cs-theme-']))";
 
 const SELECTORS = (brand) => ({
   light: [

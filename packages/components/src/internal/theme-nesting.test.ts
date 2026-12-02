@@ -159,6 +159,21 @@ describe('theme colours with two themes loaded (client-only)', () => {
               expect(differences(await resolve(`cs-theme-${other}`, 'cs-light', `cs-theme-${brand} cs-light`), light))
                 .to.be.empty;
             });
+
+            // HTML splits a class list on any whitespace, so the brand class can follow a tab or a line break.
+            for (const [name, gap] of [
+              ['a tab', '\t'],
+              ['a line feed', '\n'],
+              ['a form feed', '\f'],
+            ]) {
+              it(`should keep its own colours inside .cs-theme-${other} when ${name} comes before its brand class`, async () => {
+                expect(differences(await resolve(`cs-theme-${other}`, `cs-dark${gap}cs-theme-${brand}`), dark)).to.be
+                  .empty;
+                expect(
+                  differences(await resolve(`cs-theme-${other}`, 'cs-light', `cs-light${gap}cs-theme-${brand}`), light),
+                ).to.be.empty;
+              });
+            }
           });
         }
       });
