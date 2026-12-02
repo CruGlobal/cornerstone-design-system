@@ -586,9 +586,18 @@ reviews_run: local
 # Nor the supply chain: dependencies, npm and changesets config, the Node version, and
 # build-tools, which all run inside release.yml with publish rights. These get a person,
 # as Dependabot PRs do.
+# One exception under .claude/: the outcome files /agent-review:address commits to
+# learnings/feedback/. They are data that only `agent-review learn` and `telemetry` read,
+# and nothing in them reaches a review until a person approves it into learnings.yml,
+# which stays here. Gating them put this label on every agent PR that recorded a fix or
+# a dismissal, so none could auto-merge. The matcher has no "except", and it also tests
+# each pattern as a folder (pattern/**), so the three lines below cover everything under
+# .claude/ except that one folder: each skips the single name on the way down to it.
 human_approval:
   paths:
-    - '.claude/**'
+    - '.claude/!(review)'
+    - '.claude/review/!(learnings)'
+    - '.claude/review/learnings/!(feedback)'
     - 'docs/standards/**'
     - 'packages/components/ast-grep/**'
     - 'packages/components/sgconfig.yml'
