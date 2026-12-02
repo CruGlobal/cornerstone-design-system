@@ -103,7 +103,8 @@ export default class CsTooltip extends CornerstoneElement {
   /**
    * Controls how the tooltip is activated. Possible options include `click`, `hover`, `focus`, and `manual`. Multiple
    * options can be passed by separating them with a space. When manual is used, the tooltip must be activated
-   * programmatically.
+   * programmatically. A tooltip with the `hidden` attribute stays closed: its triggers, `show()` and `open` do not
+   * show it, and setting `hidden` on an open tooltip closes it.
    */
   @property() trigger = 'hover focus';
 
@@ -130,6 +131,20 @@ export default class CsTooltip extends CornerstoneElement {
    * tooltip that showed and whose later hide was cancelled keeps its claim and is restored on a move.
    */
   private holdsDismissible = false;
+
+  static get observedAttributes() {
+    return [...super.observedAttributes, 'hidden'];
+  }
+
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    super.attributeChangedCallback(name, oldValue, newValue);
+
+    // An app that hides an open tooltip closes it, so nothing nobody can see keeps a place on the dismissible stack
+    // and takes the next Escape.
+    if (name === 'hidden' && newValue !== null && this.open) {
+      void this.hide();
+    }
+  }
 
   connectedCallback() {
     super.connectedCallback();
@@ -268,9 +283,8 @@ export default class CsTooltip extends CornerstoneElement {
   }
 
   /**
-   * Shows the tooltip for a hover, focus or click. An app that hides the tooltip with `hidden` turns these off, so a
-   * tooltip nobody can see never opens, never joins the dismissible stack and never takes an Escape meant for the
-   * dialog or menu around it. `show()` and `open` still work.
+   * Shows the tooltip for a hover, focus or click, unless the app hid it. The open watcher would refuse a hidden
+   * tooltip anyway; skipping `show()` here also leaves `open` false and fires no `cs-hide` for a show that never was.
    */
   private showFromTrigger() {
     if (!this.hidden) {
@@ -345,7 +359,8 @@ export default class CsTooltip extends CornerstoneElement {
   @watch('open', { waitUntilFirstUpdate: true })
   async handleOpenChange() {
     if (this.open) {
-      if (this.disabled) {
+      // A tooltip the app hid stays closed, as a disabled one does.
+      if (this.disabled || this.hidden) {
         return;
       }
 

@@ -121,6 +121,19 @@ async function expectNotExposed(tooltip: CsTooltip) {
   }
 }
 
+/** An Escape pressed now goes on to the page with nothing prevented, as it would to a dialog or menu around the anchor. */
+async function expectEscapeGoesOn() {
+  const keyEvents: KeyboardEvent[] = [];
+  const handleKeyDown = (event: KeyboardEvent) => keyEvents.push(event);
+  window.addEventListener('keydown', handleKeyDown);
+  try {
+    await sendKeys({ press: 'Escape' });
+  } finally {
+    window.removeEventListener('keydown', handleKeyDown);
+  }
+  expect(keyEvents.map((event) => event.defaultPrevented)).to.deep.equal([false]);
+}
+
 describe('<cs-tooltip>', () => {
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
@@ -188,33 +201,74 @@ describe('<cs-tooltip>', () => {
             await clickOnElement(anchor);
             anchor.focus();
             await aTimeout(100);
-
-            // Escape goes on to the page, as it would to a dialog or menu around the anchor.
-            const keyEvents: KeyboardEvent[] = [];
-            const handleKeyDown = (event: KeyboardEvent) => keyEvents.push(event);
-            window.addEventListener('keydown', handleKeyDown);
-            await sendKeys({ press: 'Escape' });
-            window.removeEventListener('keydown', handleKeyDown);
+            await expectEscapeGoesOn();
 
             expect(showHandler.called).to.be.false;
             expect(tooltip.open).to.be.false;
             expect(tooltip.hidden).to.be.true;
-            expect(keyEvents.map((event) => event.defaultPrevented)).to.deep.equal([false]);
             await expectNotExposed(tooltip);
+
+            // The attribute stays the app's to remove, and then the triggers work again.
+            anchor.blur();
+            tooltip.hidden = false;
+            const shown = oneEvent(tooltip, 'cs-after-show');
+            anchor.focus();
+            await shown;
+            expect(tooltip.checkVisibility()).to.be.true;
           } finally {
             await moveMouseOnElement(document.body, 'top', 0, 0);
             anchor.blur();
           }
+        });
 
-          // The attribute stays the app's to remove, and then the triggers work again.
-          tooltip.hidden = false;
-          const shown = oneEvent(tooltip, 'cs-after-show');
-          anchor.focus();
-          await shown;
-          expect(tooltip.checkVisibility()).to.be.true;
-          const hidden = oneEvent(tooltip, 'cs-after-hide');
-          anchor.blur();
-          await hidden;
+        it('should stay closed when opened while the app sets hidden on it', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="anchor">Save</cs-button>
+              <cs-tooltip id="tip" for="anchor" trigger="manual" hidden>Save your work</cs-tooltip>
+            </div>
+          `);
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          const showHandler = sinon.spy();
+          tooltip.addEventListener('cs-show', showHandler);
+          await settle(el);
+
+          tooltip.open = true;
+          await tooltip.updateComplete;
+          await aTimeout(50);
+
+          expect(showHandler.called).to.be.false;
+          expect(tooltip.matches(':state(visible)')).to.be.false;
+          await expectNotExposed(tooltip);
+          await expectEscapeGoesOn();
+        });
+
+        it('should close when the app sets hidden on it while open', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="anchor">Save</cs-button>
+              <cs-tooltip id="tip" for="anchor" show-delay="0" trigger="focus">Save your work</cs-tooltip>
+            </div>
+          `);
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          const anchor = el.querySelector<HTMLElement>('#anchor')!;
+          await settle(el);
+
+          try {
+            const shown = oneEvent(tooltip, 'cs-after-show');
+            anchor.focus();
+            await shown;
+
+            const hidden = oneEvent(tooltip, 'cs-after-hide');
+            tooltip.hidden = true;
+            await hidden;
+
+            expect(tooltip.open).to.be.false;
+            await expectNotExposed(tooltip);
+            await expectEscapeGoesOn();
+          } finally {
+            anchor.blur();
+          }
         });
 
         for (const anchor of anchors) {
