@@ -16,6 +16,10 @@ import { watch } from '../../internal/watch.js';
 import CsPopup from '../popup/popup.js';
 import styles from './tooltip.styles.js';
 
+// Observed beside Lit's own attributes. Kept out of a literal in `observedAttributes`, which the manifest analyzer would
+// list as an undocumented `cs-tooltip` attribute; `hidden` is the global attribute, documented under `trigger`.
+const observedGlobalAttributes = ['hidden'];
+
 /**
  * @summary Tooltips display brief contextual information when the user hovers, focuses, or taps a target element.
  * @documentation https://cruglobal.github.io/cornerstone-design-system/components/tooltip
@@ -88,7 +92,10 @@ export default class CsTooltip extends CornerstoneElement {
   /** The distance in pixels from which to offset the tooltip away from its target. */
   @property({ type: Number }) distance = 8;
 
-  /** Indicates whether or not the tooltip is open. You can use this in lieu of the show/hide methods. */
+  /**
+   * Indicates whether or not the tooltip is open. You can use this in lieu of the show/hide methods. A tooltip with the
+   * `hidden` attribute does not open, and `open` goes back to `false`.
+   */
   @property({ type: Boolean, reflect: true }) open = false;
 
   /** The distance in pixels from which to offset the tooltip along its target. */
@@ -133,7 +140,7 @@ export default class CsTooltip extends CornerstoneElement {
   private holdsDismissible = false;
 
   static get observedAttributes() {
-    return [...super.observedAttributes, 'hidden'];
+    return [...super.observedAttributes, ...observedGlobalAttributes];
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
@@ -343,7 +350,7 @@ export default class CsTooltip extends CornerstoneElement {
   }
 
   private get isOpenAndEnabled() {
-    return this.open && !this.disabled;
+    return this.open && !this.disabled && !this.hidden;
   }
 
   private addOpenListeners() {
@@ -359,8 +366,15 @@ export default class CsTooltip extends CornerstoneElement {
   @watch('open', { waitUntilFirstUpdate: true })
   async handleOpenChange() {
     if (this.open) {
-      // A tooltip the app hid stays closed, as a disabled one does.
-      if (this.disabled || this.hidden) {
+      // A tooltip the app hid stays closed, as a disabled one does, and `open` goes back to false so its triggers can
+      // open it once the app removes `hidden`. Set during this update, like the cancelled show below, it closes
+      // nothing and fires no cs-hide.
+      if (this.hidden) {
+        this.open = false;
+        return;
+      }
+
+      if (this.disabled) {
         return;
       }
 
@@ -488,9 +502,9 @@ export default class CsTooltip extends CornerstoneElement {
     }
   }
 
-  /** Shows the tooltip. */
+  /** Shows the tooltip. Does nothing while the tooltip has the `hidden` attribute. */
   async show() {
-    if (this.open) {
+    if (this.open || this.hidden) {
       return undefined;
     }
 

@@ -215,13 +215,17 @@ describe('<cs-tooltip>', () => {
             anchor.focus();
             await shown;
             expect(tooltip.checkVisibility()).to.be.true;
+
+            const hidden = oneEvent(tooltip, 'cs-after-hide');
+            anchor.blur();
+            await hidden;
           } finally {
             await moveMouseOnElement(document.body, 'top', 0, 0);
             anchor.blur();
           }
         });
 
-        it('should stay closed when opened while the app sets hidden on it', async () => {
+        it('should stay closed, with open false, when shown or opened while the app sets hidden on it', async () => {
           const el = await fixture<HTMLDivElement>(html`
             <div>
               <cs-button id="anchor">Save</cs-button>
@@ -230,17 +234,29 @@ describe('<cs-tooltip>', () => {
           `);
           const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
           const showHandler = sinon.spy();
+          const hideHandler = sinon.spy();
           tooltip.addEventListener('cs-show', showHandler);
+          tooltip.addEventListener('cs-hide', hideHandler);
           await settle(el);
 
+          // show() settles at once rather than waiting for a cs-after-show that will not come.
+          await tooltip.show();
           tooltip.open = true;
           await tooltip.updateComplete;
-          await aTimeout(50);
 
+          expect(tooltip.open).to.be.false;
+          expect(tooltip.hasAttribute('open')).to.be.false;
           expect(showHandler.called).to.be.false;
+          expect(hideHandler.called).to.be.false;
           expect(tooltip.matches(':state(visible)')).to.be.false;
           await expectNotExposed(tooltip);
           await expectEscapeGoesOn();
+
+          // Nothing is left half open, so once the app removes hidden the tooltip shows as usual.
+          tooltip.hidden = false;
+          await tooltip.show();
+          expect(tooltip.checkVisibility()).to.be.true;
+          await tooltip.hide();
         });
 
         it('should close when the app sets hidden on it while open', async () => {

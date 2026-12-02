@@ -100,8 +100,8 @@ export class AriaContractController implements ReactiveController {
     }
   }
 
-  // Writes only what the role element lacks, so an update that changed none of it, such as a keystroke in `cs-input`,
-  // mutates nothing a screen reader could hear as a new description.
+  // Writes only what differs from the role element, so an update that changed none of it, such as a keystroke in
+  // `cs-input`, mutates nothing a screen reader could hear as a new description.
   hostUpdated() {
     const target = this.roleElement();
     if (!target) {
