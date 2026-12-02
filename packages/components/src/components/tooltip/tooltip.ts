@@ -134,11 +134,6 @@ export default class CsTooltip extends CornerstoneElement {
   connectedCallback() {
     super.connectedCallback();
 
-    // Closed until shown. A tooltip moved while shown stays shown.
-    if (!this.customStates.has('visible')) {
-      this.setAttribute('hidden', '');
-    }
-
     const isClient = typeof document !== 'undefined';
 
     if (isClient) {
@@ -198,7 +193,7 @@ export default class CsTooltip extends CornerstoneElement {
 
     // If the tooltip is visible on init, update its position
     if (this.open) {
-      this.setVisible(true);
+      this.customStates.set('visible', true);
       this.popup.active = true;
       this.popup.reposition();
     }
@@ -322,20 +317,6 @@ export default class CsTooltip extends CornerstoneElement {
     }
   }
 
-  /**
-   * Shows or hides the host. The `visible` state is for styling. `hidden` is what keeps a closed tooltip out of the
-   * accessibility tree and the reading order, since the host styles' `[hidden]` rule wins over a page that sets
-   * `display` on the tooltip. Hidden, its text still describes its anchor.
-   */
-  private setVisible(visible: boolean) {
-    this.customStates.set('visible', visible);
-    if (visible) {
-      this.removeAttribute('hidden');
-    } else {
-      this.setAttribute('hidden', '');
-    }
-  }
-
   private get isOpenAndEnabled() {
     return this.open && !this.disabled;
   }
@@ -372,7 +353,7 @@ export default class CsTooltip extends CornerstoneElement {
         this.addOpenListeners();
       }
 
-      this.setVisible(true);
+      this.customStates.set('visible', true);
       this.body.hidden = false;
       this.popup.active = true;
       await animateWithClass(this.popup.popup, 'show-with-scale');
@@ -406,7 +387,7 @@ export default class CsTooltip extends CornerstoneElement {
 
       this.popup.active = false;
       this.body.hidden = true;
-      this.setVisible(false);
+      this.customStates.set('visible', false);
 
       this.dispatchEvent(new CsAfterHideEvent());
     }

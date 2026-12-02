@@ -15,10 +15,12 @@ export default css`
   }
 
   /* Out of the accessibility tree and the reading order while closed. An element that is itself hidden still lends its
-     text to the anchor that references it, where a shown one with hidden content lends nothing. The script also sets
-     the hidden attribute while closed, so a page that sets display on the tooltip cannot show it. */
+     text to the anchor that references it, where a shown one with hidden content lends nothing. Important because a
+     shadow root's !important beats any page style, even another !important, so a page that sets display on the
+     tooltip cannot show it closed. The hidden attribute is left to the app, and the shared [hidden] rule still hides
+     an open tooltip. */
   :host(:not(:state(visible))) {
-    display: none;
+    display: none !important;
   }
 
   .tooltip {
