@@ -1,3 +1,4 @@
+// Persian month names the locale test asserts or names. cspell:ignore Esfand مارس
 import { expect, html, oneEvent } from '@open-wc/testing';
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import sinon from 'sinon';
@@ -144,6 +145,12 @@ describe('<cs-date-input>', () => {
           expect(segment(el, 'day').getAttribute('aria-valuetext')).to.equal('11');
           expect(segment(el, 'year').getAttribute('aria-label')).to.equal('Year');
           expect(segment(el, 'year').getAttribute('aria-valuemax')).to.equal('9999');
+        });
+
+        it('names the Gregorian month in a locale whose own calendar is another one', async () => {
+          // In Persian's calendar the first of March falls in Esfand, the name the month segment used to announce.
+          const el = await fixture<CsDateInput>(html`<cs-date-input lang="fa" value="2026-03-15"></cs-date-input>`);
+          expect(segment(el, 'month').getAttribute('aria-valuetext')).to.equal('مارس');
         });
 
         it('says an empty segment is empty', async () => {
@@ -457,6 +464,29 @@ describe('<cs-date-input>', () => {
         });
       });
 
+      describe('a value set in code', () => {
+        it('is what a later user clear fires change against', async () => {
+          const el = await fixture<CsDateInput>(html`<cs-date-input lang="en-US" with-clear></cs-date-input>`);
+          el.value = '2026-05-11';
+          await el.updateComplete;
+          await expectEvent(el, ['input', 'change'], () => clickOnElement(clearButton(el)!));
+          expect(el.value).to.equal('');
+        });
+
+        it('fires no change when the user then types the same date', async () => {
+          const el = await fixture<CsDateInput>(html`<cs-date-input lang="en-US"></cs-date-input>`);
+          el.value = '2026-05-11';
+          await el.updateComplete;
+          let changes = 0;
+          el.addEventListener('change', () => changes++);
+          segment(el, 'year').focus();
+          await sendKeys({ type: '2026' });
+          await el.updateComplete;
+          expect(el.value).to.equal('2026-05-11');
+          expect(changes).to.equal(0);
+        });
+      });
+
       describe('clear button', () => {
         it('appears only with with-clear once something is entered', async () => {
           const el = await fixture<CsDateInput>(html`<cs-date-input lang="en-US" with-clear></cs-date-input>`);
@@ -758,6 +788,28 @@ describe('<cs-date-input>', () => {
           expect(el.validity.valid).to.be.true;
         });
 
+        it('reads validity again when required is turned off or on', async () => {
+          const el = await fixture<CsDateInput>(html`<cs-date-input required></cs-date-input>`);
+          expect(el.validity.valueMissing).to.be.true;
+          el.required = false;
+          await el.updateComplete;
+          expect(el.validity.valid).to.be.true;
+          expect(el.checkValidity()).to.be.true;
+          el.required = true;
+          await el.updateComplete;
+          expect(el.validity.valueMissing).to.be.true;
+        });
+
+        it('reports a date after max once the field is enabled again', async () => {
+          const el = await fixture<CsDateInput>(
+            html`<cs-date-input disabled max="2026-05-02" value="2026-05-11"></cs-date-input>`,
+          );
+          el.disabled = false;
+          await el.updateComplete;
+          expect(el.validity.rangeOverflow).to.be.true;
+          expect(el.checkValidity()).to.be.false;
+        });
+
         it('reports a date before min as rangeUnderflow and after max as rangeOverflow', async () => {
           const early = await fixture<CsDateInput>(
             html`<cs-date-input min="2026-05-02" value="2026-05-01"></cs-date-input>`,
@@ -829,6 +881,27 @@ describe('<cs-date-input>', () => {
           );
           expect(new FormData(form).get('due')).to.equal('2026-05-11');
           expect((serialize(form) as { due: string }).due).to.equal('2026-05-11');
+        });
+
+        it('shows and submits a value attribute set after the first render, until the value is edited', async () => {
+          const form = await fixture<HTMLFormElement>(
+            html`<form><cs-date-input name="due" lang="en-US"></cs-date-input></form>`,
+          );
+          const el = form.querySelector<CsDateInput>('cs-date-input')!;
+          // As a framework binding or a page morph would set it.
+          el.setAttribute('value', '2026-05-11');
+          await el.updateComplete;
+          expect(segmentText(el)).to.equal('05/11/2026');
+          expect(el.value).to.equal('2026-05-11');
+          expect(new FormData(form).get('due')).to.equal('2026-05-11');
+          expect(hasState(el, 'blank')).to.be.false;
+
+          // Once the user edits it, the attribute is only the default again, as on a native input.
+          await typeInto(el, 'day', '12');
+          el.setAttribute('value', '2026-09-01');
+          await el.updateComplete;
+          expect(el.value).to.equal('2026-05-12');
+          expect(segmentText(el)).to.equal('05/12/2026');
         });
 
         it('submits a typed date', async () => {

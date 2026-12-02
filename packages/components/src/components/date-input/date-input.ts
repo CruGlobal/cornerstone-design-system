@@ -221,6 +221,8 @@ export default class CsDateInput extends CornerstoneFormAssociatedElement {
     const oldValue = this._value;
     this._value = normalized;
     this.valueHasChanged = true;
+    // A value set in code is what the field now holds, so the next user edit's `change` compares against it.
+    this.lastEmittedValue = normalized;
     if (this.hasUpdated) {
       this.syncSegmentsFromValue();
     } else {
@@ -319,6 +321,12 @@ export default class CsDateInput extends CornerstoneFormAssociatedElement {
     // The first render, on the server too, shows the starting value's segments rather than empty ones.
     if (!this.hasUpdated) {
       this.segments = isoToDateSegments(this.pendingValue ?? toIsoValue(this.defaultValue));
+    } else if (changedProperties.has('defaultValue') && !this.valueHasChanged) {
+      // A `value` attribute set later, by a framework or a page morph, shows as it would on a native input until the
+      // value is edited or set in code. Before the base class reads the value and validity below.
+      this._value = toIsoValue(this.defaultValue);
+      this.syncSegmentsFromValue();
+      this.lastEmittedValue = this._value;
     }
     super.willUpdate(changedProperties);
   }
@@ -353,10 +361,12 @@ export default class CsDateInput extends CornerstoneFormAssociatedElement {
     if (
       changedProperties.has('min') ||
       changedProperties.has('max') ||
+      changedProperties.has('required') ||
+      changedProperties.has('disabled') ||
       changedProperties.has('disabledDates') ||
       changedProperties.has('disabledDaysOfWeek')
     ) {
-      // The mirror's `min` and `max` are bound during render, so validity is read again after it.
+      // The mirror's `min`, `max`, `required` and `disabled` are bound during render, so validity is read again after it.
       this.updateValidity();
     }
   }

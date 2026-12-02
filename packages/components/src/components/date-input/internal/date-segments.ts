@@ -185,11 +185,14 @@ export function formatDateSegmentText(field: DateField, value: number | null, bu
   return String(value).padStart(width, '0');
 }
 
-/** The month's full name in a locale, for the month segment's `aria-valuetext`. */
+/**
+ * The month's full name in a locale, for the month segment's `aria-valuetext`. Gregorian, as the segments are, so a
+ * locale whose own calendar is another one (`fa`, `th`) still names the month the field holds.
+ */
 export function formatMonthName(locale: string, month: number): string {
   let format = monthNameFormats.get(locale);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+    format = new Intl.DateTimeFormat(locale, { month: 'long', calendar: 'gregory', timeZone: 'UTC' });
     monthNameFormats.set(locale, format);
   }
   return format.format(Date.UTC(2000, month - 1, 1));
