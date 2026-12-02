@@ -46,11 +46,14 @@ for (3.2.1, 3.2.2).
 ARIA on a `cs-*` host follows [#230](https://github.com/CruGlobal/cornerstone-design-system/issues/230), which has
 the reasoning, the forwarding shapes it rejected and the accessibility ruling. Host ARIA is never copied inward.
 
-- **A host that owns its role** (`cs-tab`, `cs-option`, `cs-radio`, `cs-rating`, `cs-tree-item`, a plain
-  `cs-dropdown-item`, a `cs-icon` with `label`): ARIA on the host lands on the role, as on any element.
-- **A host that wraps the element owning its role** (`cs-button`, `cs-breadcrumb-item`, a link
-  `cs-dropdown-item`, and every form control except `cs-radio` and `cs-rating`): that element gets its ARIA from
-  the component, never from ARIA on the host. ARIA on such a host stays on a generic wrapper and reaches no control.
+Which of the two a component is shows in its code: a `role` set on the host itself, or a control element, such as
+`<button>`, `<input>` or an element with a `role`, rendered in its shadow root.
+
+- **A host that owns its role**, such as `cs-tab`, `cs-radio` or a `cs-icon` with `label`: ARIA on the host lands
+  on the role, as on any element.
+- **A host that wraps the element owning its role**, such as `cs-button`, `cs-input` or `cs-checkbox`: that element
+  gets its ARIA from the component, never from ARIA on the host. ARIA on such a host stays on a generic wrapper and
+  reaches no control.
   - Names come from content: the default slot, a slotted `cs-icon` or `cs-avatar` `label`, or visually hidden
     text after the visible text. A form field takes `label`, with `cs-visually-hidden-label` only where something
     visible already labels it. `cs-button` has no `label` property, and a tooltip never names.
@@ -64,8 +67,7 @@ the reasoning, the forwarding shapes it rejected and the accessibility ruling. H
     `<button>` trigger, takes the attribute on itself.
   - A wrapper that has not taken the contract gets nothing from another component, never host ARIA instead. That
     is a known gap until it takes the contract, and the accessibility page's known-gaps table names each one.
-  - ARIA left on a wrapper host is to log a console warning naming the replacement (UIUX-218). Until that lands
-    it fails silently.
+  - ARIA left on a wrapper host will log a console warning naming the replacement (UIUX-218).
 - **`cs-tooltip` describes its anchor and never names it.** Its text describes the anchor while the tooltip is
   closed as well as open, and a closed tooltip is out of the tree. A library component whose own tooltip only
   repeats text its anchor already exposes, such as `cs-copy-button`'s label or `cs-slider`'s value, does not wire
