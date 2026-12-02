@@ -26,9 +26,6 @@ import styles from './dropdown.styles.js';
 
 const openDropdowns = new Set<CsDropdown>();
 
-// The dropdown that last set popup states on each trigger through its ARIA contract, and so the only one to clear them.
-const popupStateOwners = new WeakMap<AriaContract, CsDropdown>();
-
 /**
  * @summary Dropdowns display a list of options triggered by a button or other element. They support keyboard
  *  navigation, submenus, and checkable items for building menus and context actions.
@@ -790,6 +787,12 @@ export default class CsDropdown extends CornerstoneElement {
    */
   private async syncAriaAttributes() {
     const trigger = this.getTrigger();
+
+    // The last trigger left the slot. Take its states back now, not after a new trigger is defined, which may never be.
+    if (this.contractTrigger && this.contractTrigger !== trigger) {
+      this.releaseContractTrigger();
+    }
+
     const contract = trigger ? await ariaContractOf(trigger) : null;
 
     // Replaced or removed while it was being defined. The slot change that did it started a call for the new trigger.
@@ -812,7 +815,6 @@ export default class CsDropdown extends CornerstoneElement {
       contract.setAriaState('aria-haspopup', 'menu');
       contract.setAriaState('aria-expanded', expanded);
       this.contractTrigger = contract;
-      popupStateOwners.set(contract, this);
     } else {
       if (!trigger.hasAttribute('id')) {
         trigger.setAttribute('id', uniqueId('cs-dropdown-trigger-'));
@@ -826,20 +828,14 @@ export default class CsDropdown extends CornerstoneElement {
   }
 
   /**
-   * Clears the popup states from the last trigger that took them through its ARIA contract, unless another dropdown
-   * has set them since. A trigger moved between dropdowns keeps the states of the one it moved to.
+   * Clears the popup states from the last trigger that took them through its ARIA contract. A trigger moved to another
+   * dropdown loses them here before that dropdown sets its own: this runs in the slot change, and the other dropdown
+   * sets them only after awaiting the trigger's contract.
    */
   private releaseContractTrigger() {
-    const trigger = this.contractTrigger;
+    this.contractTrigger?.setAriaState('aria-haspopup', null);
+    this.contractTrigger?.setAriaState('aria-expanded', null);
     this.contractTrigger = null;
-
-    if (!trigger || popupStateOwners.get(trigger) !== this) {
-      return;
-    }
-
-    popupStateOwners.delete(trigger);
-    trigger.setAriaState('aria-haspopup', null);
-    trigger.setAriaState('aria-expanded', null);
   }
 
   render() {
