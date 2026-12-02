@@ -99,6 +99,8 @@ export class AriaContractController implements ReactiveController {
     }
   }
 
+  // Writes only what the role element lacks, so an update that changed none of it, such as a keystroke in `cs-input`,
+  // mutates nothing a screen reader could hear as a new description.
   hostUpdated() {
     const target = this.roleElement();
     if (!target) {
@@ -106,6 +108,10 @@ export class AriaContractController implements ReactiveController {
     }
 
     for (const [state, value] of this.states) {
+      if (target.getAttribute(state) === value) {
+        continue;
+      }
+
       if (value === null) {
         target.removeAttribute(state);
       } else {
@@ -114,8 +120,17 @@ export class AriaContractController implements ReactiveController {
     }
 
     for (const [relation, elements] of this.relations) {
+      const property = reflectedProperty[relation];
       const all = [...this.ownElements(relation), ...elements];
-      target[reflectedProperty[relation]] = all.length > 0 ? all : null;
+      const current = target[property] ?? [];
+
+      if (all.length === 0) {
+        if (target.hasAttribute(relation)) {
+          target[property] = null;
+        }
+      } else if (current.length !== all.length || current.some((element, index) => element !== all[index])) {
+        target[property] = all;
+      }
     }
   }
 }
