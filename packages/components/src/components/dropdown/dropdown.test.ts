@@ -12,6 +12,39 @@ import type CsButton from '../button/button.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
 
+let lateTriggerCount = 0;
+
+/**
+ * A `cs-*` trigger nothing has defined yet, so a dropdown that finds it waits for its definition. Unique, since a
+ * retried test runs in the same registry. `define()` gives it an ARIA contract that records the states it is given.
+ */
+function lateTrigger() {
+  lateTriggerCount++;
+  const tagName = `cs-dropdown-late-trigger-${lateTriggerCount}`;
+  const element = document.createElement(tagName) as HTMLElement & { states?: Map<string, string | null> };
+  element.slot = 'trigger';
+  element.textContent = 'Later';
+
+  return {
+    element,
+    define(withContract: boolean) {
+      customElements.define(
+        tagName,
+        withContract
+          ? class extends HTMLElement {
+              states = new Map<string, string | null>();
+              addAriaRelation() {}
+              removeAriaRelation() {}
+              setAriaState(state: string, value: string | null) {
+                this.states.set(state, value);
+              }
+            }
+          : class extends HTMLElement {},
+      );
+    },
+  };
+}
+
 describe('<cs-dropdown>', () => {
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
@@ -142,6 +175,68 @@ describe('<cs-dropdown>', () => {
           el.append(dropdown);
           await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
           expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+        });
+
+        it('should not give popup state to a trigger that left the slot while it was being defined', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const late = lateTrigger();
+
+          // The dropdown finds the trigger and waits for its definition, which arrives after it has left.
+          dropdown.prepend(late.element);
+          await nextFrame();
+          el.append(late.element);
+          await nextFrame();
+          late.define(true);
+          await nextFrame();
+          await nextFrame();
+
+          expect([...late.element.states!.entries()]).to.be.empty;
+          expect(late.element.hasAttribute('aria-haspopup')).to.be.false;
+        });
+
+        it('should leave popup state on a cs-button that moved to another dropdown', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown id="first">
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+              <cs-dropdown id="second">
+                <cs-dropdown-item>Two</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const first = el.querySelector<CsDropdown>('#first')!;
+          const second = el.querySelector<CsDropdown>('#second')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          // The first dropdown's next trigger is still being defined when the button moves on, so it takes its state
+          // back from the button only after the second dropdown has given it.
+          const late = lateTrigger();
+          first.prepend(late.element);
+          await nextFrame();
+          second.prepend(trigger);
+          // The second dropdown sets the same values the first did, so there is no change to wait for. Two frames
+          // outlast its slot change and the microtasks after it.
+          await nextFrame();
+          await nextFrame();
+          late.define(false);
+          await waitUntil(() => late.element.getAttribute('aria-haspopup') === 'menu');
+
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
+          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+          expect(await axNodeInTree('#trigger [part~="button"]')).to.include({ haspopup: 'menu' });
         });
 
         it('should have role="menu" on the menu container', async () => {

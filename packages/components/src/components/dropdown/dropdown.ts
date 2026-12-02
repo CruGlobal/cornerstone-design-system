@@ -26,6 +26,9 @@ import styles from './dropdown.styles.js';
 
 const openDropdowns = new Set<CsDropdown>();
 
+// The dropdown that last set popup states on each trigger through its ARIA contract, and so the only one to clear them.
+const popupStateOwners = new WeakMap<AriaContract, CsDropdown>();
+
 /**
  * @summary Dropdowns display a list of options triggered by a button or other element. They support keyboard
  *  navigation, submenus, and checkable items for building menus and context actions.
@@ -789,6 +792,11 @@ export default class CsDropdown extends CornerstoneElement {
     const trigger = this.getTrigger();
     const contract = trigger ? await ariaContractOf(trigger) : null;
 
+    // Replaced or removed while it was being defined. The slot change that did it started a call for the new trigger.
+    if (trigger !== this.getTrigger()) {
+      return;
+    }
+
     // The trigger was replaced or removed.
     if (this.contractTrigger !== contract) {
       this.releaseContractTrigger();
@@ -804,6 +812,7 @@ export default class CsDropdown extends CornerstoneElement {
       contract.setAriaState('aria-haspopup', 'menu');
       contract.setAriaState('aria-expanded', expanded);
       this.contractTrigger = contract;
+      popupStateOwners.set(contract, this);
     } else {
       if (!trigger.hasAttribute('id')) {
         trigger.setAttribute('id', uniqueId('cs-dropdown-trigger-'));
@@ -816,11 +825,21 @@ export default class CsDropdown extends CornerstoneElement {
     this.menu?.setAttribute('aria-expanded', 'false');
   }
 
-  /** Clears the popup states from the last trigger that took them through its ARIA contract. */
+  /**
+   * Clears the popup states from the last trigger that took them through its ARIA contract, unless another dropdown
+   * has set them since. A trigger moved between dropdowns keeps the states of the one it moved to.
+   */
   private releaseContractTrigger() {
-    this.contractTrigger?.setAriaState('aria-haspopup', null);
-    this.contractTrigger?.setAriaState('aria-expanded', null);
+    const trigger = this.contractTrigger;
     this.contractTrigger = null;
+
+    if (!trigger || popupStateOwners.get(trigger) !== this) {
+      return;
+    }
+
+    popupStateOwners.delete(trigger);
+    trigger.setAriaState('aria-haspopup', null);
+    trigger.setAriaState('aria-expanded', null);
   }
 
   render() {
