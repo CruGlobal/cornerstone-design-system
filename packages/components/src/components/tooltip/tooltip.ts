@@ -211,14 +211,14 @@ export default class CsTooltip extends CornerstoneElement {
       if (this.open) {
         this.hide();
       } else {
-        this.show();
+        this.showFromTrigger();
       }
     }
   };
 
   private handleFocus = () => {
     if (this.hasTrigger('focus')) {
-      this.show();
+      this.showFromTrigger();
     }
   };
 
@@ -235,7 +235,7 @@ export default class CsTooltip extends CornerstoneElement {
     if (this.hasTrigger('hover')) {
       clearTimeout(this.hoverTimeout);
 
-      this.hoverTimeout = window.setTimeout(() => this.show(), this.showDelay);
+      this.hoverTimeout = window.setTimeout(() => this.showFromTrigger(), this.showDelay);
     }
   };
 
@@ -265,6 +265,17 @@ export default class CsTooltip extends CornerstoneElement {
   private hasTrigger(triggerType: string) {
     const triggers = this.trigger.split(' ');
     return triggers.includes(triggerType);
+  }
+
+  /**
+   * Shows the tooltip for a hover, focus or click. An app that hides the tooltip with `hidden` turns these off, so a
+   * tooltip nobody can see never opens, never joins the dismissible stack and never takes an Escape meant for the
+   * dialog or menu around it. `show()` and `open` still work.
+   */
+  private showFromTrigger() {
+    if (!this.hidden) {
+      void this.show();
+    }
   }
 
   /**
