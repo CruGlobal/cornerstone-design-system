@@ -18,6 +18,18 @@ export default css`
       cursor: not-allowed;
     }
 
+    /* Label: the form controls' label look. Hidden when there is none, so the month stays the first row. */
+    .label {
+      display: none;
+    }
+
+    .label.has-label {
+      display: block;
+      color: var(--cs-form-control-label-color);
+      font-weight: var(--cs-form-control-label-font-weight);
+      line-height: var(--cs-form-control-label-line-height);
+    }
+
     /* Header */
     .header {
       display: flex;
