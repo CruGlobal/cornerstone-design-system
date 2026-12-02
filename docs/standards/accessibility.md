@@ -62,10 +62,10 @@ when the shadow root also renders elements with roles of their own.
     `current`, not `isCurrent` or `active`. Each one is added when a consumer needs it, not ahead of time.
   - Library components wire each other through the internal ARIA contract (`AriaContract` in
     `packages/components/src/internal/aria-contract.ts`): `addAriaRelation`, `removeAriaRelation` and
-    `setAriaState`. The control keeps the values and, after every update, restores any its role element lacks,
-    using element reflection for relationships, with its own references first. No library component writes ARIA on
-    another's wrapper host or reaches into another's shadow root to set it. A plain element, such as a native
-    `<button>` trigger, takes the attribute on itself.
+    `setAriaState`. The control keeps the values and, after every update, makes its role element match them,
+    writing only what differs. Relationships use element reflection, with the control's own references first. No
+    library component writes ARIA on another's wrapper host or reaches into another's shadow root to set it. A plain
+    element, such as a native `<button>` trigger, takes the attribute on itself.
   - A wrapper that has not taken the contract gets nothing from another component, never host ARIA instead. That
     is a known gap until it takes the contract, and the accessibility page's known-gaps table names each one.
   - UIUX-218 will add a console warning for ARIA left on a wrapper host, naming the replacement.

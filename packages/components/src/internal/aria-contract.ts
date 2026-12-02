@@ -54,8 +54,9 @@ export async function ariaContractOf(element: Element): Promise<AriaContract | n
 /**
  * @internal
  *
- * Keeps what other components set through `AriaContract` and, after every update, restores any of it the control's
- * role element lacks, so it survives a render that replaces that element, as `cs-button`'s does when `href` toggles.
+ * Keeps what other components set through `AriaContract` and, after every update, makes the control's role element
+ * match it, writing only what differs and removing a state set to `null`. So it survives a render that replaces that
+ * element, as `cs-button`'s does when `href` toggles.
  *
  * Relationships use ARIA element reflection, because an ID reference cannot leave the shadow root the role element
  * sits in. Setting a reflected property empties the matching content attribute, so the control's own references
