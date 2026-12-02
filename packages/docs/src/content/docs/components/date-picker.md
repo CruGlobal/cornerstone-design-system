@@ -43,8 +43,8 @@ slot instead.
 
 ### Initial Value
 
-Set `value` to a date as `YYYY-MM-DD`. The picker opens on that date's month. A value that isn't a real date, such as
-`2026-02-30`, shows no selection.
+Set `value` to a date as `YYYY-MM-DD`. The picker opens on that date's month, or on the nearest month inside `min` and
+`max` when the date is outside them. A value that isn't a real date, such as `2026-02-30`, shows no selection.
 
 ```html {.example}
 <cs-date-picker value="2026-05-11"></cs-date-picker>
@@ -116,10 +116,11 @@ left open past midnight marks the old day until the picker renders again.
 
 ### Localization
 
-Month and weekday names, digits and the first day of the week come from the picker's own `lang`, or from the page's
-`<html lang>` when it has none. Set `locale` to a BCP-47 tag to format the calendar in another locale. The navigation
-buttons' labels follow `lang`. The calendar is always Gregorian, so a locale whose own calendar is another one, such as
-Persian, names the Gregorian month. In a right-to-left page the grid runs right to left and the arrow keys follow it.
+Month and weekday names, digits and the first day of the week come from the picker's own `lang`, else the page's
+`<html lang>`, else the browser's language. Set `locale` to a BCP-47 tag to format the calendar in another locale. The
+navigation buttons' labels follow `lang`. The calendar is always Gregorian, so a locale whose own calendar is another
+one, such as Persian, names the Gregorian month. In a right-to-left page the grid runs right to left and the arrow
+keys follow it.
 
 ```html {.example}
 <cs-date-picker lang="de" value="2026-05-11"></cs-date-picker>
@@ -253,12 +254,14 @@ Call `focus()` to move focus into the grid, onto the day that takes it.
 Everything the picker shows comes from its attributes, so a page refresh that morphs the page (such as a Turbo
 morph) leaves it correct:
 
-- A morph that sets a new `value` moves the picker to that date's month.
+- A morph that sets a new `value` moves the picker to that date's month, kept inside `min` and `max`.
 - A morph that sets the same `value` changes nothing, so the month the user browsed to stays on show.
 - A morph that removes `value` clears the selection.
 
 The picker keeps no listeners outside its own shadow root, so an element that is removed and inserted again works as
-before. When the server renders the picker, set `today` so the server and the browser mark the same day.
+before. When the server renders the picker, set `today` so the server and the browser mark the same day. A label put in
+the `label` slot needs `ssr-label` too, or the server renders it hidden and the grid is named by the month alone until
+the picker hydrates. A `label` attribute needs nothing extra.
 
 ## Theming
 

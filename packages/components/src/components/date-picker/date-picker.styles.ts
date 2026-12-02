@@ -25,6 +25,9 @@ export default css`
 
     .label.has-label {
       display: block;
+      /* Width 0 keeps the label out of the picker's width; min-width then fills it, so a long label wraps. */
+      width: 0;
+      min-width: 100%;
       color: var(--cs-form-control-label-color);
       font-weight: var(--cs-form-control-label-font-weight);
       line-height: var(--cs-form-control-label-line-height);

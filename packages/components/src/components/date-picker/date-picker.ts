@@ -166,8 +166,8 @@ export default class CsDatePicker extends CornerstoneElement {
 
   /**
    * The BCP-47 locale for the month and weekday names, the digits and the first day of the week. When empty, the
-   * picker's own `lang` is used, else the page's `<html lang>`. The button labels follow `lang`. The calendar is always
-   * Gregorian.
+   * picker's own `lang` is used, else the page's `<html lang>`, else the browser's language. The button labels follow
+   * `lang`. The calendar is always Gregorian.
    */
   @property() locale = '';
 
@@ -231,8 +231,10 @@ export default class CsDatePicker extends CornerstoneElement {
   }
 
   private resolvedFirstDayOfWeek(locale: string): number {
-    // Read the way `disabled-days-of-week` is, so `Mon` works in both.
-    const token = (this.firstDayOfWeek ?? '').trim().toLowerCase();
+    // Read the way `disabled-days-of-week` is, so `Mon` works in both. `String` because a script can set anything.
+    const token = String(this.firstDayOfWeek ?? '')
+      .trim()
+      .toLowerCase();
     const index = WEEKDAY_TOKENS.indexOf(token as WeekdayToken);
     return index === -1 ? firstDayOfWeekFor(locale) : index;
   }

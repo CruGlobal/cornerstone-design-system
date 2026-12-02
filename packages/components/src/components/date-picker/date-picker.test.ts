@@ -224,6 +224,24 @@ describe('<cs-date-picker>', () => {
           await expectGridName('May 2026');
         });
 
+        it('wraps a long label to the grid width rather than widening the picker', async () => {
+          const plain = await fixture<CsDatePicker>(html`<cs-date-picker today="2026-05-04"></cs-date-picker>`);
+          const labelled = await fixture<CsDatePicker>(
+            html`<cs-date-picker
+              today="2026-05-04"
+              label="Choose the day you would like the package delivered to your door"
+            ></cs-date-picker>`,
+          );
+          const width = (el: CsDatePicker, part: string) =>
+            shadow(el).querySelector(`[part~="${part}"]`)!.getBoundingClientRect().width;
+          expect(width(labelled, 'header')).to.be.closeTo(width(plain, 'header'), 1);
+          expect(width(labelled, 'label')).to.be.closeTo(width(labelled, 'grid'), 1);
+          const label = shadow(labelled).querySelector<HTMLElement>('[part~="label"]')!;
+          expect(label.getBoundingClientRect().height).to.be.greaterThan(
+            parseFloat(getComputedStyle(label).lineHeight),
+          );
+        });
+
         it('names the grid with the month title and each day with its full date', async () => {
           const el = await fixture<CsDatePicker>(html`<cs-date-picker today="2026-05-04"></cs-date-picker>`);
           const grid = shadow(el).querySelector('[part~="grid"]')!;
@@ -954,6 +972,15 @@ describe('<cs-date-picker>', () => {
             html`<cs-date-picker first-day-of-week=" Mon " today="2026-05-04"></cs-date-picker>`,
           );
           expect(weekdayNames(el)[0]).to.equal('Monday');
+        });
+
+        it('falls back to the locale when first-day-of-week is set to something that is not a string', async () => {
+          const el = await fixture<CsDatePicker>(
+            html`<cs-date-picker locale="en-US" today="2026-05-04"></cs-date-picker>`,
+          );
+          (el as unknown as { firstDayOfWeek: unknown }).firstDayOfWeek = 1;
+          await el.updateComplete;
+          expect(weekdayNames(el)[0]).to.equal('Sunday');
         });
 
         it('names Gregorian months and days in a locale whose own calendar is another one', async () => {
