@@ -477,6 +477,11 @@ export function surfaceFor(mode, brandKeyStep) {
   ];
 }
 
+// A light or dark class takes the brand class on its own element or on a parent. The parent form skips an
+// element that carries its own brand class, so that brand's rules decide it; `:where()` adds no specificity.
+// The reference theme, `src/styles/themes/default.css`, carries the same selectors by hand.
+const OWN_BRAND_ABSENT = ":where(:not([class^='cs-theme-'], [class*=' cs-theme-']))";
+
 const SELECTORS = (brand) => ({
   light: [
     ':where(:root)',
@@ -486,6 +491,8 @@ const SELECTORS = (brand) => ({
     `.cs-light .cs-theme-${brand}`,
     `.cs-dark .cs-theme-${brand}.cs-invert`,
     `.cs-dark .cs-theme-${brand} .cs-invert`,
+    `.cs-theme-${brand}.cs-light`,
+    `.cs-theme-${brand} .cs-light${OWN_BRAND_ABSENT}`,
   ],
   dark: [
     '.cs-dark',
@@ -493,6 +500,8 @@ const SELECTORS = (brand) => ({
     `.cs-dark .cs-theme-${brand}`,
     `.cs-light .cs-theme-${brand}.cs-invert`,
     `.cs-light .cs-theme-${brand} .cs-invert`,
+    `.cs-theme-${brand}.cs-dark`,
+    `.cs-theme-${brand} .cs-dark${OWN_BRAND_ABSENT}`,
   ],
 });
 

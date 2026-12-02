@@ -2,13 +2,18 @@
 @import url('../color/palettes/default.css');
 
 @layer cs-theme {
+  /* A light or dark class takes the brand class on its own element or on a parent. The parent form skips an
+   * element that carries its own brand class, so that brand's rules decide it. `tools/palette.mjs` writes the
+   * same selectors for every generated theme. */
   :where(:root),
   .cs-theme-default,
   .cs-light,
   .cs-dark .cs-invert,
   .cs-light .cs-theme-default,
   .cs-dark .cs-theme-default.cs-invert,
-  .cs-dark .cs-theme-default .cs-invert {
+  .cs-dark .cs-theme-default .cs-invert,
+  .cs-theme-default.cs-light,
+  .cs-theme-default .cs-light:where(:not([class^='cs-theme-'], [class*=' cs-theme-'])) {
     /* #region Colors (Light) ~~~~~~~~~~~~~~~~~~~~~ */
     color-scheme: light;
     color: var(--cs-color-text-normal);
@@ -112,7 +117,9 @@
   .cs-invert,
   .cs-dark .cs-theme-default,
   .cs-light .cs-theme-default.cs-invert,
-  .cs-light .cs-theme-default .cs-invert {
+  .cs-light .cs-theme-default .cs-invert,
+  .cs-theme-default.cs-dark,
+  .cs-theme-default .cs-dark:where(:not([class^='cs-theme-'], [class*=' cs-theme-'])) {
     /* #region Colors (Dark) ~~~~~~~~~~~~~~~~~~~~~~ */
     color-scheme: dark;
     color: var(--cs-color-text-normal);
