@@ -274,8 +274,12 @@ describe('<cs-dropdown>', () => {
           const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
           await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
 
-          // An outer dropdown that had taken the inner trigger for its own would clear it on leaving the page.
+          // An outer dropdown that had taken the inner trigger for its own would clear it on leaving the page. The inner
+          // dropdown finishes giving the trigger its state back after its own move first, so that clear would stick.
           el.append(inner);
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+          await nextFrame();
+          await nextFrame();
           outer.remove();
           await nextFrame();
           trigger.requestUpdate();
