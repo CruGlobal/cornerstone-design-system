@@ -244,9 +244,12 @@ export default class CsDropdown extends CornerstoneElement {
     }
   }
 
-  /** Get the slotted trigger button, a <cs-button> or <button> element */
+  /**
+   * Get the slotted trigger button, a <cs-button> or <button> element. Only a child can fill the slot, so a nested
+   * dropdown's trigger is never taken for this one's.
+   */
   private getTrigger(): HTMLButtonElement | CsButton | null {
-    return this.querySelector<CsButton | HTMLButtonElement>('[slot="trigger"]');
+    return this.querySelector<CsButton | HTMLButtonElement>(':scope > [slot="trigger"]');
   }
 
   /** Shows the dropdown menu. This should only be called from within updated(). */

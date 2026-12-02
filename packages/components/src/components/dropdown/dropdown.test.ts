@@ -257,6 +257,33 @@ describe('<cs-dropdown>', () => {
           expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
         });
 
+        it('should leave the trigger of a nested dropdown to that dropdown', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown id="outer">
+                <cs-dropdown id="inner">
+                  <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                  <cs-dropdown-item>One</cs-dropdown-item>
+                </cs-dropdown>
+              </cs-dropdown>
+            </div>
+          `);
+          const outer = el.querySelector<CsDropdown>('#outer')!;
+          const inner = el.querySelector<CsDropdown>('#inner')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          // An outer dropdown that had taken the inner trigger for its own would clear it on leaving the page.
+          el.append(inner);
+          outer.remove();
+          await nextFrame();
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
+          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+        });
+
         it('should have role="menu" on the menu container', async () => {
           const el = await fixture<CsDropdown>(html`
             <cs-dropdown>
