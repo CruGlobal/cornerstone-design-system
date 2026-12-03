@@ -169,7 +169,8 @@ export default class CsTooltip extends CornerstoneElement {
 
     // Cleanup this event in case the tooltip is removed while open
     this.removeOpenListeners();
-    this.eventController.abort();
+    // Pass a reason: the default is a DOMException whose saved stack keeps whatever removed this element in memory.
+    this.eventController.abort(null);
 
     if (this.anchor) {
       this.removeFromAriaLabelledBy(this.anchor, this.id);
