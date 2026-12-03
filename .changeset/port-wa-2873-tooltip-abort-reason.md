@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': patch
 ---
 
-Fixed: `cs-tooltip` no longer leaks memory when it is removed. In apps that swap `<body>`, such as Turbo, every page visited stayed in memory.
+Fixed: a removed `cs-tooltip` no longer keeps later pages in memory. In apps that swap `<body>`, such as Turbo, it kept every page visited.
