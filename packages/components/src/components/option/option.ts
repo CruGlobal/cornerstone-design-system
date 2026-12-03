@@ -8,6 +8,10 @@ import { LocalizeController } from '../../utilities/localize.js';
 import '../icon/icon.js';
 import styles from './option.styles.js';
 
+/** The controls an option can belong to. Each answers the calls an option makes below. */
+const PARENT_SELECTOR = 'cs-select, cs-combobox';
+type OptionParent = HTMLElementTagNameMap['cs-select'] | HTMLElementTagNameMap['cs-combobox'];
+
 /**
  * @summary Options represent the individual choices inside a select or similar form control. Each option holds a value
  *  and the label shown to the user.
@@ -116,16 +120,28 @@ export default class CsOption extends CornerstoneElement {
     this.isDefaultLabelDirty = true;
 
     if (this.isInitialized) {
-      // When the label changes, tell the parent <cs-select> to update. The parent's handleDefaultSlotChange already
-      // calls selectionChanged() internally, so we don't need to call it separately here.
-      customElements.whenDefined('cs-select').then(() => {
-        const controller = this.closest('cs-select');
-        if (controller) {
+      // When the label changes, tell the parent <cs-select> or <cs-combobox> to update. The parent's
+      // handleDefaultSlotChange already calls selectionChanged() internally, so we don't need to call it separately
+      // here. Wait on the parent's own tag: a page that loads only one of the two never defines the other.
+      const controller = this.closest<OptionParent>(PARENT_SELECTOR);
+      if (controller) {
+        customElements.whenDefined(controller.localName).then(() => {
           controller.handleDefaultSlotChange?.();
-        }
-      });
+        });
+      }
     } else {
       this.isInitialized = true;
+    }
+  }
+
+  private handleStartSlotChange() {
+    // A tag shows a copy of its option's start content, so the tag has to render again. A select also lists options
+    // it has not marked selected, such as a disabled one its defaultValue names.
+    const controller = this.closest<OptionParent>(PARENT_SELECTOR);
+    const listed =
+      this.selected || (controller && 'selectedOptions' in controller && controller.selectedOptions.includes(this));
+    if (controller && listed) {
+      void customElements.whenDefined(controller.localName).then(() => controller.requestUpdate());
     }
   }
 
@@ -151,7 +167,7 @@ export default class CsOption extends CornerstoneElement {
   syncDefaultSelected() {
     if ('closest' in this) {
       // SSR guard.
-      if (!this.closest('cs-select')?.hasInteracted) {
+      if (!this.closest<OptionParent>(PARENT_SELECTOR)?.hasInteracted) {
         // Only sync if defaultSelected is becoming true
         // This prevents overwriting `selected` when it was set directly by frameworks like Vue
         if (this.defaultSelected) {
@@ -206,7 +222,7 @@ export default class CsOption extends CornerstoneElement {
     // Vue binds to the `selected` property instead of the `defaultSelected` property
     // when using `:selected="true"` syntax.
     if (this.selected && !this.defaultSelected) {
-      const parent = this.closest('cs-select');
+      const parent = this.closest<OptionParent>(PARENT_SELECTOR);
 
       if (parent && !parent.hasInteracted) {
         await customElements.whenDefined(parent.localName);
@@ -246,7 +262,7 @@ export default class CsOption extends CornerstoneElement {
           ? html`<cs-icon part="checked-icon" class="check" name="check" library="system" aria-hidden="true"></cs-icon>`
           : html`<span part="checked-icon" class="check" aria-hidden="true"></span>`
       }
-      <slot part="start" name="start" class="start"></slot>
+      <slot part="start" name="start" class="start" @slotchange=${this.handleStartSlotChange}></slot>
       <slot part="label" class="label" @slotchange=${this.handleDefaultSlotChange}></slot>
       <slot part="end" name="end" class="end"></slot>
     `;

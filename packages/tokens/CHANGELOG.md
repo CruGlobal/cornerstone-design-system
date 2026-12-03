@@ -1,5 +1,23 @@
 # @cruglobal/cornerstone-design-system
 
+## 0.13.0
+
+## 0.12.0
+
+### Added
+
+- [#360](https://github.com/CruGlobal/cornerstone-design-system/pull/360) [`e48a976`](https://github.com/CruGlobal/cornerstone-design-system/commit/e48a9762e3c179ea941bcdbab5ac9abf73cc00c0) Thanks [@joannacatanus-ux](https://github.com/joannacatanus-ux)! - `libraries/daisyui.css` themes gain `--color-on-{primary,info,success,warning,error}-container` text colours and a `--color-link` for links, plus new `familylife-light` and `familylife-dark` themes.
+
+### Changed
+
+- [#360](https://github.com/CruGlobal/cornerstone-design-system/pull/360) [`e48a976`](https://github.com/CruGlobal/cornerstone-design-system/commit/e48a9762e3c179ea941bcdbab5ac9abf73cc00c0) Thanks [@joannacatanus-ux](https://github.com/joannacatanus-ux)! - The Cru daisyUI themes now match the `cs-*` components. The base colours, neutral, secondary, accent (cyan to purple) and every cru-dark status fill change.
+
+## 0.11.0
+
+### Fixed
+
+- [#339](https://github.com/CruGlobal/cornerstone-design-system/pull/339) [`a4b1cc0`](https://github.com/CruGlobal/cornerstone-design-system/commit/a4b1cc0c8b43ed3d0509d513aecbef297171ecb2) Thanks [@rguinee](https://github.com/rguinee)! - The `./mui` export now resolves to compiled JavaScript with declarations, so `import '@cruglobal/cornerstone-design-system/mui'` loads under plain Node ESM, Jest, Vitest and JS-only bundlers, not only behind a TypeScript-aware bundler.
+
 ## 0.10.0
 
 ## 0.9.0
