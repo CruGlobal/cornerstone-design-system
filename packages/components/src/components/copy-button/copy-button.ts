@@ -385,6 +385,9 @@ export default class CsCopyButton extends CornerstoneElement {
       showTooltip = false;
     }
 
+    // The default tooltip's text is the button's `aria-label`, so it does not describe the button too. A custom
+    // trigger's tooltip still does, since its text is not that trigger's name.
+
     return html`
       <div class="copy-button__trigger" @click=${this.handleCopy}>
         <slot @slotchange=${this.handleDefaultSlotChange}></slot>
@@ -414,6 +417,7 @@ export default class CsCopyButton extends CornerstoneElement {
                 <cs-tooltip
                   part="feedback"
                   for="copy-button"
+                  .describesAnchor=${false}
                   placement=${this.tooltipPlacement}
                   trigger=${triggerValue}
                   class=${classMap({
