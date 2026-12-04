@@ -119,7 +119,8 @@ export default class CsPopover extends CornerstoneElement {
     // Cleanup events in case the popover is removed while open
     document.removeEventListener('keydown', this.handleDocumentKeyDown);
     unregisterDismissible(this);
-    this.eventController.abort();
+    // Pass a reason: the default is a DOMException whose saved stack keeps whatever removed this element in memory.
+    this.eventController.abort(null);
   }
 
   firstUpdated(changedProperties: PropertyValues<typeof this>) {

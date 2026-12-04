@@ -2,9 +2,21 @@
 # directory, not several. This is an npm workspace, and scanning the root covers every package — without
 # it, the same dependency gets a pull request per package it appears in.
 #
-# A Playwright bump needs one more edit than Dependabot makes: the container image tag in
-# `.github/workflows/ci.yml` has to move to the same version, or the test shards launch browsers that do
-# not match the package.
+# A Playwright bump needs no edit beyond the one Dependabot makes. The container image the test shards
+# run in takes its tag from the lockfile: `packages/build-tools/affected.js` reads the resolved `playwright`
+# version in CI's `changes` job, and `.github/workflows/ci.yml` builds the image name from it.
+#
+# Playwright is held at 1.55.1 for now, so Dependabot is told not to propose anything newer. The 1.65.1
+# bump (pull request 357) could not merge, for three reasons:
+#
+# 1. Playwright 1.57 removed `page.accessibility`, which `a11ySnapshot` from `@web/test-runner-commands`
+#    calls. 22 tests in 8 files use it. The newest `@web/test-runner-commands` brings it back on Chromium
+#    only, so moving past 1.56 means choosing how Firefox and WebKit check accessible names. That choice
+#    weakens accessibility coverage either way and has not been made.
+# 2. UIUX-405: in the WebKit that 1.65.1 ships, a `cs-button` badge is placed against the page.
+# 3. UIUX-406: in the same WebKit, `cs-copy-button` stays on its success state while the pointer is still.
+#
+# Remove this ignore when the snapshot choice is made and both bugs are fixed.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -12,3 +24,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: playwright
+        versions: ['> 1.55.1']

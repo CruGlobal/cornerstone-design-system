@@ -17,7 +17,19 @@
   .cs-dark .cs-invert,
   .cs-light .cs-theme-cru,
   .cs-dark .cs-theme-cru.cs-invert,
-  .cs-dark .cs-theme-cru .cs-invert {
+  .cs-dark .cs-theme-cru .cs-invert,
+  .cs-theme-cru.cs-light,
+  .cs-theme-cru
+    .cs-light:where(
+      :not(
+        [class^='cs-theme-'],
+        [class*=' cs-theme-'],
+        [class*='\9 cs-theme-'],
+        [class*='\a cs-theme-'],
+        [class*='\c cs-theme-'],
+        [class*='\d cs-theme-']
+      )
+    ) {
     color-scheme: light;
     color: var(--cs-color-text-normal);
 
@@ -121,7 +133,19 @@
   .cs-light .cs-invert,
   .cs-dark .cs-theme-cru,
   .cs-light .cs-theme-cru.cs-invert,
-  .cs-light .cs-theme-cru .cs-invert {
+  .cs-light .cs-theme-cru .cs-invert,
+  .cs-theme-cru.cs-dark,
+  .cs-theme-cru
+    .cs-dark:where(
+      :not(
+        [class^='cs-theme-'],
+        [class*=' cs-theme-'],
+        [class*='\9 cs-theme-'],
+        [class*='\a cs-theme-'],
+        [class*='\c cs-theme-'],
+        [class*='\d cs-theme-']
+      )
+    ) {
     color-scheme: dark;
     color: var(--cs-color-text-normal);
 
