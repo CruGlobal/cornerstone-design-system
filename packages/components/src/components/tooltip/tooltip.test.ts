@@ -689,6 +689,49 @@ describe('<cs-tooltip>', () => {
           expect(userSelect).to.equal('none');
         });
       });
+
+      describe('removal', () => {
+        it('should not keep an error as its abort reason after it is removed', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-tooltip for="removed-anchor">Removed</cs-tooltip>
+              <cs-button id="removed-anchor">Anchor</cs-button>
+            </div>
+          `);
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          await tooltip.updateComplete;
+
+          tooltip.remove();
+
+          // An error's saved stack keeps whatever removed the tooltip, such as a whole page swap, in memory.
+          // No public surface reaches the listeners' controller, so read the private field.
+          const { signal } = (tooltip as unknown as { eventController: AbortController }).eventController;
+          expect(signal.reason).not.to.be.an.instanceOf(Error);
+        });
+
+        it('should stop answering its anchor when removed and answer it again when re-inserted', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-tooltip for="reinserted-anchor" trigger="click">Re-inserted</cs-tooltip>
+              <cs-button id="reinserted-anchor">Anchor</cs-button>
+            </div>
+          `);
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          const anchor = el.querySelector<HTMLElement>('#reinserted-anchor')!;
+          await tooltip.updateComplete;
+
+          tooltip.remove();
+          anchor.click();
+          expect(tooltip.open).to.be.false;
+
+          el.prepend(tooltip);
+          await tooltip.updateComplete;
+          anchor.click();
+          expect(tooltip.open).to.be.true;
+          await tooltip.updateComplete;
+          await settleAnimations(tooltip);
+        });
+      });
     });
   }
 
