@@ -59,7 +59,7 @@ By default `from` copies the target's [`textContent`](https://developer.mozilla.
 
 ### Custom Labels
 
-The copy button shows a tooltip on hover and focus, then briefly swaps it to confirm a copy. Set the `copy-label`, `success-label`, and `error-label` attributes to customize the text for each state. `copy-label` also serves as the button's accessible name.
+The copy button shows a tooltip on hover and focus, then briefly swaps it to confirm a copy. Set the `copy-label`, `success-label`, and `error-label` attributes to customize the text for each state. On the default button, `copy-label` is also the accessible name.
 
 ```html {.example}
 <cs-copy-button
@@ -101,6 +101,8 @@ By default the copy button renders an icon-only button. Slot in any clickable el
 :::info
 <strong>Custom triggers get the same feedback with no extra wiring.</strong><br />
 They receive the same tooltip and copy feedback as the default trigger; the icon swap is the one piece unique to it. Set `tooltip="none"` to opt out of the tooltip, and listen for the `cs-copy` and `cs-error` events or style the `:state(success)` and `:state(error)` custom states for your own feedback.
+
+A custom trigger needs its own name, such as its visible text or a `label` on a slotted icon. The tooltip's text describes the trigger but does not name it, and `copy-label` names only the default button.
 :::
 
 ### Disabled
