@@ -64,13 +64,37 @@ export function unlockBodyScrolling(lockingEl: HTMLElement) {
   }
 }
 
-/** Scrolls an element into view of its container. If the element is already in view, nothing will happen. */
+/**
+ * How much of each edge of a scroll container something else covers, in CSS pixels: a sticky header at the top, pinned
+ * columns at the inline start. `top` and `bottom` are physical. `inlineStart` and `inlineEnd` follow the container's
+ * `direction`, so inline start is the left edge in LTR and the right edge in RTL.
+ */
+export interface ScrollInsets {
+  top?: number;
+  bottom?: number;
+  inlineStart?: number;
+  inlineEnd?: number;
+}
+
+/**
+ * Scrolls an element into view of its container. If the element is already in view, nothing will happen.
+ *
+ * Without `insets`, the container's whole border box counts as visible, so an element can stop behind a scrollbar or
+ * under a sticky edge. Pass `insets`, even `{}`, to measure only the area inside the borders and scrollbars and to
+ * keep the element clear of what covers each edge (WCAG 2.4.11 Focus Not Obscured).
+ */
 export function scrollIntoView(
   element: HTMLElement,
   container: HTMLElement,
   direction: 'horizontal' | 'vertical' | 'both' = 'vertical',
   behavior: 'smooth' | 'auto' = 'smooth',
+  insets?: ScrollInsets,
 ) {
+  if (insets) {
+    scrollIntoInsetView(element, container, direction, behavior, insets);
+    return;
+  }
+
   const offset = getOffset(element, container);
   const offsetTop = offset.top + container.scrollTop;
   const offsetLeft = offset.left + container.scrollLeft;
@@ -94,4 +118,61 @@ export function scrollIntoView(
       container.scrollTo({ top: offsetTop - container.offsetHeight + element.clientHeight, behavior });
     }
   }
+}
+
+/**
+ * The `insets` path of `scrollIntoView`. It works in viewport pixels from `getBoundingClientRect()` and moves by a
+ * difference with one `scrollBy()`, so RTL's negative `scrollLeft` never enters into it and a smooth scroll on both
+ * axes is one scroll, not two that cancel each other.
+ */
+function scrollIntoInsetView(
+  element: HTMLElement,
+  container: HTMLElement,
+  direction: 'horizontal' | 'vertical' | 'both',
+  behavior: 'smooth' | 'auto',
+  insets: ScrollInsets,
+) {
+  const { top = 0, bottom = 0, inlineStart = 0, inlineEnd = 0 } = insets;
+  const rtl = getComputedStyle(container).direction === 'rtl';
+  const box = container.getBoundingClientRect();
+  const target = element.getBoundingClientRect();
+
+  // The client box is the border box without borders and scrollbars. `clientLeft` counts a scrollbar on the left,
+  // where an RTL scroller can put it.
+  const clientTop = box.top + container.clientTop;
+  const clientLeft = box.left + container.clientLeft;
+  const left = clientLeft + (rtl ? inlineEnd : inlineStart);
+  const right = clientLeft + container.clientWidth - (rtl ? inlineStart : inlineEnd);
+
+  // In RTL the inline start is the right edge, so the axis is mirrored to let that edge win when the target is too wide.
+  const dx =
+    direction === 'vertical'
+      ? 0
+      : rtl
+        ? -distanceToFit(-target.right, -target.left, -right, -left)
+        : distanceToFit(target.left, target.right, left, right);
+  const dy =
+    direction === 'horizontal'
+      ? 0
+      : distanceToFit(target.top, target.bottom, clientTop + top, clientTop + container.clientHeight - bottom);
+
+  if (dx !== 0 || dy !== 0) {
+    container.scrollBy({ left: dx, top: dy, behavior });
+  }
+}
+
+/**
+ * How far to scroll so the span from `start` to `end` sits between `min` and `max`. When the span is longer than the
+ * room, its start edge wins, so the start of a tall or wide element is never pushed out of view to show its end.
+ */
+function distanceToFit(start: number, end: number, min: number, max: number) {
+  if (start < min) {
+    return start - min;
+  }
+
+  if (end > max) {
+    return Math.min(end - max, start - min);
+  }
+
+  return 0;
 }
