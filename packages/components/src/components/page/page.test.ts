@@ -236,7 +236,7 @@ describe('<cs-page>', () => {
 
       describe('navigation wrapper layout', () => {
         // The wrapper layout is a flex column. A slot that is not a wrapper keeps the browser's defaults: its own
-        // display, flex-direction "row" and no padding.
+        // display, flex-direction "row" and no padding. The toggle slots are checked on mobile, where the toggle shows.
         const layoutOf = (el: CsPage, slot: string) => {
           const content = el.querySelector<HTMLElement>(`[slot="${slot}"]`)!;
           expect(content.assignedSlot, `${slot} should be assigned`).to.exist;
@@ -244,12 +244,14 @@ describe('<cs-page>', () => {
           return { display, flexDirection, paddingTop };
         };
 
+        // The shared slots sit in the sidebar on desktop and in the drawer on mobile, so they are checked in both.
         for (const [prefix, width] of [
           ['', '1200px'],
+          ['', '400px'],
           ['desktop-', '1200px'],
           ['mobile-', '400px'],
         ]) {
-          it(`should lay out the ${prefix}navigation wrappers as a flex column`, async () => {
+          it(`should lay out the ${prefix}navigation wrappers as a flex column at ${width}`, async () => {
             const el = await fixture<CsPage>(html`
               <cs-page mobile-breakpoint="768" style="width: ${width};">
                 <div slot="${prefix}navigation-header">Header</div>
@@ -272,11 +274,14 @@ describe('<cs-page>', () => {
 
         it('should not give navigation-toggle-icon content the wrapper layout', async () => {
           const el = await fixture<CsPage>(html`
-            <cs-page>
+            <cs-page mobile-breakpoint="768" style="width: 400px;">
               <span slot="navigation-toggle-icon">Menu</span>
+              <nav slot="navigation">Navigation</nav>
               <main>Main content</main>
             </cs-page>
           `);
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
 
           expect(layoutOf(el, 'navigation-toggle-icon')).to.deep.equal({
             display: 'inline',
@@ -287,11 +292,14 @@ describe('<cs-page>', () => {
 
         it('should not give navigation-toggle content the wrapper layout', async () => {
           const el = await fixture<CsPage>(html`
-            <cs-page>
+            <cs-page mobile-breakpoint="768" style="width: 400px;">
               <span slot="navigation-toggle">Menu</span>
+              <nav slot="navigation">Navigation</nav>
               <main>Main content</main>
             </cs-page>
           `);
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
 
           const layout = layoutOf(el, 'navigation-toggle');
           expect(layout.flexDirection).to.equal('row');
