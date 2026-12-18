@@ -240,8 +240,8 @@ describe('<cs-page>', () => {
         const layoutOf = (el: CsPage, slot: string) => {
           const content = el.querySelector<HTMLElement>(`[slot="${slot}"]`)!;
           expect(content.assignedSlot, `${slot} should be assigned`).to.exist;
-          const { display, flexDirection, paddingTop } = getComputedStyle(content);
-          return { display, flexDirection, paddingTop };
+          const { backgroundColor, display, flexDirection, paddingTop } = getComputedStyle(content);
+          return { backgroundColor, display, flexDirection, paddingTop };
         };
 
         // The shared slots sit in the sidebar on desktop and in the drawer on mobile, so they are checked in both.
@@ -284,6 +284,7 @@ describe('<cs-page>', () => {
           await el.updateComplete;
 
           expect(layoutOf(el, 'navigation-toggle-icon')).to.deep.equal({
+            backgroundColor: 'rgba(0, 0, 0, 0)',
             display: 'inline',
             flexDirection: 'row',
             paddingTop: '0px',
