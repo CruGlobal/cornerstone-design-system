@@ -67,7 +67,8 @@ export function unlockBodyScrolling(lockingEl: HTMLElement) {
 /**
  * How much of each edge of a scroll container something else covers, in CSS pixels: a sticky header at the top, pinned
  * columns at the inline start. `top` and `bottom` are physical. `inlineStart` and `inlineEnd` follow the container's
- * `direction`, so inline start is the left edge in LTR and the right edge in RTL.
+ * `direction`, so inline start is the left edge in LTR and the right edge in RTL. A target that is sticky, or inside a
+ * sticky ancestor, already lives in those bands, so on the axis it sticks on it is measured without the insets.
  */
 export interface ScrollInsets {
   top?: number;
@@ -132,16 +133,16 @@ function scrollIntoInsetView(
   behavior: 'smooth' | 'auto',
   insets: ScrollInsets,
 ) {
-  const { top = 0, bottom = 0, inlineStart = 0, inlineEnd = 0 } = insets;
+  const sticky = stickyAxes(element, container);
+  const { top = 0, bottom = 0 }: ScrollInsets = sticky.vertical ? {} : insets;
+  const { inlineStart = 0, inlineEnd = 0 }: ScrollInsets = sticky.horizontal ? {} : insets;
   const style = getComputedStyle(container);
   const rtl = style.direction === 'rtl';
   const box = container.getBoundingClientRect();
   const target = element.getBoundingClientRect();
 
-  // The client box is the border box without borders and scrollbars. Its left edge is found from the inline-start
-  // border, not from `clientLeft`: WebKit draws an RTL scroller's vertical scrollbar on the left but leaves it out of
-  // `clientLeft`, which put the box a scrollbar's width short of the right edge. This assumes the vertical scrollbar
-  // sits at the inline end, as Chromium, Firefox and WebKit draw it.
+  // The client box excludes borders and scrollbars. It is found from the inline-start border because WebKit leaves a
+  // left-hand RTL scrollbar out of `clientLeft`. Assumes the scrollbar is at the inline end, as the engines draw it.
   const clientTop = box.top + container.clientTop;
   const clientLeft = rtl
     ? box.right - parseFloat(style.borderRightWidth) - container.clientWidth
@@ -149,7 +150,7 @@ function scrollIntoInsetView(
   const left = clientLeft + (rtl ? inlineEnd : inlineStart);
   const right = clientLeft + container.clientWidth - (rtl ? inlineStart : inlineEnd);
 
-  // In RTL the inline start is the right edge, so the axis is mirrored to let that edge win when the target is too wide.
+  // In RTL the inline start is the right edge, so the axis is mirrored to let it win when the target is too wide.
   const dx =
     direction === 'vertical'
       ? 0
@@ -180,4 +181,28 @@ function distanceToFit(start: number, end: number, min: number, max: number) {
   }
 
   return 0;
+}
+
+/** Which axes the element, or an ancestor below the container, is `position: sticky` on. Crosses shadow roots. */
+function stickyAxes(element: Element, container: Element) {
+  const axes = { vertical: false, horizontal: false };
+
+  for (let node: Element | null = element; node && node !== container; node = composedParent(node)) {
+    const style = getComputedStyle(node);
+    if (style.position === 'sticky') {
+      axes.vertical ||= style.top !== 'auto' || style.bottom !== 'auto';
+      axes.horizontal ||= style.left !== 'auto' || style.right !== 'auto';
+    }
+  }
+
+  return axes;
+}
+
+function composedParent(node: Element): Element | null {
+  if (node.assignedSlot) {
+    return node.assignedSlot;
+  }
+
+  const root = node.getRootNode();
+  return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
 }

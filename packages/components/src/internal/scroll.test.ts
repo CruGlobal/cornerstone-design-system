@@ -1,5 +1,5 @@
 import { expect, fixture } from '@open-wc/testing';
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import { scrollIntoView } from './scroll.js';
 
 // The data-grid spike's measurements: a 43px cell fully hidden under a 44px sticky header, and a 176px
@@ -9,11 +9,22 @@ const PINNED = 177;
 const CELL_HEIGHT = 43;
 const CELL_WIDTH = 176;
 const CONTENT = 2000;
+const FOOTER = 50;
+const TRAILING = 120;
+const ALL_INSETS = { top: HEADER, bottom: FOOTER, inlineStart: PINNED, inlineEnd: TRAILING };
 
-/** A scroller shaped like a data grid: a sticky header row, sticky pinned columns at the inline start, one cell. */
-async function grid(dir: 'ltr' | 'rtl') {
+/**
+ * A scroller shaped like a data grid: a sticky header row with a header cell and a pinned corner, sticky pinned columns
+ * at the inline start with a pinned cell, and one body cell. `ends` adds a sticky footer and trailing pinned columns.
+ */
+async function grid(dir: 'ltr' | 'rtl', { ends = false } = {}) {
+  const trailing = ends ? TRAILING : 0;
   const scroller = await fixture<HTMLDivElement>(html`
-    <div dir=${dir} class="scroll-test" style="width: 400px; height: 300px; overflow: auto; border: 3px solid black">
+    <div
+      dir=${dir}
+      class="scroll-test"
+      style="width: ${ends ? 600 : 400}px; height: 300px; overflow: auto; border: 3px solid black"
+    >
       <style>
         /* Classic scrollbars that take room, where the engine allows it. Headless engines often draw overlay ones. */
         .scroll-test::-webkit-scrollbar {
@@ -27,20 +38,56 @@ async function grid(dir: 'ltr' | 'rtl') {
       <div
         class="header"
         style="position: sticky; top: 0; z-index: 2; width: ${CONTENT}px; height: ${HEADER}px; background: gray"
-      ></div>
+      >
+        <div
+          class="header-cell"
+          style="position: absolute; inset-inline-start: ${PINNED + 600}px;
+            width: ${CELL_WIDTH}px; height: ${HEADER}px; background: white"
+        ></div>
+        <div
+          class="corner"
+          style="position: sticky; inset-inline-start: 0; z-index: 1; width: ${PINNED}px; height: ${HEADER}px;
+            background: white"
+        ></div>
+      </div>
       <div style="display: flex; width: ${CONTENT}px; height: ${CONTENT}px">
         <div
           class="pinned"
-          style="position: sticky; inset-inline-start: 0; z-index: 1; flex: none; width: ${PINNED}px; background: silver"
-        ></div>
-        <div style="position: relative; flex: none; width: ${CONTENT - PINNED}px">
+          style="position: sticky; inset-inline-start: 0; z-index: 1; flex: none; width: ${PINNED}px;
+            background: silver"
+        >
+          <div
+            class="pinned-cell"
+            style="position: absolute; inset-block-start: 600px; inset-inline-start: 0;
+              width: ${PINNED}px; height: ${CELL_HEIGHT}px; background: white"
+          ></div>
+        </div>
+        <div style="position: relative; flex: none; width: ${CONTENT - PINNED - trailing}px">
           <div
             class="cell"
             style="position: absolute; inset-block-start: 600px; inset-inline-start: 600px;
               width: ${CELL_WIDTH}px; height: ${CELL_HEIGHT}px; background: white"
           ></div>
         </div>
+        ${
+          ends
+            ? html`<div
+                class="trailing"
+                style="position: sticky; inset-inline-end: 0; z-index: 1; flex: none; width: ${TRAILING}px;
+                background: silver"
+              ></div>`
+            : nothing
+        }
       </div>
+      ${
+        ends
+          ? html`<div
+              class="footer"
+              style="position: sticky; bottom: 0; z-index: 2; width: ${CONTENT}px; height: ${FOOTER}px;
+              background: gray"
+            ></div>`
+          : nothing
+      }
     </div>
   `);
 
@@ -71,19 +118,25 @@ function place(scroller: HTMLElement, cell: HTMLElement, block: number, inline: 
   scroller.scrollBy({ top: rect.top - (box.top + block), left: rtl ? -left : left, behavior: 'auto' });
 }
 
-/** Pixels of the cell's height and width that the header, the pinned columns, a scrollbar or the clip covers. */
+/** The viewport rect of one of the grid's parts, or `undefined` when this grid has none. */
+function part(scroller: HTMLElement, name: string) {
+  return scroller.querySelector(`.${name}`)?.getBoundingClientRect();
+}
+
+/** Pixels of the cell's height and width that the sticky edges, a scrollbar or the clip covers. */
 function hidden(scroller: HTMLElement, cell: HTMLElement) {
   const box = clientBox(scroller);
   const rtl = getComputedStyle(scroller).direction === 'rtl';
-  const header = scroller.querySelector('.header')!.getBoundingClientRect();
-  const pinned = scroller.querySelector('.pinned')!.getBoundingClientRect();
+  const pinned = part(scroller, 'pinned')!;
+  const trailing = part(scroller, 'trailing');
   const rect = cell.getBoundingClientRect();
-  const top = Math.max(box.top, header.bottom);
-  const left = rtl ? box.left : Math.max(box.left, pinned.right);
-  const right = rtl ? Math.min(box.right, pinned.left) : box.right;
-  const shownHeight = Math.max(0, Math.min(rect.bottom, box.bottom) - Math.max(rect.top, top));
+  const top = Math.max(box.top, part(scroller, 'header')!.bottom);
+  const bottom = Math.min(box.bottom, part(scroller, 'footer')?.top ?? Infinity);
+  const left = Math.max(box.left, rtl ? (trailing?.right ?? -Infinity) : pinned.right);
+  const right = Math.min(box.right, rtl ? pinned.left : (trailing?.left ?? Infinity));
+  const shownHeight = Math.max(0, Math.min(rect.bottom, bottom) - Math.max(rect.top, top));
   const shownWidth = Math.max(0, Math.min(rect.right, right) - Math.max(rect.left, left));
-  return { block: CELL_HEIGHT - shownHeight, inline: CELL_WIDTH - shownWidth };
+  return { block: rect.height - shownHeight, inline: rect.width - shownWidth };
 }
 
 /** Whether the cell is what the browser hits at each of its four corners. Independent of `hidden()`'s arithmetic. */
@@ -121,6 +174,72 @@ describe('scrollIntoView', () => {
 
         expect(hidden(scroller, cell)).to.deep.equal({ block: 0, inline: 0 });
         expect(cornersHitCell(cell)).to.be.true;
+      });
+
+      it('brings a cell out from under a sticky footer', async () => {
+        const { scroller, cell } = await grid(dir, { ends: true });
+        place(scroller, cell, scroller.clientHeight - CELL_HEIGHT, PINNED + 20);
+        expect(hidden(scroller, cell).block, 'precondition: cell is under the footer').to.equal(CELL_HEIGHT);
+
+        scrollIntoView(cell, scroller, 'both', 'auto', ALL_INSETS);
+
+        expect(hidden(scroller, cell)).to.deep.equal({ block: 0, inline: 0 });
+        expect(cell.getBoundingClientRect().bottom).to.equal(part(scroller, 'footer')!.top);
+        expect(cornersHitCell(cell)).to.be.true;
+      });
+
+      it('brings a cell out from under trailing pinned columns', async () => {
+        const { scroller, cell } = await grid(dir, { ends: true });
+        place(scroller, cell, HEADER + 20, scroller.clientWidth - CELL_WIDTH);
+        expect(hidden(scroller, cell).inline, 'precondition: cell is under the trailing columns').to.equal(TRAILING);
+
+        scrollIntoView(cell, scroller, 'both', 'auto', ALL_INSETS);
+
+        const trailing = part(scroller, 'trailing')!;
+        const rect = cell.getBoundingClientRect();
+        expect(hidden(scroller, cell)).to.deep.equal({ block: 0, inline: 0 });
+        expect(dir === 'rtl' ? rect.left : rect.right).to.equal(dir === 'rtl' ? trailing.right : trailing.left);
+        expect(cornersHitCell(cell)).to.be.true;
+      });
+
+      it('keeps the rows still for a header cell, and still clears the pinned columns', async () => {
+        const { scroller } = await grid(dir);
+        const headerCell = scroller.querySelector<HTMLElement>('.header-cell')!;
+        scroller.scrollBy({ top: 500, behavior: 'auto' });
+        place(scroller, headerCell, 0, 0);
+        const { scrollTop } = scroller;
+        expect(cornersHitCell(headerCell), 'precondition: header cell is under the corner').to.be.false;
+
+        scrollIntoView(headerCell, scroller, 'both', 'auto', { top: HEADER, inlineStart: PINNED });
+
+        expect(scroller.scrollTop).to.equal(scrollTop);
+        expect(cornersHitCell(headerCell)).to.be.true;
+      });
+
+      it('keeps the columns still for a pinned cell, and still clears the header', async () => {
+        const { scroller } = await grid(dir);
+        const pinnedCell = scroller.querySelector<HTMLElement>('.pinned-cell')!;
+        scroller.scrollBy({ left: dir === 'rtl' ? -300 : 300, behavior: 'auto' });
+        place(scroller, pinnedCell, 1, 0);
+        const { scrollLeft } = scroller;
+        expect(cornersHitCell(pinnedCell), 'precondition: pinned cell is under the header').to.be.false;
+
+        scrollIntoView(pinnedCell, scroller, 'both', 'auto', { top: HEADER, inlineStart: PINNED });
+
+        expect(scroller.scrollLeft).to.equal(scrollLeft);
+        expect(cornersHitCell(pinnedCell)).to.be.true;
+      });
+
+      it('does not scroll at all for the pinned corner cell', async () => {
+        const { scroller } = await grid(dir);
+        const corner = scroller.querySelector<HTMLElement>('.corner')!;
+        scroller.scrollBy({ top: 500, left: dir === 'rtl' ? -300 : 300, behavior: 'auto' });
+        const { scrollTop, scrollLeft } = scroller;
+
+        scrollIntoView(corner, scroller, 'both', 'auto', { top: HEADER, inlineStart: PINNED });
+
+        expect([scroller.scrollTop, scroller.scrollLeft]).to.deep.equal([scrollTop, scrollLeft]);
+        expect(cornersHitCell(corner)).to.be.true;
       });
 
       it('brings a cell out from behind the scrollbars', async function () {
