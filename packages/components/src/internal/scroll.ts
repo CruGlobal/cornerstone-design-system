@@ -133,14 +133,19 @@ function scrollIntoInsetView(
   insets: ScrollInsets,
 ) {
   const { top = 0, bottom = 0, inlineStart = 0, inlineEnd = 0 } = insets;
-  const rtl = getComputedStyle(container).direction === 'rtl';
+  const style = getComputedStyle(container);
+  const rtl = style.direction === 'rtl';
   const box = container.getBoundingClientRect();
   const target = element.getBoundingClientRect();
 
-  // The client box is the border box without borders and scrollbars. `clientLeft` counts a scrollbar on the left,
-  // where an RTL scroller can put it.
+  // The client box is the border box without borders and scrollbars. Its left edge is found from the inline-start
+  // border, not from `clientLeft`: WebKit draws an RTL scroller's vertical scrollbar on the left but leaves it out of
+  // `clientLeft`, which put the box a scrollbar's width short of the right edge. This assumes the vertical scrollbar
+  // sits at the inline end, as Chromium, Firefox and WebKit draw it.
   const clientTop = box.top + container.clientTop;
-  const clientLeft = box.left + container.clientLeft;
+  const clientLeft = rtl
+    ? box.right - parseFloat(style.borderRightWidth) - container.clientWidth
+    : box.left + parseFloat(style.borderLeftWidth);
   const left = clientLeft + (rtl ? inlineEnd : inlineStart);
   const right = clientLeft + container.clientWidth - (rtl ? inlineStart : inlineEnd);
 

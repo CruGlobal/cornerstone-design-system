@@ -47,11 +47,18 @@ async function grid(dir: 'ltr' | 'rtl') {
   return { scroller, cell: scroller.querySelector<HTMLElement>('.cell')! };
 }
 
-/** The scroller's client box (inside its borders and scrollbars) in viewport pixels. */
+/**
+ * The scroller's client box (inside its borders and scrollbars) in viewport pixels. Found from the inline-start border
+ * rather than `clientLeft`, which WebKit leaves short of a left-hand RTL scrollbar.
+ */
 function clientBox(scroller: HTMLElement) {
   const rect = scroller.getBoundingClientRect();
+  const style = getComputedStyle(scroller);
   const top = rect.top + scroller.clientTop;
-  const left = rect.left + scroller.clientLeft;
+  const left =
+    style.direction === 'rtl'
+      ? rect.right - parseFloat(style.borderRightWidth) - scroller.clientWidth
+      : rect.left + parseFloat(style.borderLeftWidth);
   return { top, left, bottom: top + scroller.clientHeight, right: left + scroller.clientWidth };
 }
 
