@@ -234,6 +234,71 @@ describe('<cs-page>', () => {
         });
       });
 
+      describe('navigation wrapper layout', () => {
+        // The wrapper layout is a flex column. A slot that is not a wrapper keeps the browser's defaults: its own
+        // display, flex-direction "row" and no padding.
+        const layoutOf = (el: CsPage, slot: string) => {
+          const content = el.querySelector<HTMLElement>(`[slot="${slot}"]`)!;
+          expect(content.assignedSlot, `${slot} should be assigned`).to.exist;
+          const { display, flexDirection, paddingTop } = getComputedStyle(content);
+          return { display, flexDirection, paddingTop };
+        };
+
+        for (const [prefix, width] of [
+          ['', '1200px'],
+          ['desktop-', '1200px'],
+          ['mobile-', '400px'],
+        ]) {
+          it(`should lay out the ${prefix}navigation wrappers as a flex column`, async () => {
+            const el = await fixture<CsPage>(html`
+              <cs-page mobile-breakpoint="768" style="width: ${width};">
+                <div slot="${prefix}navigation-header">Header</div>
+                <nav slot="${prefix}navigation">Navigation</nav>
+                <div slot="${prefix}navigation-footer">Footer</div>
+                <main>Main content</main>
+              </cs-page>
+            `);
+            await waitUntil(() => el.view === (width === '400px' ? 'mobile' : 'desktop'));
+            await el.updateComplete;
+
+            for (const suffix of ['navigation-header', 'navigation', 'navigation-footer']) {
+              const layout = layoutOf(el, `${prefix}${suffix}`);
+              expect(layout.display, `${prefix}${suffix} display`).to.equal('flex');
+              expect(layout.flexDirection, `${prefix}${suffix} flex-direction`).to.equal('column');
+              expect(layout.paddingTop, `${prefix}${suffix} padding`).to.not.equal('0px');
+            }
+          });
+        }
+
+        it('should not give navigation-toggle-icon content the wrapper layout', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <span slot="navigation-toggle-icon">Menu</span>
+              <main>Main content</main>
+            </cs-page>
+          `);
+
+          expect(layoutOf(el, 'navigation-toggle-icon')).to.deep.equal({
+            display: 'inline',
+            flexDirection: 'row',
+            paddingTop: '0px',
+          });
+        });
+
+        it('should not give navigation-toggle content the wrapper layout', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <span slot="navigation-toggle">Menu</span>
+              <main>Main content</main>
+            </cs-page>
+          `);
+
+          const layout = layoutOf(el, 'navigation-toggle');
+          expect(layout.flexDirection).to.equal('row');
+          expect(layout.paddingTop).to.equal('0px');
+        });
+      });
+
       describe('menu button', () => {
         // The menu button opens the drawer, so it shows when a slot the drawer renders has content.
         for (const slot of ['mobile-navigation', 'mobile-navigation-header', 'mobile-navigation-footer']) {
