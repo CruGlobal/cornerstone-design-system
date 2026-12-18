@@ -1,5 +1,11 @@
 # @cruglobal/cornerstone-components
 
+## 0.14.1
+
+### Fixed
+
+- [#391](https://github.com/CruGlobal/cornerstone-design-system/pull/391) [`8da136e`](https://github.com/CruGlobal/cornerstone-design-system/commit/8da136e4233a826b35eeac1259bcb14ed682d9bd) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-page>` no longer gives content in the `navigation-toggle` and `navigation-toggle-icon` slots the navigation wrappers' flex column layout and padding, or `navigation-toggle-icon` content their flex display and surface background.
+
 ## 0.14.0
 
 ### Added
