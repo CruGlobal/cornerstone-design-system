@@ -34,7 +34,7 @@ import styles from './dialog.styles.js';
  * @slot header-actions - Optional actions to add to the header. Works best with `<cs-button>`.
  * @slot footer - The dialog's footer, usually one or more buttons representing various options.
  *
- * @event cs-show - Emitted when the dialog opens.
+ * @event cs-show - Emitted when the dialog opens. Cancelable.
  * @event cs-after-show - Emitted after the dialog opens and all animations are complete.
  * @event {{ source: Element }} cs-hide - Emitted when the dialog is requested to close. Calling
  *  `event.preventDefault()` will prevent the dialog from closing. You can inspect `event.detail.source` to see which

@@ -55,9 +55,9 @@ import styles from './select.styles.js';
  * @event focus - Emitted when the control gains focus.
  * @event blur - Emitted when the control loses focus.
  * @event cs-clear - Emitted when the control's value is cleared.
- * @event cs-show - Emitted when the select's menu opens.
+ * @event cs-show - Emitted when the select's menu opens. Cancelable.
  * @event cs-after-show - Emitted after the select's menu opens and all animations are complete.
- * @event cs-hide - Emitted when the select's menu closes.
+ * @event cs-hide - Emitted when the select's menu closes. Cancelable.
  * @event cs-after-hide - Emitted after the select's menu closes and all animations are complete.
  * @event cs-invalid - Emitted when the form control has been checked for validity and its constraints aren't satisfied.
  *
