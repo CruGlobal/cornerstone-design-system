@@ -77,8 +77,9 @@ export default css`
     }
   }
 
-  /* The summary would inherit content-box from the <details> slot; "summary" alone loses to ":host *" */
-  [part~='header'] {
+  /* Both would inherit content-box from the slots <details> puts them in; "summary" alone loses to ":host *" */
+  [part~='header'],
+  .body {
     box-sizing: border-box;
   }
 
