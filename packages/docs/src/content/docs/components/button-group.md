@@ -105,7 +105,7 @@ Pair each button with a [tooltip](/components/tooltip) to explain what it does o
 
 ### Toolbars
 
-Combine several button groups into a toolbar of related action sets. Use icon-only buttons with `label` for compact controls, and tooltips to name each one.
+Combine several button groups into a toolbar of related action sets. Use icon-only buttons for compact controls. The `label` on each icon names its button, and a tooltip shows that text on hover and focus. A tooltip only adds a description, so each icon still needs its `label`.
 
 ```html {.example}
 <div class="button-group-toolbar cs-cluster">

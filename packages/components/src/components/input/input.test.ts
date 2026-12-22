@@ -2,10 +2,13 @@ import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
+import { isWebkit } from '../../internal/test/pointer-utilities.js';
 import { serialize } from '../../utilities/form.js';
+import type CsTooltip from '../tooltip/tooltip.js';
 import type CsInput from './input.js';
 
 describe('<cs-input>', () => {
@@ -29,6 +32,37 @@ describe('<cs-input>', () => {
           await waitUntil(() => focusHandler.calledOnce);
 
           expect(focusHandler).to.have.been.calledOnce;
+        });
+
+        it('should be described by its hint and a tooltip together, and by its hint again once the tooltip goes', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-input id="email" label="Email" hint="Use your work address"></cs-input>
+              <cs-tooltip for="email">We never share it</cs-tooltip>
+            </div>
+          `);
+          const input = el.querySelector<CsInput>('cs-input')!;
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          const hint = input.shadowRoot!.querySelector('[part~="hint"]')!;
+          await tooltip.updateComplete;
+          await input.updateComplete;
+
+          let node = await axNodeInTree('#email input');
+          expect(node).to.include({ role: 'textbox', name: 'Email' });
+          if (!isWebkit) {
+            expect(node.description).to.equal('Use your work address We never share it');
+          }
+          expect(input.input.ariaDescribedByElements ?? []).to.have.ordered.members([hint, tooltip]);
+          expect([...input.attributes].filter((attribute) => attribute.name.startsWith('aria-'))).to.be.empty;
+
+          tooltip.remove();
+          await input.updateComplete;
+
+          node = await axNodeInTree('#email input');
+          if (!isWebkit) {
+            expect(node.description).to.equal('Use your work address');
+          }
+          expect(input.input.ariaDescribedByElements ?? []).to.have.ordered.members([hint]);
         });
       });
 
