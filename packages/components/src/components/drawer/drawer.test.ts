@@ -572,14 +572,38 @@ describe('<cs-drawer>', () => {
           member.kind === 'field' && !member.static && member.privacy !== 'private' && member.privacy !== 'protected',
       );
 
-      // Run on its own, this test can start before the component bundle has registered the element.
-      await customElements.whenDefined('cs-drawer');
-      const el = document.createElement('cs-drawer');
+      const names = fields.map((field) => field.name);
 
       // Guards the filter: an empty list would pass the check below while checking nothing.
-      expect(fields.map((field) => field.name)).to.include('open');
-      // A public field with no starting value is never set on the element, so it fails here too. Give it one.
-      expect(fields.map((field) => field.name).filter((name) => !(name in el))).to.deep.equal([]);
+      expect(names).to.include('open');
+
+      // Run on its own, this test can start before the component bundle has registered the element.
+      await waitUntil(
+        () => customElements.get('cs-drawer'),
+        'cs-drawer was never defined. Did the component bundle load?',
+        { timeout: 4000 },
+      );
+      const el = document.createElement('cs-drawer');
+
+      // `name in el` would also pass for names every HTMLElement has, such as `title`, so look only at the element
+      // and the classes between it and HTMLElement.
+      const isDefined = (name: string) => {
+        for (
+          let target: object | null = el;
+          target && target !== HTMLElement.prototype;
+          target = Object.getPrototypeOf(target) as object | null
+        ) {
+          if (Object.hasOwn(target, name)) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      expect(
+        names.filter((name) => !isDefined(name)),
+        'the manifest lists a field that cs-drawer does not define: a stale JSDoc tag, or a plain field that nothing ever sets',
+      ).to.deep.equal([]);
     });
   });
 });
