@@ -40,7 +40,8 @@ const openDropdowns = new Set<CsDropdown>();
  *   finishes opening.
  * @event cs-hide - Emitted when the dropdown is about to hide. Cancelable.
  * @event cs-after-hide - Emitted after the dropdown has been hidden.
- * @event cs-select - Emitted when an item in the dropdown is selected.
+ * @event cs-select - Emitted when an item in the dropdown is selected. Cancelable: a cancel keeps the dropdown open. A
+ *   checkbox item has already toggled by then.
  *
  * @slot - The dropdown's items, typically `<cs-dropdown-item>` elements.
  * @slot trigger - The element that triggers the dropdown, such as a `<cs-button>` or `<button>`.

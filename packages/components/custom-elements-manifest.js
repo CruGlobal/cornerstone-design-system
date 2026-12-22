@@ -16,6 +16,37 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // Whether each `cs-*` event can be cancelled, read from the `super()` call of its class in `src/events/`.
 const cancelableByEvent = new Map();
+// The `cs-*` names each source file sends as a plain `CustomEvent` or `Event`, keyed by file.
+const plainEventsByFile = new Map();
+
+/** Reads `cancelable` from an event class's `super(name, options)`. A missing option is the DOM default, false. */
+function readCancelable(ts, name, options) {
+  if (!options) {
+    return false;
+  }
+
+  const fail = () => {
+    throw new Error(`[cs-event-cancelable] ${name}: write \`cancelable\` as a literal true or false in super().`);
+  };
+  if (!ts.isObjectLiteralExpression(options)) {
+    fail();
+  }
+
+  const option = options.properties.find((property) => property.name?.getText() === 'cancelable');
+  if (!option) {
+    return false;
+  }
+  if (!ts.isPropertyAssignment(option)) {
+    fail();
+  }
+  if (option.initializer.kind === ts.SyntaxKind.TrueKeyword) {
+    return true;
+  }
+  if (option.initializer.kind === ts.SyntaxKind.FalseKeyword) {
+    return false;
+  }
+  return fail();
+}
 
 const packageData = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 
@@ -131,29 +162,36 @@ export default {
     {
       name: 'cs-event-cancelable',
       analyzePhase({ ts, node }) {
+        const isCsName = (arg) => arg && ts.isStringLiteral(arg) && arg.text.startsWith('cs-');
+
+        // A component that sends `new CustomEvent('cs-show')` is not using the class, so the class's flag is not its.
+        if (ts.isNewExpression(node) && ['CustomEvent', 'Event'].includes(node.expression.getText())) {
+          const [name] = node.arguments ?? [];
+          if (isCsName(name)) {
+            const file = node.getSourceFile().fileName;
+            plainEventsByFile.set(file, (plainEventsByFile.get(file) ?? new Set()).add(name.text));
+          }
+          return;
+        }
+
         if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.SuperKeyword) {
           return;
         }
 
         const [name, options] = node.arguments;
-        if (!name || !ts.isStringLiteral(name) || !options || !ts.isObjectLiteralExpression(options)) {
+        if (!isCsName(name)) {
           return;
         }
 
-        const cancelable = options.properties.find(
-          (property) => ts.isPropertyAssignment(property) && property.name.getText() === 'cancelable',
-        );
-        if (cancelable) {
-          cancelableByEvent.set(name.text, cancelable.initializer.kind === ts.SyntaxKind.TrueKeyword);
-        }
+        cancelableByEvent.set(name.text, readCancelable(ts, name.text, options));
       },
       packageLinkPhase({ customElementsManifest }) {
         customElementsManifest?.modules?.forEach((mod) => {
+          const plain = [...plainEventsByFile].find(([file]) => file.endsWith(mod.path))?.[1];
+
           mod.declarations?.forEach((declaration) => {
             declaration.events?.forEach((event) => {
-              // A component that dispatches a plain `CustomEvent` under a `cs-*` name is not using the class.
-              const usesTheClass = !['CustomEvent', 'Event'].includes(event.type?.text);
-              if (usesTheClass && cancelableByEvent.has(event.name)) {
+              if (cancelableByEvent.has(event.name) && !plain?.has(event.name)) {
                 event.cancelable = cancelableByEvent.get(event.name);
               }
             });

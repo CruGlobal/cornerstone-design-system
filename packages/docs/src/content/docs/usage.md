@@ -72,7 +72,7 @@ You can listen for standard events such as `click`, `mouseover`, etc. as you nor
 
 Custom Cornerstone events are prefixed with `cs-` to prevent collisions with standard events and other libraries. Refer to a component's documentation for a complete list of its events.
 
-Each component's Events table says whether an event is cancelable. Call `event.preventDefault()` on a cancelable event to stop what it announces, such as a dialog closing on `cs-hide`.
+Each component's Events table has a Cancelable column. Yes means `event.preventDefault()` stops the component's default action for that event, such as a dialog closing on `cs-hide`. The event's description says when a cancel does something narrower. A dash means the table does not say, which is not the same as No: native events such as `focus`, and events a component sends without a Cornerstone event class, are not marked. Their descriptions say so when they can be cancelled.
 
 If you're using React or another framework with synthetic events, see the [framework guides](/frameworks) for caveats around binding to custom event names.
 

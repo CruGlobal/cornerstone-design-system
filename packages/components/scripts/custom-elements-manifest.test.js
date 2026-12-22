@@ -18,6 +18,21 @@ const eventClass = (className, name, cancelable) =>
   }
 }`;
 
+const fixtureBase = {
+  'package.json': '{ "name": "fixture", "version": "0.0.0", "type": "module" }',
+  'tsconfig.json': '{ "compilerOptions": { "target": "es2022", "module": "nodenext" }, "include": ["src"] }',
+};
+
+/** Writes `files` into a new temporary folder and returns its path. */
+function writeFixture(files) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'cem-config-')));
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+  return root;
+}
+
 describe('the Custom Elements Manifest config', () => {
   let root;
   let modules;
@@ -26,25 +41,37 @@ describe('the Custom Elements Manifest config', () => {
 
   // Runs the analyzer the way `scripts/build.js` does, on a small tree, so the config's module filter runs too.
   before(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'cem-config-')));
-    const files = {
-      'package.json': '{ "name": "fixture", "version": "0.0.0", "type": "module" }',
-      'tsconfig.json': '{ "compilerOptions": { "target": "es2022", "module": "nodenext" }, "include": ["src"] }',
+    root = writeFixture({
+      ...fixtureBase,
       'src/components/button/button.ts': [
         '/**',
         ' * @event cs-show - Cancelable in its class.',
         ' * @event cs-after-show - Not cancelable in its class.',
         ' * @event focus - A native event, with no class in src/events.',
+        ' * @event cs-load - Its class passes no options.',
         ' */',
         'export default class CsButton extends HTMLElement {}',
       ].join('\n'),
+      // Three ways to send a plain event under a name that has a class, each documented like a real one.
       'src/components/raw/raw.ts': [
+        '/**',
+        ' * @event {{ source: Element }} cs-show - Documented with a detail type.',
+        ' * @event cs-after-show - Sent through a variable.',
+        ' * @event cs-hide - Sent from an arrow field.',
+        ' */',
         'export default class CsRaw extends HTMLElement {',
         '  open() {',
         "    this.dispatchEvent(new CustomEvent('cs-show'));",
+        "    const after = new CustomEvent('cs-after-show');",
+        '    this.dispatchEvent(after);',
         '  }',
+        "  close = () => this.dispatchEvent(new Event('cs-hide'));",
         '}',
       ].join('\n'),
+      'src/events/hide.ts': eventClass('CsHideEvent', 'cs-hide', true),
+      // No options at all, which the DOM reads as not cancelable.
+      'src/events/load.ts':
+        "export class CsLoadEvent extends Event {\n  constructor() {\n    super('cs-load');\n  }\n}",
       'src/events/show.ts': eventClass('CsShowEvent', 'cs-show', true),
       'src/events/after-show.ts': eventClass('CsAfterShowEvent', 'cs-after-show', false),
       'src/components/button/button.styles.ts': 'export default "";',
@@ -53,11 +80,7 @@ describe('the Custom Elements Manifest config', () => {
       // What an earlier build leaves behind.
       'src/react/index.ts': 'export { default as CsButton } from "./button/index.js";',
       'src/react/button/index.ts': 'export { default } from "../../components/button/button.js";',
-    };
-    for (const [file, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(root, file)), { recursive: true });
-      writeFileSync(join(root, file), text);
-    }
+    });
     execFileSync(process.execPath, [cem, 'analyze', '--config', config], {
       cwd: root,
       stdio: ['ignore', 'ignore', 'inherit'],
@@ -84,19 +107,38 @@ describe('the Custom Elements Manifest config', () => {
       'components/button/button.js',
       'components/raw/raw.js',
       'events/after-show.js',
+      'events/hide.js',
+      'events/load.js',
       'events/show.js',
       'internal/cornerstone-element.js',
     ]);
   });
 
   it('marks each cs- event cancelable or not, from its class, and leaves native events unmarked', () => {
-    assert.deepEqual(events, { 'cs-show': true, 'cs-after-show': false, focus: undefined });
+    assert.deepEqual(events, { 'cs-show': true, 'cs-after-show': false, 'cs-load': false, focus: undefined });
   });
 
-  it('leaves a cs- event unmarked when the component dispatches a plain CustomEvent instead of the class', () => {
-    assert.deepEqual(
-      rawEvents.map((event) => [event.name, event.cancelable]),
-      [['cs-show', undefined]],
-    );
+  it('stops the build when an event class does not write cancelable as a literal', () => {
+    const broken = writeFixture({
+      ...fixtureBase,
+      'src/events/show.ts': eventClass('CsShowEvent', 'cs-show', 'someVariable'),
+    });
+
+    try {
+      assert.throws(
+        () => execFileSync(process.execPath, [cem, 'analyze', '--config', config], { cwd: broken, stdio: 'pipe' }),
+        (error) => /cs-show: write `cancelable` as a literal true or false/.test(String(error.stderr)),
+      );
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves a cs- event unmarked when the component sends a plain CustomEvent or Event instead of the class', () => {
+    assert.deepEqual(Object.fromEntries(rawEvents.map((event) => [event.name, event.cancelable])), {
+      'cs-show': undefined,
+      'cs-after-show': undefined,
+      'cs-hide': undefined,
+    });
   });
 });
