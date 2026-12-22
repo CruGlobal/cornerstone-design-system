@@ -94,15 +94,62 @@ describe('<cs-divider>', () => {
           expect(box.bottom).to.equal(rowBox.bottom - 8);
         });
 
-        it('should shrink with its siblings in a column with a fixed height', async () => {
+        it('should sit at the top of a centered row when it has its own height', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <div style="block-size: 120px;">Tall</div>
+              <cs-divider orientation="vertical" style="block-size: 40px;"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().top).to.equal(row.getBoundingClientRect().top);
+        });
+
+        it('should let the author center a divider that has its own height', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <div style="block-size: 120px;">Tall</div>
+              <cs-divider orientation="vertical" style="block-size: 40px; align-self: center;"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().top).to.equal(row.getBoundingClientRect().top + 40);
+        });
+
+        it('should be one line tall in a column with a fixed height', async () => {
           const column = await fixture<HTMLDivElement>(html`
             <div style="display: flex; flex-direction: column; block-size: 300px;">
               <div style="block-size: 40px; flex: none;">Before</div>
-              <cs-divider orientation="vertical"></cs-divider>
+              <cs-divider orientation="vertical" style="line-height: 24px;"></cs-divider>
               <div style="block-size: 40px; flex: none;">After</div>
             </div>
           `);
+          const el = column.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(24);
           expect(column.scrollHeight).to.equal(300);
+        });
+
+        it('should fill the space between its siblings in a column when the author adds flex: 1', async () => {
+          const column = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; flex-direction: column; block-size: 300px;">
+              <div style="block-size: 40px; flex: none;">Before</div>
+              <cs-divider orientation="vertical" style="flex: 1;"></cs-divider>
+              <div style="block-size: 40px; flex: none;">After</div>
+            </div>
+          `);
+          const el = column.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(220);
+          expect(column.scrollHeight).to.equal(300);
+        });
+
+        it('should be one line tall in a block parent that has a set height', async () => {
+          const parent = await fixture<HTMLDivElement>(html`
+            <div style="block-size: 80px;">
+              <cs-divider orientation="vertical" style="line-height: 24px;"></cs-divider>
+            </div>
+          `);
+          const el = parent.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(24);
         });
 
         it('should be one line tall in a row with nothing else in it', async () => {
