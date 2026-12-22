@@ -49,10 +49,12 @@ describe('the Custom Elements Manifest config', () => {
         ' * @event cs-after-show - Not cancelable in its class.',
         ' * @event focus - A native event, with no class in src/events.',
         ' * @event cs-load - Its class passes no options.',
+        ' * @event cs-select - Its class quotes the cancelable key.',
         ' */',
         'export default class CsButton extends HTMLElement {}',
       ].join('\n'),
-      // Three ways to send a plain event under a name that has a class, each documented like a real one.
+      // Ways to send a plain event under a name that has a class: three documented like a real one, and `cs-load`
+      // with no `@event` line at all.
       'src/components/raw/raw.ts': [
         '/**',
         ' * @event {{ source: Element }} cs-show - Documented with a detail type.',
@@ -62,6 +64,7 @@ describe('the Custom Elements Manifest config', () => {
         'export default class CsRaw extends HTMLElement {',
         '  open() {',
         "    this.dispatchEvent(new CustomEvent('cs-show'));",
+        "    this.dispatchEvent(new CustomEvent('cs-load'));",
         "    const after = new CustomEvent('cs-after-show');",
         '    this.dispatchEvent(after);',
         '  }',
@@ -74,6 +77,9 @@ describe('the Custom Elements Manifest config', () => {
         "export class CsLoadEvent extends Event {\n  constructor() {\n    super('cs-load');\n  }\n}",
       'src/events/show.ts': eventClass('CsShowEvent', 'cs-show', true),
       'src/events/after-show.ts': eventClass('CsAfterShowEvent', 'cs-after-show', false),
+      // A quoted key is still the `cancelable` option.
+      'src/events/select.ts':
+        "export class CsSelectEvent extends Event {\n  constructor() {\n    super('cs-select', { 'cancelable': true });\n  }\n}",
       'src/components/button/button.styles.ts': 'export default "";',
       'src/components/button/button.test.ts': 'export {};',
       'src/internal/cornerstone-element.ts': 'export default class CornerstoneElement extends HTMLElement {}',
@@ -109,36 +115,50 @@ describe('the Custom Elements Manifest config', () => {
       'events/after-show.js',
       'events/hide.js',
       'events/load.js',
+      'events/select.js',
       'events/show.js',
       'internal/cornerstone-element.js',
     ]);
   });
 
   it('marks each cs- event cancelable or not, from its class, and leaves native events unmarked', () => {
-    assert.deepEqual(events, { 'cs-show': true, 'cs-after-show': false, 'cs-load': false, focus: undefined });
-  });
-
-  it('stops the build when an event class does not write cancelable as a literal', () => {
-    const broken = writeFixture({
-      ...fixtureBase,
-      'src/events/show.ts': eventClass('CsShowEvent', 'cs-show', 'someVariable'),
+    assert.deepEqual(events, {
+      'cs-show': true,
+      'cs-after-show': false,
+      'cs-load': false,
+      'cs-select': true,
+      focus: undefined,
     });
-
-    try {
-      assert.throws(
-        () => execFileSync(process.execPath, [cem, 'analyze', '--config', config], { cwd: broken, stdio: 'pipe' }),
-        (error) => /cs-show: write `cancelable` as a literal true or false/.test(String(error.stderr)),
-      );
-    } finally {
-      rmSync(broken, { recursive: true, force: true });
-    }
   });
+
+  for (const [shape, options] of [
+    ['a variable', '{ bubbles: true, cancelable: someVariable, composed: true }'],
+    ['a shorthand', '{ bubbles: true, cancelable, composed: true }'],
+    ['a spread', '{ ...base }'],
+  ]) {
+    it(`stops the build when an event class writes cancelable as ${shape}`, () => {
+      const broken = writeFixture({
+        ...fixtureBase,
+        'src/events/show.ts': `export class CsShowEvent extends Event {\n  constructor() {\n    super('cs-show', ${options});\n  }\n}`,
+      });
+
+      try {
+        assert.throws(
+          () => execFileSync(process.execPath, [cem, 'analyze', '--config', config], { cwd: broken, stdio: 'pipe' }),
+          (error) => /cs-show: write `cancelable` as a literal true or false/.test(String(error.stderr)),
+        );
+      } finally {
+        rmSync(broken, { recursive: true, force: true });
+      }
+    });
+  }
 
   it('leaves a cs- event unmarked when the component sends a plain CustomEvent or Event instead of the class', () => {
     assert.deepEqual(Object.fromEntries(rawEvents.map((event) => [event.name, event.cancelable])), {
       'cs-show': undefined,
       'cs-after-show': undefined,
       'cs-hide': undefined,
+      'cs-load': undefined,
     });
   });
 });

@@ -28,8 +28,10 @@ import styles from './toast-item.styles.js';
  * @slot - The toast item's message content.
  * @slot icon - An optional icon to show at the start of the toast item.
  *
- * @event cs-show - Emitted when the toast item begins to show. Cancelable: a cancel skips the show animation,
- *   `cs-after-show` and the auto-dismiss countdown, but the toast item still appears.
+ * @event cs-show - Emitted when the toast item begins to show. Cancelable: a cancel skips the show animation and
+ *   `cs-after-show`, but the toast item still appears. The auto-dismiss countdown does not start on show, yet it
+ *   starts once the pointer leaves the toast item or focus leaves its close button. Set `duration="0"` for a toast
+ *   item that must stay open.
  * @event cs-after-show - Emitted after the toast item has finished showing.
  * @event cs-hide - Emitted when the toast item begins to hide. Cancelable: a cancel keeps the toast item in place.
  * @event cs-after-hide - Emitted after the toast item has finished hiding.

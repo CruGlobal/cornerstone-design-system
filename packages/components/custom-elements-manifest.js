@@ -16,7 +16,8 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 // Whether each `cs-*` event can be cancelled, read from the `super()` call of its class in `src/events/`.
 const cancelableByEvent = new Map();
-// The `cs-*` names each source file sends as a plain `CustomEvent` or `Event`, keyed by file.
+// The `cs-*` names each source file sends as a plain `CustomEvent` or `Event`, keyed by file. Only a string-literal
+// name in the component's own file is seen: a computed name, or one sent from a base class, keeps the class's flag.
 const plainEventsByFile = new Map();
 
 /** Reads `cancelable` from an event class's `super(name, options)`. A missing option is the DOM default, false. */
@@ -32,7 +33,12 @@ function readCancelable(ts, name, options) {
     fail();
   }
 
-  const option = options.properties.find((property) => property.name?.getText() === 'cancelable');
+  // A spread could carry `cancelable`, so it cannot be read as a missing option.
+  if (options.properties.some((property) => ts.isSpreadAssignment(property))) {
+    fail();
+  }
+
+  const option = options.properties.find((property) => property.name?.text === 'cancelable');
   if (!option) {
     return false;
   }
