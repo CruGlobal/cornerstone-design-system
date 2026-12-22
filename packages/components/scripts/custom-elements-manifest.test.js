@@ -3,11 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { DEFAULTS, mergeGlobsAndExcludes } from '@custom-elements-manifest/analyzer/src/utils/cli-helpers.js';
 import { globbySync } from 'globby';
+// Run from the package root, as `npm run test:scripts` does: a plugin the config imports reads `./package.json`.
 import config from '../custom-elements-manifest.js';
 
-/** The files the config's globs and excludes select under `cwd`, merged the way the analyzer merges them. */
-const analyzed = (cwd) => globbySync([...config.globs, ...config.exclude.map((glob) => `!${glob}`)], { cwd }).sort();
+/** The files the analyzer's own glob merge selects under `cwd`. It does not run the analyzer itself. */
+const analyzed = (cwd) => globbySync(mergeGlobsAndExcludes({ ...DEFAULTS }, config, {}), { cwd }).sort();
 
 describe('the Custom Elements Manifest config', () => {
   let root;
