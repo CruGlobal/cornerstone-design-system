@@ -2,6 +2,8 @@ import { expect, nextFrame, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, emulateMedia, readFile, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+// @ts-expect-error Isn't written in TS.
+import { getAllComponents } from '../../../scripts/shared.js';
 import {
   descendantAnimationStops,
   frames,
@@ -550,8 +552,8 @@ describe('<cs-drawer>', () => {
     });
   }
 
-  // Client-only: reads the built manifest, which is the same in both render modes.
-  describe('the Custom Elements Manifest', () => {
+  // Outside the fixtures loop: the built manifest is the same in both render modes.
+  describe('the Custom Elements Manifest (client-only)', () => {
     it('lists no public field the element does not have', async () => {
       interface Member {
         kind: string;
@@ -559,23 +561,24 @@ describe('<cs-drawer>', () => {
         privacy?: string;
         static?: boolean;
       }
-      interface Manifest {
-        modules: { declarations?: { tagName?: string; members?: Member[] }[] }[];
-      }
 
       const manifest = JSON.parse(
         (await readFile({ path: '../../../dist/unbundled/custom-elements.json' })) as string,
-      ) as Manifest;
-      const declaration = manifest.modules
-        .flatMap((module) => module.declarations ?? [])
-        .find((candidate) => candidate.tagName === 'cs-drawer');
+      ) as Record<string, unknown>;
+      const components = getAllComponents(manifest) as { tagName?: string; members?: Member[] }[];
+      const declaration = components.find((component) => component.tagName === 'cs-drawer');
       const fields = (declaration?.members ?? []).filter(
-        (member) => member.kind === 'field' && !member.static && !member.privacy,
+        (member) =>
+          member.kind === 'field' && !member.static && member.privacy !== 'private' && member.privacy !== 'protected',
       );
+
+      // Run on its own, this test can start before the component bundle has registered the element.
+      await customElements.whenDefined('cs-drawer');
       const el = document.createElement('cs-drawer');
 
       // Guards the filter: an empty list would pass the check below while checking nothing.
       expect(fields.map((field) => field.name)).to.include('open');
+      // A public field with no starting value is never set on the element, so it fails here too. Give it one.
       expect(fields.map((field) => field.name).filter((name) => !(name in el))).to.deep.equal([]);
     });
   });
