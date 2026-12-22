@@ -60,24 +60,70 @@ describe('<cs-divider>', () => {
           expect(el.getBoundingClientRect().height).to.equal(80);
         });
 
-        it('should fill a parent with a fixed height that is not a flex or grid container', async () => {
-          const parent = await fixture<HTMLDivElement>(html`
-            <div style="block-size: 80px;">
-              <cs-divider orientation="vertical"></cs-divider>
-            </div>
-          `);
-          const el = parent.querySelector('cs-divider')!;
-          expect(el.getBoundingClientRect().height).to.equal(80);
-        });
-
-        it('should keep some height in a row with nothing else in it', async () => {
+        it('should keep a height the author sets, in a row with a fixed height', async () => {
           const row = await fixture<HTMLDivElement>(html`
-            <div style="display: flex; align-items: center;">
-              <cs-divider orientation="vertical"></cs-divider>
+            <div style="display: flex; align-items: center; block-size: 80px;">
+              <cs-divider orientation="vertical" style="block-size: 24px;"></cs-divider>
             </div>
           `);
           const el = row.querySelector('cs-divider')!;
-          expect(el.getBoundingClientRect().height).to.be.greaterThan(0);
+          expect(el.getBoundingClientRect().height).to.equal(24);
+        });
+
+        it('should keep a height the author sets, in a row whose height comes from its content', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <div style="block-size: 120px;">Tall</div>
+              <cs-divider orientation="vertical" style="block-size: 40px;"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(40);
+        });
+
+        it('should stay inside the row when it has block margins', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center; block-size: 80px;">
+              <cs-divider orientation="vertical" style="margin-block: 8px;"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          const rowBox = row.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          expect(box.height).to.equal(64);
+          expect(box.bottom).to.equal(rowBox.bottom - 8);
+        });
+
+        it('should shrink with its siblings in a column with a fixed height', async () => {
+          const column = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; flex-direction: column; block-size: 300px;">
+              <div style="block-size: 40px; flex: none;">Before</div>
+              <cs-divider orientation="vertical"></cs-divider>
+              <div style="block-size: 40px; flex: none;">After</div>
+            </div>
+          `);
+          expect(column.scrollHeight).to.equal(300);
+        });
+
+        it('should be one line tall in a row with nothing else in it', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <cs-divider orientation="vertical" style="line-height: 24px;"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(24);
+        });
+
+        it('should let the author lower the one-line floor', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <div style="block-size: 8px;"></div>
+              <cs-divider orientation="vertical" style="min-block-size: 0;"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(8);
         });
       });
 

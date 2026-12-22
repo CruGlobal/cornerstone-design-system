@@ -72,6 +72,16 @@ The default orientation for dividers is `horizontal`. Set the `orientation` attr
 </div>
 ```
 
+To make a vertical divider shorter than its row, set its `height`. In a row that centers its items, such as `cs-cluster`, add `align-self: center` as well, or the shorter divider sits at the top of the row.
+
+```html {.example}
+<div class="cs-cluster">
+  <div style="block-size: 4rem; display: grid; place-items: center;">Tall</div>
+  <cs-divider orientation="vertical" style="height: 1.5rem; align-self: center;"></cs-divider>
+  Short
+</div>
+```
+
 :::info
 If your container isn't Flexbox or CSS Grid, you may need to set an explicit height for the divider.
 :::
