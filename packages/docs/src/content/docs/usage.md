@@ -74,6 +74,34 @@ Custom Cornerstone events are prefixed with `cs-` to prevent collisions with sta
 
 If you're using React or another framework with synthetic events, see the [framework guides](/frameworks) for caveats around binding to custom event names.
 
+### Events from nested components
+
+`cs-show`, `cs-after-show`, `cs-hide` and `cs-after-hide` bubble and are `composed`. They travel up through every ancestor and out of shadow roots, the way a native `click` does. So a listener on one component also hears these events from any component nested inside it. A `cs-hide` listener on a dialog runs when a select inside that dialog closes its listbox, and a listener on a `<cs-details>` runs for a `<cs-details>` nested in it.
+
+Check `event.target` before you act, and ignore the events that came from another element.
+
+```html
+<cs-dialog label="Settings" id="settings">
+  <cs-select label="Theme">
+    <cs-option value="light">Light</cs-option>
+    <cs-option value="dark">Dark</cs-option>
+  </cs-select>
+</cs-dialog>
+
+<script>
+  const dialog = document.getElementById('settings');
+
+  dialog.addEventListener('cs-hide', event => {
+    // The select also emits cs-hide, and it bubbles up to the dialog.
+    if (event.target !== dialog) return;
+
+    // Only the dialog itself is closing here.
+  });
+</script>
+```
+
+This is true of every component whose Events table lists these events, with one exception. On `<cs-color-picker>` these events do not bubble, so only a listener on the color picker itself hears them.
+
 ## Methods
 
 Some components have methods you can call to trigger various behaviors. For example, you can set focus on a Cornerstone input using the `focus()` method.
