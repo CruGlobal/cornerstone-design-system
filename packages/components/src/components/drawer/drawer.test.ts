@@ -554,7 +554,17 @@ describe('<cs-drawer>', () => {
 
   // Outside the fixtures loop: the built manifest is the same in both render modes.
   describe('the Custom Elements Manifest (client-only)', () => {
-    it('lists no public field the element does not have', async () => {
+    it('lists no public field the element does not have', async function () {
+      // The wait below can take up to 4 seconds, and the manifest read comes after it.
+      this.timeout(10000);
+
+      // Run on its own, this test can start before the component bundle has registered the element.
+      await waitUntil(
+        () => customElements.get('cs-drawer'),
+        'cs-drawer was never defined. Did the component bundle load?',
+        { timeout: 4000 },
+      );
+
       interface Member {
         kind: string;
         name: string;
@@ -577,12 +587,6 @@ describe('<cs-drawer>', () => {
       // Guards the filter: an empty list would pass the check below while checking nothing.
       expect(names).to.include('open');
 
-      // Run on its own, this test can start before the component bundle has registered the element.
-      await waitUntil(
-        () => customElements.get('cs-drawer'),
-        'cs-drawer was never defined. Did the component bundle load?',
-        { timeout: 4000 },
-      );
       const el = document.createElement('cs-drawer');
 
       // `name in el` would also pass for names every HTMLElement has, such as `title`, so look only at the element
@@ -602,7 +606,7 @@ describe('<cs-drawer>', () => {
 
       expect(
         names.filter((name) => !isDefined(name)),
-        'the manifest lists a field that cs-drawer does not define: a stale JSDoc tag, or a plain field that nothing ever sets',
+        'the manifest lists a field a new cs-drawer does not have. Remove a stale JSDoc tag, or give a public field a starting value',
       ).to.deep.equal([]);
     });
   });
