@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': patch
 ---
 
-Fixed: a local build no longer reads the React wrappers left in `src/react/` by an earlier build into the Custom Elements Manifest. The published manifest is unchanged, since a clean checkout never had them.
+Removed: `custom-elements.json` no longer lists the 74 `react/*` wrapper modules. They got in because a release builds twice and the second build read the first build's wrappers. The React wrappers themselves still ship and work as before.

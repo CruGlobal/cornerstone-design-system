@@ -6,11 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { globbySync } from 'globby';
 import config from '../custom-elements-manifest.js';
 
-/**
- * The files the analyzer would read from `cwd`. The analyzer turns each `exclude` into a negated glob and
- * hands the lot to globby (`mergeGlobsAndExcludes` in `@custom-elements-manifest/analyzer`), so this is the
- * same question asked the same way.
- */
+/** The files the config's globs and excludes select under `cwd`, merged the way the analyzer merges them. */
 const analyzed = (cwd) => globbySync([...config.globs, ...config.exclude.map((glob) => `!${glob}`)], { cwd }).sort();
 
 describe('the Custom Elements Manifest config', () => {
