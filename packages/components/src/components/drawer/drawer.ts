@@ -34,9 +34,8 @@ import styles from './drawer.styles.js';
  * @slot header-actions - Optional actions to add to the header. Works best with `<cs-button>`.
  * @slot footer - The drawer's footer, usually one or more buttons representing various options.
  *
- * @event cs-show - Emitted when the drawer opens.
+ * @event cs-show - Emitted when the drawer opens. Cancelable.
  * @event cs-after-show - Emitted after the drawer opens and all animations are complete.
- * @event cs-hide - Emitted when the drawer closes.
  * @event cs-after-hide - Emitted after the drawer closes and all animations are complete.
  * @event {{ source: Element }} cs-hide - Emitted when the drawer is requesting to close. Calling
  *  `event.preventDefault()` will prevent the drawer from closing. You can inspect `event.detail.source` to see which

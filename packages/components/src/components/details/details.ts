@@ -30,9 +30,9 @@ import styles from './details.styles.js';
  * @slot expand-icon - Optional expand icon to use instead of the default. Works best with `<cs-icon>`.
  * @slot collapse-icon - Optional collapse icon to use instead of the default. Works best with `<cs-icon>`.
  *
- * @event cs-show - Emitted when the details opens.
+ * @event cs-show - Emitted when the details opens. Cancelable.
  * @event cs-after-show - Emitted after the details opens and all animations are complete.
- * @event cs-hide - Emitted when the details closes.
+ * @event cs-hide - Emitted when the details closes. Cancelable.
  * @event cs-after-hide - Emitted after the details closes and all animations are complete.
  *
  * @csspart details - The component's outer wrapper.

@@ -72,6 +72,8 @@ You can listen for standard events such as `click`, `mouseover`, etc. as you nor
 
 Custom Cornerstone events are prefixed with `cs-` to prevent collisions with standard events and other libraries. Refer to a component's documentation for a complete list of its events.
 
+Each component's Events table says whether an event is cancelable. Call `event.preventDefault()` on a cancelable event to stop what it announces, such as a dialog closing on `cs-hide`.
+
 If you're using React or another framework with synthetic events, see the [framework guides](/frameworks) for caveats around binding to custom event names.
 
 ## Methods

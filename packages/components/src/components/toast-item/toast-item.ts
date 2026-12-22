@@ -28,9 +28,9 @@ import styles from './toast-item.styles.js';
  * @slot - The toast item's message content.
  * @slot icon - An optional icon to show at the start of the toast item.
  *
- * @event cs-show - Emitted when the toast item begins to show.
+ * @event cs-show - Emitted when the toast item begins to show. Cancelable.
  * @event cs-after-show - Emitted after the toast item has finished showing.
- * @event cs-hide - Emitted when the toast item begins to hide.
+ * @event cs-hide - Emitted when the toast item begins to hide. Cancelable.
  * @event cs-after-hide - Emitted after the toast item has finished hiding.
  *
  * @csspart toast-item - The toast item's main container.

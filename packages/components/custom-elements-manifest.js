@@ -14,6 +14,9 @@ import { pascalCase } from 'pascal-case';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
+// Whether each `cs-*` event can be cancelled, read from the `super()` call of its class in `src/events/`.
+const cancelableByEvent = new Map();
+
 const packageData = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 
 // Where a component's documentation lives. Deliberately a single constant: the docs host is expected to
@@ -121,6 +124,41 @@ export default {
             });
           }
         }
+      },
+    },
+
+    // Stamp `cancelable` onto each component event, so the docs can say which events `preventDefault()` stops.
+    {
+      name: 'cs-event-cancelable',
+      analyzePhase({ ts, node }) {
+        if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.SuperKeyword) {
+          return;
+        }
+
+        const [name, options] = node.arguments;
+        if (!name || !ts.isStringLiteral(name) || !options || !ts.isObjectLiteralExpression(options)) {
+          return;
+        }
+
+        const cancelable = options.properties.find(
+          (property) => ts.isPropertyAssignment(property) && property.name.getText() === 'cancelable',
+        );
+        if (cancelable) {
+          cancelableByEvent.set(name.text, cancelable.initializer.kind === ts.SyntaxKind.TrueKeyword);
+        }
+      },
+      packageLinkPhase({ customElementsManifest }) {
+        customElementsManifest?.modules?.forEach((mod) => {
+          mod.declarations?.forEach((declaration) => {
+            declaration.events?.forEach((event) => {
+              // A component that dispatches a plain `CustomEvent` under a `cs-*` name is not using the class.
+              const usesTheClass = !['CustomEvent', 'Event'].includes(event.type?.text);
+              if (usesTheClass && cancelableByEvent.has(event.name)) {
+                event.cancelable = cancelableByEvent.get(event.name);
+              }
+            });
+          });
+        });
       },
     },
 

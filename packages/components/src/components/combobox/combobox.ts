@@ -115,9 +115,9 @@ function toValues(value: string | readonly string[] | null | undefined): string[
  * @event focus - Emitted when the control gains focus.
  * @event blur - Emitted when the control loses focus.
  * @event cs-clear - Emitted when the clear button clears the control.
- * @event cs-show - Emitted when the listbox opens.
+ * @event cs-show - Emitted when the listbox opens. Cancelable.
  * @event cs-after-show - Emitted after the listbox opens and all animations are complete.
- * @event cs-hide - Emitted when the listbox closes.
+ * @event cs-hide - Emitted when the listbox closes. Cancelable.
  * @event cs-after-hide - Emitted after the listbox closes and all animations are complete.
  * @event cs-invalid - Emitted when the form control has been checked for validity and its constraints aren't satisfied.
  * @event {{ inputValue: string }} cs-create - Emitted when the user picks the create option. Cancelable: call
