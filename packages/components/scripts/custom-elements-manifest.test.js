@@ -32,7 +32,10 @@ describe('the Custom Elements Manifest config', () => {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
     }
-    execFileSync(process.execPath, [cem, 'analyze', '--config', config], { cwd: root, stdio: 'pipe' });
+    execFileSync(process.execPath, [cem, 'analyze', '--config', config], {
+      cwd: root,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
     const manifest = JSON.parse(readFileSync(join(root, 'dist/bundled/custom-elements.json'), 'utf8'));
     modules = manifest.modules.map((module) => module.path).sort();
   });
@@ -46,7 +49,7 @@ describe('the Custom Elements Manifest config', () => {
     );
   });
 
-  it('still lists the components and the internals they inherit from', () => {
+  it('still lists the component and internal modules', () => {
     assert.deepEqual(modules, ['components/button/button.js', 'internal/cornerstone-element.js']);
   });
 });
