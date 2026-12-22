@@ -36,7 +36,10 @@ function replace(string, terms) {
 export default {
   // `src/components/**/*.ts` will ignore src/internal breaking inheritance chains.
   globs: ['src/**/*.ts'],
-  exclude: ['**/*.styles.ts', '**/*.test.ts'],
+  // `src/react/` is build output: `scripts/make-react.js` writes the wrappers there from this manifest, after
+  // the analyzer has run. Left in, a second local build reads the first build's wrappers back in as modules,
+  // which a clean checkout never has. `scripts/custom-elements-manifest.test.js` holds this.
+  exclude: ['**/*.styles.ts', '**/*.test.ts', 'src/react/**'],
   litelement: true,
   dependencies: true,
   packagejson: false,
