@@ -6,7 +6,9 @@ import { globbySync } from 'globby';
 
 /**
  * The usage guide's "Events from nested components" note is typed by hand, and it ships in the docs site and
- * the agent skill. These cases fail when the source stops matching what the note says.
+ * the agent skill. These cases check three of its claims against the source: that the note is there and names
+ * the four show and hide events, that their event classes bubble and are composed, and that the components it
+ * says "do not bubble" are the ones that send these events another way. The rest of the note has no check.
  */
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -15,13 +17,30 @@ const EVENTS = ['cs-show', 'cs-after-show', 'cs-hide', 'cs-after-hide'];
 const HEADING = '### Events from nested components';
 
 /**
- * Whether `source` sends one of these events as a plain `Event` or `CustomEvent` that does not bubble: one
- * with no options, or with options that do not set `bubbles: true`.
+ * Whether `source` sends one of these events as a plain `Event` or `CustomEvent` that does not bubble out the
+ * way the event classes do: one with no options, or with options that do not set both `bubbles: true` and
+ * `composed: true`.
  */
-function sendsWithoutBubbling(source) {
-  const sent = new RegExp(`new (?:Custom)?Event\\(\\s*['"\`](?:${EVENTS.join('|')})['"\`]([^)]*)\\)`, 'g');
+function sendsWithoutBubblingOut(source) {
+  const sent = new RegExp(`new (?:Custom)?Event\\(\\s*['"\`](?:${EVENTS.join('|')})['"\`]`, 'g');
 
-  return [...source.matchAll(sent)].some((match) => !/\bbubbles:\s*true\b/.test(match[1]));
+  return [...source.matchAll(sent)].some((match) => {
+    // Read to the parenthesis that closes this call, so a nested call in the options does not end it early.
+    let depth = 1;
+    let end = match.index + match[0].length;
+    while (end < source.length && depth > 0) {
+      if (source[end] === '(') {
+        depth += 1;
+      }
+      if (source[end] === ')') {
+        depth -= 1;
+      }
+      end += 1;
+    }
+    const options = source.slice(match.index + match[0].length, end);
+
+    return !(/\bbubbles:\s*true\b/.test(options) && /\bcomposed:\s*true\b/.test(options));
+  });
 }
 
 const usage = read('../docs/src/content/docs/usage.md');
@@ -55,17 +74,22 @@ describe('the usage guide note on nested show and hide events', () => {
     }
   });
 
-  it('counts a plain event as an exception only when it does not bubble', () => {
-    assert.equal(sendsWithoutBubbling("this.dispatchEvent(new CustomEvent('cs-show'));"), true);
-    assert.equal(sendsWithoutBubbling("this.dispatchEvent(new Event('cs-hide', { composed: true }));"), true);
-    assert.equal(sendsWithoutBubbling("new CustomEvent('cs-show', { bubbles: true, composed: true })"), false);
-    assert.equal(sendsWithoutBubbling('this.dispatchEvent(new CsShowEvent());'), false);
-    assert.equal(sendsWithoutBubbling("new Event('change', { bubbles: true })"), false);
+  it('counts a plain event as an exception unless it bubbles and is composed', () => {
+    assert.equal(sendsWithoutBubblingOut("this.dispatchEvent(new CustomEvent('cs-show'));"), true);
+    assert.equal(sendsWithoutBubblingOut("this.dispatchEvent(new Event('cs-hide', { composed: true }));"), true);
+    assert.equal(sendsWithoutBubblingOut("new CustomEvent('cs-show', { bubbles: true })"), true);
+    assert.equal(sendsWithoutBubblingOut("new CustomEvent('cs-show', { bubbles: true, composed: true })"), false);
+    assert.equal(
+      sendsWithoutBubblingOut("new CustomEvent('cs-hide', { detail: read(), bubbles: true, composed: true })"),
+      false,
+    );
+    assert.equal(sendsWithoutBubblingOut('this.dispatchEvent(new CsShowEvent());'), false);
+    assert.equal(sendsWithoutBubblingOut("new Event('change', { bubbles: true })"), false);
   });
 
-  it('lists as exceptions exactly the components that send these events without the classes', () => {
+  it('lists as exceptions exactly the components that send these events without bubbling out', () => {
     const senders = globbySync('src/components/**/*.ts', { cwd: fileURLToPath(root), ignore: ['**/*.test.ts'] })
-      .filter((path) => sendsWithoutBubbling(read(path)))
+      .filter((path) => sendsWithoutBubblingOut(read(path)))
       .map((path) => `cs-${path.split('/')[2]}`);
 
     // Only the sentence that says "do not bubble" names an exception. Other sentences may name components too.
@@ -77,7 +101,7 @@ describe('the usage guide note on nested show and hide events', () => {
     assert.deepEqual(
       [...new Set(exceptions)].sort(),
       [...new Set(senders)].sort(),
-      'the components the note says "do not bubble" differ from the ones that send a plain event',
+      'the components the note says "do not bubble" differ from the ones that send these events without bubbling out',
     );
   });
 });
