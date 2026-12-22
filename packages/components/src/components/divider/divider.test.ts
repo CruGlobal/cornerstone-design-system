@@ -143,12 +143,17 @@ describe('<cs-divider>', () => {
         it('should span a centered column, with its line on the starting edge', async () => {
           const column = await fixture<HTMLDivElement>(html`
             <div style="display: flex; flex-direction: column; align-items: center; inline-size: 200px;">
-              <cs-divider orientation="vertical" style="--cs-divider-spacing: 0px;"></cs-divider>
+              <cs-divider
+                orientation="vertical"
+                style="--cs-divider-spacing: 0px; --cs-divider-width: 2px;"
+              ></cs-divider>
             </div>
           `);
           const el = column.querySelector('cs-divider')!;
           expect(el.getBoundingClientRect().left).to.equal(column.getBoundingClientRect().left);
           expect(el.getBoundingClientRect().width).to.equal(200);
+          expect(getComputedStyle(el).borderInlineStartWidth).to.equal('2px');
+          expect(getComputedStyle(el).borderInlineEndWidth).to.equal('0px');
         });
 
         it('should let the author center its line in a centered column', async () => {

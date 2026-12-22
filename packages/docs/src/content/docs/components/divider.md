@@ -72,7 +72,7 @@ The default orientation for dividers is `horizontal`. Set the `orientation` attr
 </div>
 ```
 
-A vertical divider is at least one line of text tall. To make it shorter than its row, set its `height` to a length such as `2rem`, and set `min-height: 0` as well to go below one line. A percentage height only works in a row that has a set height. A divider with its own height does not follow the row's `align-items`, so give it the alignment yourself, for example with the `cs-align-self-center` class.
+A vertical divider is at least one line of text tall. To make it shorter than its row, set its `height` to a length such as `2rem`, and set `min-height: 0` as well to go below one line. In a Flexbox row, a percentage height only works when the row has a set height. A divider with its own height does not follow the row's `align-items`, so give it the alignment yourself, for example with the `cs-align-self-center` class.
 
 ```html {.example}
 <div class="cs-cluster">
@@ -82,7 +82,7 @@ A vertical divider is at least one line of text tall. To make it shorter than it
 </div>
 ```
 
-In a Flexbox column, a vertical divider is one line tall and spans the column's width, with its line at the start. Outside a layout utility such as `cs-stack`, `--cs-divider-spacing` moves the line in from the edge. Add `flex: 1` to make it fill the space left between its siblings, and `cs-align-self-center` to center the line.
+In a Flexbox column, a vertical divider is one line tall and spans the column's width, with its line at the start. Outside a layout utility such as `cs-stack`, the divider's spacing moves the line in from the edge by default; set `--cs-divider-spacing` to `0` to put it on the edge. Add `flex: 1` to make it fill the space left between its siblings, and `cs-align-self-center` to center the line.
 
 :::info
 Outside Flexbox or CSS Grid, a vertical divider is one line tall unless you set a `height` on it.

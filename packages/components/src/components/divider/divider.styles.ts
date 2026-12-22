@@ -11,8 +11,8 @@ export default css`
   :host([orientation='vertical']) {
     display: inline-block;
     /* Fill the row in a flex or grid container, whatever its align-items says. A percentage height would block
-       this: an item only stretches while its height is auto, and a row sized by its content gives a percentage
-       nothing to resolve against. */
+       this in a flex row: an item only stretches while its height is auto, and a flex row sized by its content
+       gives a percentage nothing to resolve against. */
     align-self: stretch;
     border-inline-start: solid var(--cs-divider-width, var(--cs-border-width-s))
       var(--cs-divider-color, var(--cs-color-surface-border));
