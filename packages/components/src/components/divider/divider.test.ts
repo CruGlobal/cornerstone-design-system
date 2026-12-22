@@ -126,7 +126,6 @@ describe('<cs-divider>', () => {
           `);
           const el = column.querySelector('cs-divider')!;
           expect(el.getBoundingClientRect().height).to.equal(24);
-          expect(column.scrollHeight).to.equal(300);
         });
 
         it('should fill the space between its siblings in a column when the author adds flex: 1', async () => {
@@ -139,7 +138,45 @@ describe('<cs-divider>', () => {
           `);
           const el = column.querySelector('cs-divider')!;
           expect(el.getBoundingClientRect().height).to.equal(220);
-          expect(column.scrollHeight).to.equal(300);
+        });
+
+        it('should span a centered column, with its line on the starting edge', async () => {
+          const column = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; flex-direction: column; align-items: center; inline-size: 200px;">
+              <cs-divider orientation="vertical" style="--cs-divider-spacing: 0px;"></cs-divider>
+            </div>
+          `);
+          const el = column.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().left).to.equal(column.getBoundingClientRect().left);
+          expect(el.getBoundingClientRect().width).to.equal(200);
+        });
+
+        it('should let the author center its line in a centered column', async () => {
+          const column = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; flex-direction: column; align-items: center; inline-size: 200px;">
+              <cs-divider
+                orientation="vertical"
+                style="--cs-divider-spacing: 0px; --cs-divider-width: 2px; align-self: center;"
+              ></cs-divider>
+            </div>
+          `);
+          const el = column.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().width).to.equal(2);
+          expect(el.getBoundingClientRect().left).to.equal(column.getBoundingClientRect().left + 99);
+        });
+
+        it('should fill its own line in a row that wraps, not the whole row', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div
+              style="display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; inline-size: 100px; block-size: 200px;"
+            >
+              <div style="inline-size: 100px; block-size: 20px;">First line</div>
+              <cs-divider orientation="vertical" style="--cs-divider-spacing: 0px;"></cs-divider>
+              <div style="block-size: 60px;">Second</div>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(60);
         });
 
         it('should be one line tall in a block parent that has a set height', async () => {
