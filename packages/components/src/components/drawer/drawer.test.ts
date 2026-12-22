@@ -1,7 +1,9 @@
 import { expect, nextFrame, waitUntil } from '@open-wc/testing';
-import { a11ySnapshot, emulateMedia, sendKeys } from '@web/test-runner-commands';
+import { a11ySnapshot, emulateMedia, readFile, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+// @ts-expect-error Isn't written in TS.
+import { getAllComponents } from '../../../scripts/shared.js';
 import {
   descendantAnimationStops,
   frames,
@@ -549,4 +551,63 @@ describe('<cs-drawer>', () => {
       });
     });
   }
+
+  // Outside the fixtures loop: the built manifest is the same in both render modes.
+  describe('the Custom Elements Manifest (client-only)', () => {
+    it('lists no public field the element does not have', async function () {
+      // The wait below can take up to 4 seconds, and the manifest read comes after it.
+      this.timeout(10000);
+
+      // Run on its own, this test can start before the component bundle has registered the element.
+      await waitUntil(
+        () => customElements.get('cs-drawer'),
+        'cs-drawer was never defined. Did the component bundle load?',
+        { timeout: 4000 },
+      );
+
+      interface Member {
+        kind: string;
+        name: string;
+        privacy?: string;
+        static?: boolean;
+      }
+
+      const manifest = JSON.parse(
+        (await readFile({ path: '../../../dist/unbundled/custom-elements.json' })) as string,
+      ) as Record<string, unknown>;
+      const components = getAllComponents(manifest) as { tagName?: string; members?: Member[] }[];
+      const declaration = components.find((component) => component.tagName === 'cs-drawer');
+      const fields = (declaration?.members ?? []).filter(
+        (member) =>
+          member.kind === 'field' && !member.static && member.privacy !== 'private' && member.privacy !== 'protected',
+      );
+
+      const names = fields.map((field) => field.name);
+
+      // Guards the filter: an empty list would pass the check below while checking nothing.
+      expect(names).to.include('open');
+
+      const el = document.createElement('cs-drawer');
+
+      // `name in el` would also pass for names every HTMLElement has, such as `title`, so look only at the element
+      // and the classes between it and HTMLElement.
+      const isDefined = (name: string) => {
+        for (
+          let target: object | null = el;
+          target && target !== HTMLElement.prototype;
+          target = Object.getPrototypeOf(target) as object | null
+        ) {
+          if (Object.hasOwn(target, name)) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      expect(
+        names.filter((name) => !isDefined(name)),
+        'the manifest lists a field a new cs-drawer does not have. Remove a stale JSDoc tag, or give a public field a starting value',
+      ).to.deep.equal([]);
+    });
+  });
 });
