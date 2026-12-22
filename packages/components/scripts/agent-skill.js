@@ -162,7 +162,7 @@ For detailed installation options, see [Installation Guide](references/installat
 Cornerstone components are custom HTML elements. They work like native elements but with enhanced functionality.
 
 - **Attributes & Properties**: Configure components via HTML attributes or JavaScript properties
-- **Events**: Listen to custom events prefixed with \`cs-\` (e.g., \`cs-change\`, \`cs-input\`). \`cs-show\` and \`cs-hide\` bubble out of nested components, so check \`event.target\` (see \`references/usage.md\`)
+- **Events**: Listen to custom events prefixed with \`cs-\` (e.g., \`cs-change\`, \`cs-input\`). \`cs-show\`, \`cs-after-show\`, \`cs-hide\` and \`cs-after-hide\` bubble out of nested components, so check \`event.target\` (see the [Usage Guide](references/usage.md))
 - **Methods**: Call methods programmatically (e.g., \`element.focus()\`)
 - **Slots**: Insert content into named slots (e.g., \`<cs-icon slot="start">\`)
 - **CSS Parts**: Style internal elements using \`::part()\` selectors

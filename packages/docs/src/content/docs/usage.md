@@ -76,7 +76,7 @@ If you're using React or another framework with synthetic events, see the [frame
 
 ### Events from nested components
 
-`cs-show`, `cs-after-show`, `cs-hide` and `cs-after-hide` bubble and are `composed`. They travel up through every ancestor and out of shadow roots, the way a native `click` does. So a listener on one component also hears these events from any component nested inside it. A `cs-hide` listener on a dialog runs when a select inside that dialog closes its listbox, and a listener on a `<cs-details>` runs for a `<cs-details>` nested in it.
+`cs-show`, `cs-after-show`, `cs-hide` and `cs-after-hide` bubble and are `composed`. They travel up through every ancestor and out of shadow roots, the way a native `click` does. So a listener on one component also hears these events from any component nested inside it. A `cs-hide` listener on a dialog runs when a select inside that dialog closes its listbox, and a listener on a `<cs-details>` runs for a `<cs-details>` nested in it. Most other `cs-` events bubble the same way, so the same check helps with them too.
 
 Check `event.target` before you act, and ignore the events that came from another element.
 
@@ -95,12 +95,15 @@ Check `event.target` before you act, and ignore the events that came from anothe
     // The select also emits cs-hide, and it bubbles up to the dialog.
     if (event.target !== dialog) return;
 
-    // Only the dialog itself is closing here.
+    // Only the dialog itself reaches this point, and it is about to close.
+    // A listener can still cancel that, so use cs-after-hide for work that must wait until it has closed.
   });
 </script>
 ```
 
-This is true of every component whose Events table lists these events, with one exception. On `<cs-color-picker>` these events do not bubble, so only a listener on the color picker itself hears them.
+A component can also pass on these events from the parts inside it. A `<cs-copy-button>` holds a tooltip, so a `cs-show` listener on an element around the button runs when that tooltip opens. Outside a shadow root, `event.target` is the host element and not the part inside it, so the check above cannot tell the two apart. To find the element that sent the event, read `event.composedPath()[0]`.
+
+There is one exception. `<cs-color-picker>` sends these four events too, but on `<cs-color-picker>` they do not bubble, so a listener on an ancestor does not hear them unless it listens in the capture phase.
 
 ## Methods
 

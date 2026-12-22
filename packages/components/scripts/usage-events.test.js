@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { globbySync } from 'globby';
 
 /**
@@ -12,6 +13,16 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 const EVENTS = ['cs-show', 'cs-after-show', 'cs-hide', 'cs-after-hide'];
 const HEADING = '### Events from nested components';
+
+/**
+ * Whether `source` sends one of these events as a plain `Event` or `CustomEvent` that does not bubble: one
+ * with no options, or with options that do not set `bubbles: true`.
+ */
+function sendsWithoutBubbling(source) {
+  const sent = new RegExp(`new (?:Custom)?Event\\(\\s*['"\`](?:${EVENTS.join('|')})['"\`]([^)]*)\\)`, 'g');
+
+  return [...source.matchAll(sent)].some((match) => !/\bbubbles:\s*true\b/.test(match[1]));
+}
 
 const usage = read('../docs/src/content/docs/usage.md');
 const start = usage.indexOf(HEADING);
@@ -44,17 +55,24 @@ describe('the usage guide note on nested show and hide events', () => {
     }
   });
 
+  it('counts a plain event as an exception only when it does not bubble', () => {
+    assert.equal(sendsWithoutBubbling("this.dispatchEvent(new CustomEvent('cs-show'));"), true);
+    assert.equal(sendsWithoutBubbling("this.dispatchEvent(new Event('cs-hide', { composed: true }));"), true);
+    assert.equal(sendsWithoutBubbling("new CustomEvent('cs-show', { bubbles: true, composed: true })"), false);
+    assert.equal(sendsWithoutBubbling('this.dispatchEvent(new CsShowEvent());'), false);
+    assert.equal(sendsWithoutBubbling("new Event('change', { bubbles: true })"), false);
+  });
+
   it('lists as exceptions exactly the components that send these events without the classes', () => {
-    // A plain `new CustomEvent('cs-show')` or `new Event('cs-show')` with no options does not bubble.
-    const plain = new RegExp(`new (?:Custom)?Event\\(\\s*['"\`](?:${EVENTS.join('|')})['"\`]`);
-    const senders = globbySync('src/components/**/*.ts', { cwd: root.pathname, ignore: ['**/*.test.ts'] })
-      .filter((path) => plain.test(read(path)))
+    const senders = globbySync('src/components/**/*.ts', { cwd: fileURLToPath(root), ignore: ['**/*.test.ts'] })
+      .filter((path) => sendsWithoutBubbling(read(path)))
       .map((path) => `cs-${path.split('/')[2]}`);
 
+    // Only the sentence that says "do not bubble" names an exception. Other sentences may name components too.
     const exceptions = note
-      .split('\n')
-      .filter((line) => line.includes('do not bubble'))
-      .flatMap((line) => [...line.matchAll(/`<(cs-[a-z-]+)>`/g)].map((match) => match[1]));
+      .split(/(?<=\.)\s+/)
+      .filter((sentence) => sentence.includes('do not bubble'))
+      .flatMap((sentence) => [...sentence.matchAll(/`<(cs-[a-z-]+)>`/g)].map((match) => match[1]));
 
     assert.deepEqual(
       [...new Set(exceptions)].sort(),
