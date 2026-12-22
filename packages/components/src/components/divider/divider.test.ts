@@ -23,6 +23,64 @@ describe('<cs-divider>', () => {
         });
       });
 
+      describe('vertical sizing', () => {
+        it('should fill a row whose height comes from its content', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <div style="block-size: 120px;">Tall</div>
+              <cs-divider orientation="vertical"></cs-divider>
+              <div>Short</div>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(120);
+        });
+
+        it('should fill a row whose height comes from its content in a grid', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: grid; grid-template-columns: auto auto auto; align-items: center;">
+              <div style="block-size: 120px;">Tall</div>
+              <cs-divider orientation="vertical"></cs-divider>
+              <div>Short</div>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(120);
+        });
+
+        it('should fill a row that has a fixed height', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center; block-size: 80px;">
+              <div>Before</div>
+              <cs-divider orientation="vertical"></cs-divider>
+              <div>After</div>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(80);
+        });
+
+        it('should fill a parent with a fixed height that is not a flex or grid container', async () => {
+          const parent = await fixture<HTMLDivElement>(html`
+            <div style="block-size: 80px;">
+              <cs-divider orientation="vertical"></cs-divider>
+            </div>
+          `);
+          const el = parent.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.equal(80);
+        });
+
+        it('should keep some height in a row with nothing else in it', async () => {
+          const row = await fixture<HTMLDivElement>(html`
+            <div style="display: flex; align-items: center;">
+              <cs-divider orientation="vertical"></cs-divider>
+            </div>
+          `);
+          const el = row.querySelector('cs-divider')!;
+          expect(el.getBoundingClientRect().height).to.be.greaterThan(0);
+        });
+      });
+
       describe('properties', () => {
         it('should default orientation to "horizontal"', async () => {
           const el = await fixture<CsDivider>(html`<cs-divider></cs-divider>`);
