@@ -1,5 +1,5 @@
 import { expect, nextFrame, waitUntil } from '@open-wc/testing';
-import { a11ySnapshot, emulateMedia, sendKeys } from '@web/test-runner-commands';
+import { a11ySnapshot, emulateMedia, readFile, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import {
@@ -549,4 +549,34 @@ describe('<cs-drawer>', () => {
       });
     });
   }
+
+  // Client-only: reads the built manifest, which is the same in both render modes.
+  describe('the Custom Elements Manifest', () => {
+    it('lists no public field the element does not have', async () => {
+      interface Member {
+        kind: string;
+        name: string;
+        privacy?: string;
+        static?: boolean;
+      }
+      interface Manifest {
+        modules: { declarations?: { tagName?: string; members?: Member[] }[] }[];
+      }
+
+      const manifest = JSON.parse(
+        (await readFile({ path: '../../../dist/unbundled/custom-elements.json' })) as string,
+      ) as Manifest;
+      const declaration = manifest.modules
+        .flatMap((module) => module.declarations ?? [])
+        .find((candidate) => candidate.tagName === 'cs-drawer');
+      const fields = (declaration?.members ?? []).filter(
+        (member) => member.kind === 'field' && !member.static && !member.privacy,
+      );
+      const el = document.createElement('cs-drawer');
+
+      // Guards the filter: an empty list would pass the check below while checking nothing.
+      expect(fields.map((field) => field.name)).to.include('open');
+      expect(fields.map((field) => field.name).filter((name) => !(name in el))).to.deep.equal([]);
+    });
+  });
 });
