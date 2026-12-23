@@ -161,7 +161,13 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-const scanned = patterns.map((pattern) => `  ${pattern.replace(`${repoDir()}/`, '')}`).join('\n');
+const exclusions = patterns.filter((pattern) => pattern.startsWith('!'));
+const scanned = patterns
+  .map((pattern) => {
+    const name = pattern.replace(`${repoDir()}/`, '');
+    return exclusions.includes(pattern) ? `  ${name}` : `  ${name} (${globbySync([pattern, ...exclusions]).length})`;
+  })
+  .join('\n');
 console.log(
   `PASSED: ${checked} @documentation tag(s) derive from ${DOCS_URL}, and no dead host appears in the ` +
     `${files.length} file(s) these patterns match:\n${scanned}`,

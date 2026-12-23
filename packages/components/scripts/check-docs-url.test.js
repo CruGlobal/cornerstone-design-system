@@ -20,7 +20,8 @@ describe('check-docs-url', () => {
     mkdirSync(dirname(join(repo, file)), { recursive: true });
     writeFileSync(join(repo, file), text);
   };
-  const setHomepage = (homepage) => write('packages/components/package.json', JSON.stringify({ homepage }));
+  const setHomepage = (homepage) =>
+    write('packages/components/package.json', JSON.stringify({ type: 'module', homepage }));
   const check = () =>
     spawnSync(process.execPath, [join(repo, 'packages/components/scripts/check-docs-url.js')], {
       encoding: 'utf8',
@@ -69,7 +70,8 @@ describe('check-docs-url', () => {
 
     assert.equal(status, 0);
     assert.match(stdout, /the 2 file\(s\) these patterns match:/);
-    assert.match(stdout, /^ {2}packages\/components\/README\.md$/m);
-    assert.match(stdout, /^ {2}plugins\/\*\*\/\*\.md$/m);
+    assert.match(stdout, /^ {2}packages\/components\/README\.md \(1\)$/m);
+    assert.match(stdout, /^ {2}plugins\/\*\*\/\*\.md \(1\)$/m);
+    assert.match(stdout, /^ {2}packages\/components\/src\/\*\*\/\*\.ts \(0\)$/m);
   });
 });
