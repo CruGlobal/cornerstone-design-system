@@ -29,7 +29,7 @@ To do that, you can add the `cs-cloak` class to any element on the page or even 
 </html>
 ```
 
-If you use `cornerstone.loader.js`, it removes the class and shows the page once the `cs-*` elements on it have finished loading _or_ two seconds have passed. Without the loader, the class stays on, but the page still shows once every custom element is defined _or_ two seconds have passed. The two-second timeout prevents blank screens from persisting on slow networks and pages that have errors.
+If you use `cornerstone.loader.js` (or `cornerstone.ssr-loader.js`, which runs it too), it removes the class and shows the page once the `cs-*` elements that were on the page when it started have finished loading _or_ two seconds have passed. The loader does not wait for elements added later, so those can still flash. Without the loader, the class stays on, but the page still shows once every custom element is defined _or_ two seconds have passed. The two-second timeout prevents blank screens from persisting on slow networks and pages that have errors.
 
 ## Turbo (Hotwire) Users
 
@@ -42,6 +42,10 @@ import { preventTurboFouce } from '@cruglobal/cornerstone-components/cornerstone
 
 preventTurboFouce();
 ```
+
+The package path above needs a bundler or an import map. If you copied the bundled build to your own server, import from that folder instead, such as `/cornerstone/cornerstone.js`.
+
+`preventTurboFouce()` fetches missing components at runtime, the same way the autoloader does. A production bundle does not contain those files, so behind a bundler, import every component your pages use up front instead of relying on this function to load them.
 
 :::warning
 **`cs-cloak` on `<html>` or `<body>` can blank the whole page long after it has loaded.** The cloak is a CSS rule,
