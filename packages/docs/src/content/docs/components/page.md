@@ -64,8 +64,6 @@ Most slots are optional. Slots that have no content will not be shown, allowing 
   <script src="/assets/examples/page/anatomy-demo.js" type="module"></script>
 </div>
 
-<!-- ![Screenshot of Layout Anatomy showing various slots](/assets/images/layout-anatomy.svg) -->
-
 ## Using `cs-page`
 
 :::tip
