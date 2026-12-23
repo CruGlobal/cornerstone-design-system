@@ -54,6 +54,22 @@ describe('<cs-badge>', () => {
           expect(link).to.include({ role: 'link', name: 'Requests 30' });
         });
 
+        it('should keep a space in the name of a button whose text comes after it', async () => {
+          const el = await fixture<CsButton>(html`<cs-button><cs-badge pill>30</cs-badge> Requests</cs-button>`);
+          await el.updateComplete;
+
+          const button = (await a11ySnapshot({ selector: 'cs-button button' })) as unknown as AccessibilityNode;
+          expect(button).to.include({ role: 'button', name: '30 Requests' });
+        });
+
+        it('should keep both spaces in the name of a button with text on each side of it', async () => {
+          const el = await fixture<CsButton>(html`<cs-button>Requests <cs-badge pill>30</cs-badge> open</cs-button>`);
+          await el.updateComplete;
+
+          const button = (await a11ySnapshot({ selector: 'cs-button button' })) as unknown as AccessibilityNode;
+          expect(button).to.include({ role: 'button', name: 'Requests 30 open' });
+        });
+
         it('should keep its size and place when it is in a button', async () => {
           const el = await fixture<HTMLDivElement>(html`
             <div>

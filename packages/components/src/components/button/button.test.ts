@@ -802,7 +802,6 @@ describe('<cs-button>', () => {
           await expect(el).to.be.accessible();
 
           const button = (await a11ySnapshot({ selector: 'cs-button button' })) as unknown as AccessibilityNode;
-          // In end, WebKit keeps the space it drops for a badge in the default slot (see resources/accessibility.md).
           expect(button).to.include({ role: 'button', name: 'Notifications 3' });
         });
 

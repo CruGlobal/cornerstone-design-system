@@ -386,9 +386,11 @@ export default css`
   }
 
   /* WebKit puts no space between the button's text and the badge's when it builds the accessible name, because the
-     badge is an absolutely positioned flex box: "Requests" and "30" became "Requests30". A space inside the badge
-     brings it back. It is out of flow, so it is not a flex item of the badge and moves nothing. */
-  .button ::slotted(cs-badge)::before {
+     badge is an absolutely positioned flex box: "Requests" and "30" became "Requests30". A space on each side, inside
+     the badge, brings it back for text before or after the badge. The spaces are out of flow, so they are not flex
+     items of the badge and move nothing. */
+  .button ::slotted(cs-badge)::before,
+  .button ::slotted(cs-badge)::after {
     content: ' ';
     position: absolute;
     white-space: pre;
