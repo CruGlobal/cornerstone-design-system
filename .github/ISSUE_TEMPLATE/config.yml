@@ -3,8 +3,8 @@
 # needing a rule written in prose that nothing enforced.
 blank_issues_enabled: false
 
-# NOTE: these addresses are literals. `packages/components/scripts/check-docs-url.js` derives every
-# documentation URL in `src/` from `package.json`'s `homepage`, but it does not glob `.github/`, so these
+# NOTE: these addresses are literals. `packages/components/scripts/check-docs-url.js` checks the
+# `@documentation` URLs in `src/` against `package.json`'s `homepage`, but it does not glob `.github/`, so these
 # two are not maintained by it. The site has already moved once — `KNOWN_ROOTS` in that script records
 # `cruglobal.github.io/cornerstone-components` as a previous root — so if `homepage` changes, change these.
 contact_links:
