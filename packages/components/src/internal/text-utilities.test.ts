@@ -94,6 +94,27 @@ describe('text truncation utilities (client-only)', () => {
       });
     }
 
+    for (const tag of ['span', 'div']) {
+      it(`should clip only the block axis in a ${tag} inside an li, so Safari keeps the bullet`, async () => {
+        const el = await fixture<HTMLElement>(`
+          <ul style="${NARROW_BOX_STYLE}">
+            <li><${tag} class="cs-text-truncate-2">${TEXT}</${tag}></li>
+          </ul>
+        `);
+        const item = el.querySelector('li')!;
+        const clamped = item.firstElementChild!;
+
+        // Safari paints no bullet when the li's first child clips on the inline axis. A bullet cannot be read from
+        // the DOM, so this pins the rule that keeps it; the bullet itself was checked in screenshots (UIUX-250).
+        expect(getComputedStyle(clamped).overflowX).to.equal('visible');
+        expect(getComputedStyle(clamped).overflowY).to.equal('clip');
+        expect(getComputedStyle(item).display).to.equal('list-item');
+        expect(lineCount(clamped)).to.equal(2);
+        expect(lineCount(item)).to.equal(2);
+        expect(clamped.scrollHeight).to.be.greaterThan(clamped.clientHeight);
+      });
+    }
+
     for (const layout of ['cs-stack', 'cs-split', 'cs-cluster', 'cs-grid']) {
       it(`should keep its lines and its place as a child of ${layout}`, async () => {
         const el = await fixture<HTMLElement>(`

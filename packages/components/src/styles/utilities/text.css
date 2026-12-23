@@ -156,7 +156,12 @@
   .cs-text-truncate-5 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
+    /* Clip the lines past the clamp, and nothing to the sides. Safari draws an li's bullet through its first child,
+       so a child that clips on the inline axis (overflow: hidden) hides the bullet. The first line is for browsers
+       without overflow: clip, where the two longhands fall back to hidden and auto. */
     overflow: hidden;
+    overflow-x: visible;
+    overflow-y: clip;
   }
 
   .cs-text-truncate-2 {
