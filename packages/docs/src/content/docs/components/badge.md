@@ -203,7 +203,7 @@ One of the most common use cases for badges is attaching them to buttons. To mak
 </cs-button>
 ```
 
-The badge's text is part of the accessible name of the button, link or other control it is in, so the first button is named "Requests 30". WebKit leaves out the space and names it "Requests30", a [known gap](/resources/accessibility#known-gaps). An icon button has no text to say what its count means, so follow [Icon Button With a Badge](/components/button#icon-button-with-a-badge) instead.
+The badge's text is part of the accessible name of the button, link or other control it is in, so the first button is named "Requests 30". An icon button has no text to say what its count means, so follow [Icon Button With a Badge](/components/button#icon-button-with-a-badge) instead.
 
 ## Accessibility Considerations
 
