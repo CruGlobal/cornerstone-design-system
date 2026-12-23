@@ -2,7 +2,6 @@ import { expect } from '@open-wc/testing';
 import { a11ySnapshot } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { fixtures } from '../../internal/test/fixture.js';
-import { isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsButton from '../button/button.js';
 import type CsBadge from './badge.js';
 
@@ -42,8 +41,39 @@ describe('<cs-badge>', () => {
           await expect(el).to.be.accessible();
 
           const button = (await a11ySnapshot({ selector: 'cs-button button' })) as unknown as AccessibilityNode;
-          // WebKit drops the space: a known gap in resources/accessibility.md.
-          expect(button).to.include({ role: 'button', name: isWebkit ? 'Requests30' : 'Requests 30' });
+          expect(button).to.include({ role: 'button', name: 'Requests 30' });
+        });
+
+        it('should add its text to the accessible name of a link button it is in', async () => {
+          const el = await fixture<CsButton>(
+            html`<cs-button href="/requests">Requests <cs-badge pill>30</cs-badge></cs-button>`,
+          );
+          await expect(el).to.be.accessible();
+
+          const link = (await a11ySnapshot({ selector: 'cs-button a' })) as unknown as AccessibilityNode;
+          expect(link).to.include({ role: 'link', name: 'Requests 30' });
+        });
+
+        it('should keep its size and place when it is in a button', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button>Requests <cs-badge pill>30</cs-badge></cs-button>
+              <cs-badge pill>30</cs-badge>
+            </div>
+          `);
+          const button = el.querySelector('cs-button')!;
+          const [inButton, alone] = el.querySelectorAll('cs-badge');
+          await button.updateComplete;
+
+          const buttonBox = button.getBoundingClientRect();
+          const inButtonBox = inButton.getBoundingClientRect();
+          const aloneBox = alone.getBoundingClientRect();
+
+          // The name fix adds a space to the badge. It must not widen the badge or move it off the corner.
+          expect(inButtonBox.width).to.be.closeTo(aloneBox.width, 0.5);
+          expect(inButtonBox.height).to.be.closeTo(aloneBox.height, 0.5);
+          expect(inButtonBox.left + inButtonBox.width / 2).to.be.closeTo(buttonBox.right, 1);
+          expect(inButtonBox.top + inButtonBox.height / 2).to.be.closeTo(buttonBox.top, 1);
         });
       });
 
