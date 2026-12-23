@@ -259,11 +259,16 @@ The default button will not be shown when using either of these methods — if y
 </cs-page>
 ```
 
-Alternatively, you can apply `nav-state="open"` and `nav-state="closed"` to the layout component to show and hide the navigation, respectively.
+Alternatively, you can open and close the drawer from a script with the boolean `nav-open` attribute. The drawer is open when the attribute is present and closed when it is absent.
 
-```html
-<cs-page nav-state="open"> ... </cs-page>
+```js
+const page = document.querySelector('cs-page');
+
+page.setAttribute('nav-open', ''); // opens the drawer
+page.removeAttribute('nav-open'); // closes the drawer
 ```
+
+Set `nav-open` after the page has loaded, and only in the mobile view. The page removes the attribute when it first renders and whenever it switches between the mobile and desktop views, so adding it to your starting markup does not open the drawer.
 
 `<cs-page>` is given the attribute `view="mobile"` or `view="desktop"` when the viewport narrower or wider than the `mobile-breakpoint` value, respectively. You can leverage these attributes to change styles depending on the size of the viewport. This is especially useful to hide your `data-toggle-nav` button when the viewport is wider.
 
