@@ -257,13 +257,26 @@ The default button will not be shown when using either of these methods — if y
 </cs-page>
 ```
 
-Alternatively, you can apply `nav-state="open"` and `nav-state="closed"` to the layout component to show and hide the navigation, respectively.
+Alternatively, you can open and close the drawer from a script with the boolean `nav-open` attribute. The drawer is open when the attribute is present and closed when it is absent. Don't call these functions from a button that is in the `navigation-toggle` slot or has `data-toggle-nav`. The page already toggles the drawer on those clicks, so the two cancel out.
 
-```html
-<cs-page nav-state="open"> ... </cs-page>
+```js
+const page = document.querySelector('cs-page');
+
+// Call this from a user action, such as a click. It opens the drawer in the mobile view only.
+function openDrawer() {
+  if (page.getAttribute('view') === 'mobile') {
+    page.setAttribute('nav-open', '');
+  }
+}
+
+function closeDrawer() {
+  page.removeAttribute('nav-open');
+}
 ```
 
-`<cs-page>` is given the attribute `view="mobile"` or `view="desktop"` when the viewport narrower or wider than the `mobile-breakpoint` value, respectively. You can leverage these attributes to change styles depending on the size of the viewport. This is especially useful to hide your `data-toggle-nav` button when the viewport is wider.
+Set `nav-open` only while the page has `view="mobile"`. The page starts in the desktop view and measures its width shortly after it loads, so wait for that attribute or open the drawer from a user action. The page removes the attribute when it first renders and whenever it switches between the mobile and desktop views, so adding it to your starting markup does not open the drawer.
+
+`<cs-page>` sets `view="mobile"` on itself when its own width is less than the `mobile-breakpoint` value, and `view="desktop"` when its width is equal to or more than that value. You can use these attributes to change styles to match the view. This is especially useful to hide your `data-toggle-nav` button in the desktop view.
 
 ```css
 cs-page[view='desktop'] [data-toggle-nav] {
