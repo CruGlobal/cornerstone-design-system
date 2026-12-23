@@ -41,7 +41,13 @@ const DOCUMENTATION_TAG = /@documentation\s+(\S+)/g;
 // 2. No source file may carry a host this project has moved *off*. Derived rather than listed: a host is
 //    only dead if it is not the one `homepage` currently names, or the list condemns the live URL the
 //    moment the documentation moves to an address that was previously abandoned.
-const ABANDONED_HOSTS = ['cruglobal.github.io', 'cornerstone.com', 'ka-f.cornerstone', 'ka-p.cornerstone'];
+const ABANDONED_HOSTS = [
+  'cruglobal.github.io',
+  'cornerstone.ustech.app',
+  'cornerstone.com',
+  'ka-f.cornerstone',
+  'ka-p.cornerstone',
+];
 const DEAD_HOSTS = ABANDONED_HOSTS.filter((host) => !DOCS_URL.includes(host));
 
 const fix = process.argv.includes('--fix');
@@ -72,25 +78,20 @@ if (!KNOWN_ROOTS.includes(DOCS_URL)) {
  * the agent files are compiled from, the README npm renders, and the Claude Code plugins at the repo root.
  * The `cornerstone` plugin's skills are static pointers to the ones the package ships, and name the site
  * as the fallback for apps with no `node_modules` copy; a plugin file has no build step to derive that
- * address, so it is a literal, and this is what keeps it from outliving a move. `site-url.js` and this file
- * name the dead hosts deliberately, so they are excluded rather than special-cased inside the loop.
+ * address, so it is a literal, and this is what keeps it from outliving a move.
  */
-const files = globbySync(
-  [
-    `${root}/src/**/*.ts`,
-    // `src/react/**` is generated from these sources, so it is excluded: fixing a JSDoc tag and rebuilding
-    // is the repair, and flagging the output as well would report the same defect twice.
-    `!${root}/src/react/**`,
-    `${root}/scripts/plop/templates/**/*.hbs`,
-    `${root}/scripts/agent-skill/**/*.md`,
-    `${root}/scripts/design-skill/**/*.md`,
-    `${root}/README.md`,
-    `${repoDir()}/plugins/**/*.md`,
-  ],
-  {
-    ignore: [`${root}/build-tools/site-url.js`, `${root}/scripts/check-docs-url.js`],
-  },
-);
+const patterns = [
+  `${root}/src/**/*.ts`,
+  // `src/react/**` is generated from these sources, so it is excluded: fixing a JSDoc tag and rebuilding
+  // is the repair, and flagging the output as well would report the same defect twice.
+  `!${root}/src/react/**`,
+  `${root}/scripts/plop/templates/**/*.hbs`,
+  `${root}/scripts/agent-skill/**/*.md`,
+  `${root}/scripts/design-skill/**/*.md`,
+  `${root}/README.md`,
+  `${repoDir()}/plugins/**/*.md`,
+];
+const files = globbySync(patterns);
 
 for (const file of files) {
   const text = readFileSync(file, 'utf-8');
@@ -160,4 +161,14 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`PASSED: ${checked} @documentation tag(s) derive from ${DOCS_URL}, and no dead host appears in src/.`);
+const exclusions = patterns.filter((pattern) => pattern.startsWith('!'));
+const scanned = patterns
+  .map((pattern) => {
+    const name = pattern.replace(`${repoDir()}/`, '');
+    return exclusions.includes(pattern) ? `  ${name}` : `  ${name} (${globbySync([pattern, ...exclusions]).length})`;
+  })
+  .join('\n');
+console.log(
+  `PASSED: ${checked} @documentation tag(s) derive from ${DOCS_URL}, and no dead host appears in the ` +
+    `${files.length} file(s) these patterns match:\n${scanned}`,
+);
