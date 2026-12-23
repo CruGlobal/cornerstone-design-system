@@ -1,5 +1,37 @@
 # @cruglobal/cornerstone-components
 
+## 0.14.1
+
+### Added
+
+- [#398](https://github.com/CruGlobal/cornerstone-design-system/pull/398) [`69b4be6`](https://github.com/CruGlobal/cornerstone-design-system/commit/69b4be6777aec4acdcdc194262b5620aa130d240) Thanks [@rguinee](https://github.com/rguinee)! - The usage guide and the agent skill now say that `cs-show`, `cs-after-show`, `cs-hide` and `cs-after-hide` bubble and are composed, so a listener also hears them from nested components, and show how to check `event.target`.
+
+### Changed
+
+- [#404](https://github.com/CruGlobal/cornerstone-design-system/pull/404) [`a6bbc26`](https://github.com/CruGlobal/cornerstone-design-system/commit/a6bbc2695e04ca5e4ff603fd8dcd6494038ae4c0) Thanks [@rguinee](https://github.com/rguinee)! - The docs address check now fails on links to `cornerstone.ustech.app` and lists the file patterns it scanned.
+
+### Removed
+
+- [#396](https://github.com/CruGlobal/cornerstone-design-system/pull/396) [`dcb7e3e`](https://github.com/CruGlobal/cornerstone-design-system/commit/dcb7e3eb3014a20330b91530d91f4f6483fbedaf) Thanks [@rguinee](https://github.com/rguinee)! - `custom-elements.json` no longer lists the 74 `react/*` wrapper modules. The React wrappers themselves still ship and work as before.
+
+### Fixed
+
+- [#391](https://github.com/CruGlobal/cornerstone-design-system/pull/391) [`8da136e`](https://github.com/CruGlobal/cornerstone-design-system/commit/8da136e4233a826b35eeac1259bcb14ed682d9bd) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-page>` no longer gives content in the `navigation-toggle` and `navigation-toggle-icon` slots the navigation wrappers' flex column layout and padding, or `navigation-toggle-icon` content their flex display and surface background.
+
+- [#393](https://github.com/CruGlobal/cornerstone-design-system/pull/393) [`82ee883`](https://github.com/CruGlobal/cornerstone-design-system/commit/82ee883ab790756baca1a6daad989bbc30332e9b) Thanks [@rguinee](https://github.com/rguinee)! - A vertical `<cs-divider>` now fills the height of a flex row whose height comes from its content, such as a `cs-cluster` or `cs-split`, instead of staying one line tall. It no longer has `height: 100%`, so set a `height` on it outside a flex or grid row. See the divider docs for columns and alignment.
+
+- [#394](https://github.com/CruGlobal/cornerstone-design-system/pull/394) [`2528eea`](https://github.com/CruGlobal/cornerstone-design-system/commit/2528eea190e67537f959a1bdec4609490aa571ef) Thanks [@rguinee](https://github.com/rguinee)! - The body of a `<cs-details>` is now `border-box`, and a native `<summary>` under `native.css` stays `border-box` on a page that has its own unlayered `* { box-sizing: inherit }` reset.
+
+- [#395](https://github.com/CruGlobal/cornerstone-design-system/pull/395) [`daa0cc2`](https://github.com/CruGlobal/cornerstone-design-system/commit/daa0cc2a8edb1c283a7523d059bc2ff34b6c6465) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-drawer>` no longer documents a `modal` property. The element never had one, so it is gone from the API reference, the Custom Elements Manifest and the generated JSX, Vue and Svelte types.
+
+- [#403](https://github.com/CruGlobal/cornerstone-design-system/pull/403) [`aa2f579`](https://github.com/CruGlobal/cornerstone-design-system/commit/aa2f579417385b2ab3bb22d239cdf0ba1cec6f97) Thanks [@rguinee](https://github.com/rguinee)! - The Page docs and agent skill now name the real `nav-open` attribute, not `nav-state`, and say to set it only in the mobile view.
+
+- [#402](https://github.com/CruGlobal/cornerstone-design-system/pull/402) [`58a86fe`](https://github.com/CruGlobal/cornerstone-design-system/commit/58a86fe034faf8ae96c37888b2b77c1cdec1715c) Thanks [@rguinee](https://github.com/rguinee)! - The Reducing FOUCE page, which ships in the agent skill, now imports `preventTurboFouce` from a path the package exports and says what shows a cloaked page with and without `cornerstone.loader.js`.
+
+- [#401](https://github.com/CruGlobal/cornerstone-design-system/pull/401) [`d16a08f`](https://github.com/CruGlobal/cornerstone-design-system/commit/d16a08fb123f9832d755d3172c0383926b5580f3) Thanks [@rguinee](https://github.com/rguinee)! - The Page reference in the agent skill no longer carries a commented-out link to an image that does not exist.
+
+- [#399](https://github.com/CruGlobal/cornerstone-design-system/pull/399) [`1bd4c77`](https://github.com/CruGlobal/cornerstone-design-system/commit/1bd4c77087aaa4d4808ad2a7c3c8a0d2bcca1446) Thanks [@rguinee](https://github.com/rguinee)! - Safari now names a `<cs-button>` holding a `<cs-badge>` with a space between the two, "Requests 30" instead of "Requests30".
+
 ## 0.14.0
 
 ### Added
