@@ -20,7 +20,7 @@ The FOUCE style utility takes care of hiding custom elements until **both they a
 
 ## Cloaking
 
-In many cases, this is not enough, and you may wish to hide a broader wrapper element or even the entire page until all WA elements within it have loaded.
+In many cases, this is not enough, and you may wish to hide a broader wrapper element or even the entire page until all custom elements within it have loaded.
 To do that, you can add the `cs-cloak` class to any element on the page or even apply it to the whole page by placing the class on the `<html>` element:
 
 ```html
@@ -29,7 +29,7 @@ To do that, you can add the `cs-cloak` class to any element on the page or even 
 </html>
 ```
 
-As soon as all elements are registered _or_ after two seconds have elapsed, the autoloader will show the page. The two-second timeout prevents blank screens from persisting on slow networks and pages that have errors.
+If you use `cornerstone.loader.js`, it removes the class and shows the page once the `cs-*` elements on it have finished loading _or_ two seconds have passed. Without the loader, the class stays on, but the page still shows once every custom element is defined _or_ two seconds have passed. The two-second timeout prevents blank screens from persisting on slow networks and pages that have errors.
 
 ## Turbo (Hotwire) Users
 
@@ -38,7 +38,7 @@ If you're using [Turbo](https://turbo.hotwired.dev/) to serve a multi-page appli
 The following function acts as a middleware to ensure components are registered _before_ the page shows, eliminating FOUCE for page-to-page navigation with Turbo.
 
 ```js
-import { preventTurboFouce } from '/dist/cornerstone.js';
+import { preventTurboFouce } from '@cruglobal/cornerstone-components/cornerstone.js';
 
 preventTurboFouce();
 ```
