@@ -136,8 +136,8 @@ as the dialog, drawer, dropdown and popup tests do.
 - The one exemption is `findComposedSkipLinks`, which sets aside `cs-page`'s shadow-root skip link under
   `region` and comes out with its known-gaps row (#304). Look for: a rule turned off, an exemption matched by
   selector, or a Screen the check runs in one scheme only: one with `cs-light` or `cs-dark` on `<html>` or
-  `<body>`, or on a wrapper around all of its text. `test:a11y` proves each failure against `scripts/fixtures/check-a11y/`; a new failure
-  mode adds a fixture there.
+  `<body>`, or on a wrapper around all of its text. `test:a11y` proves each failure against
+  `scripts/fixtures/check-a11y/`; a new failure mode adds a fixture there.
 
 **Target size**
 
