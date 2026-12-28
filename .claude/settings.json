@@ -32,6 +32,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/packages/build-tools/merge-guard.js\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/build-tools/mention-guard.js\"",
+            "timeout": 10
           }
         ]
       }
