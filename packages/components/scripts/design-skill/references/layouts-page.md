@@ -562,6 +562,18 @@ during SSR. When rendering on the server, know:
 
 ---
 
+## DOM morphing (Turbo, idiomorph, Alpine)
+
+`<cs-page>` writes the banner, header, and subheader heights it measures to its own inline `style`.
+DOM-diffing libraries (Turbo 8 morph refreshes, idiomorph with htmx, Alpine's morph plugin) reset that
+inline style to the server's HTML, which doesn't have those heights.
+
+**You don't need to do anything.** The page puts its measured heights back when that happens, and leaves
+the rest of the server's inline styles alone. Don't add a `turbo:before-morph-attribute` listener (or any
+other morph hook) to keep the library off the page's `style` attribute.
+
+---
+
 ## API reference
 
 For the authoritative, always-current API, see the [page component docs](https://cruglobal.github.io/cornerstone-design-system/components/page)
