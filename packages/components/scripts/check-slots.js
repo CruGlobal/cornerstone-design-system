@@ -6,17 +6,21 @@
  *
  * The default slot is `<slot>` with no `name`, documented as `@slot -`.
  *
- * A `name=` built from an expression is read as far as it can be: an expression whose branches are
- * string literals is enumerated, and a local `const` built from string literals is followed. Only the
- * names that genuinely can't be resolved (a parameter, a map lookup, text glued to an expression)
- * exempt a component from check 2. A slot element made with `document.createElement('slot')` exempts
- * it too, because its name is set somewhere this script does not read.
+ * A `name=` built from an expression is read as far as it can be: a string literal, a ternary whose
+ * two branches are string literals, and a `const` bound once to either of those. Any other name (a
+ * parameter, a map lookup, text glued to an expression) is unresolved. An unresolved name exempts its
+ * component from check 2, and that slot is not checked by check 1 either, since its name is unknown.
+ * A slot element made with `document.createElement('slot')` does the same, because its name is set
+ * somewhere this script does not read. The output lists every component this applies to.
+ *
+ * Only the files in a component's own folder are read. A slot rendered by a shared helper or a base
+ * class in another folder is not seen, so a `@slot` tag for one would be reported as never rendered.
  *
  * A slot that only the component itself fills is listed in `DEFAULT_INTERNAL_SLOTS` and stays out of
  * the docs. An entry there that is documented, or that nothing renders, fails the check.
  */
 import { readFile } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { globby } from 'globby';
@@ -29,110 +33,149 @@ export const DEFAULT_SLOT = '-';
 
 // The start of a slot element. The lookahead rejects `<slotted>` and other longer names.
 const SLOT_OPEN = /<slot(?=[\s/>])/g;
-// The `name` attribute inside one opening tag. The lookbehind rejects `data-name=` and the like.
-const NAME_ATTR = /(?<![\w-])name=(?:"([^"]*)"|'([^']*)'|(\$\{(?:[^{}]|\{[^{}]*\})*\}))/;
-// A `${…}` expression; one level of nested braces is tolerated.
-const EXPRESSION = /\$\{(?:[^{}]|\{[^{}]*\})*\}/g;
-// String literals inside such an expression: the names it can actually resolve to.
-const EXPRESSION_LITERAL = /'([^']*)'|"([^"]*)"/g;
-// A standalone expression that is just a local name, e.g. `${INTERNAL_TOOLTIP_SLOT}`.
-const BARE_IDENTIFIER = /^\$\{\s*([A-Za-z_$][\w$]*)\s*\}$/;
-// `@slot name - description`. The whitespace keeps `@slotchange=` out.
-const DECLARED_SLOT = /@slot[ \t]+(\S+)/g;
+// Stands in for one `${…}` expression while a tag's attributes are read: `\uE000<index>\uE000`.
+const PLACEHOLDER = /\uE000(\d+)\uE000/g;
+// Any `name=` on a tag. The lookbehind rejects `data-name=` and the like.
+const HAS_NAME = /(?<![\w-])name=/;
+// A `name` attribute this script can read: quoted, or one whole expression.
+const NAME_ATTR = /(?<![\w-])name=(?:"([^"]*)"|'([^']*)'|(\uE000\d+\uE000))/;
+// One string literal and nothing else.
+const WHOLE_LITERAL = /^(['"])([^'"]*)\1$/;
+// `condition ? 'a' : 'b'`: both branches are literals. The condition is never read for names.
+const LITERAL_TERNARY = /^[^?]+\?\s*(['"])([^'"]*)\1\s*:\s*(['"])([^'"]*)\3$/;
+// Just a local name, e.g. `INTERNAL_TOOLTIP_SLOT`.
+const BARE_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+// `@slot name - description` at the start of a JSDoc line. Prose that mentions `@slot` mid-line, and
+// `@slotchange=` in a template, don't count.
+const DECLARED_SLOT = /^[ \t]*(?:\/\*\*|\*)[ \t]*@slot[ \t]+(\S+)/gm;
 // A slot element built in script, whose name this check can't follow.
 const CREATED_SLOT = /createElement\(\s*(['"])slot\1\s*\)/;
 // Block comments hold example markup (`<slot name="x">` in JSDoc) that nothing renders.
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
 // A whole-line `//` comment. Trailing comments are left alone: `//` also appears inside URLs.
 const LINE_COMMENT = /^\s*\/\/.*$/gm;
+// A commented-out piece of a template renders nothing either.
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 
-/** Returns the opening tag that starts at `start`, reading past any `>` inside a `${…}` expression. */
+/**
+ * Returns the opening tag that starts at `start`, with each top-level `${…}` expression swapped for a
+ * placeholder, and the expressions themselves. Braces may nest to any depth, and a `>` or a `name=`
+ * inside an expression can't be mistaken for the tag's own.
+ */
 function readOpeningTag(source, start) {
+  const expressions = [];
+  let tag = '';
   let depth = 0;
+  let expressionStart = 0;
+
   for (let i = start; i < source.length; i++) {
     const char = source[i];
-    if (char === '$' && source[i + 1] === '{') {
+    if (depth === 0) {
+      if (char === '$' && source[i + 1] === '{') {
+        depth = 1;
+        expressionStart = i + 2;
+        i++;
+      } else if (char === '>') {
+        return { tag: tag + char, expressions };
+      } else {
+        tag += char;
+      }
+    } else if (char === '{') {
       depth++;
-      i++;
-    } else if (char === '{' && depth > 0) {
-      depth++;
-    } else if (char === '}' && depth > 0) {
+    } else if (char === '}') {
       depth--;
-    } else if (char === '>' && depth === 0) {
-      return source.slice(start, i + 1);
+      if (depth === 0) {
+        tag += `\uE000${expressions.length}\uE000`;
+        expressions.push(source.slice(expressionStart, i).trim());
+      }
     }
   }
-  return source.slice(start);
+  return { tag, expressions };
 }
 
-// `name="${INTERNAL_TOOLTIP_SLOT}"` is only as opaque as its declaration. A `const` built from string
-// literals names the slot just as plainly as writing it inline would, so read it.
-function literalsOf(expression, source) {
-  const direct = [...expression.matchAll(EXPRESSION_LITERAL)]
-    .map((match) => match[1] ?? match[2])
-    .filter((literal) => literal.trim() !== '');
-  if (direct.length > 0) {
+// The names a literal or a ternary of literals can give, or null when the text is anything else.
+function literalNames(text) {
+  const whole = text.match(WHOLE_LITERAL);
+  if (whole) {
+    return [whole[2]];
+  }
+  const ternary = text.match(LITERAL_TERNARY);
+  return ternary ? [ternary[2], ternary[4]] : null;
+}
+
+/**
+ * The slot names an expression can resolve to, or null when it can't be read. Only three shapes are
+ * read: one string literal, a ternary whose two branches are string literals, and a name bound once by
+ * `const` to either of those. A comparison, a `+`, a map lookup or a call is left unresolved, because
+ * guessing would report slots that don't exist.
+ */
+function namesOf(expression, source) {
+  const direct = literalNames(expression);
+  if (direct) {
     return direct;
   }
-
-  const identifier = expression.match(BARE_IDENTIFIER)?.[1];
-  if (!identifier) {
-    return [];
+  if (!BARE_IDENTIFIER.test(expression)) {
+    return null;
   }
 
-  // Resolve only an unambiguous binding: one plain declaration, and no parameter or destructured
-  // name that shadows it. Picking the wrong one would turn real slots into phantoms.
-  const simple = [...source.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${identifier}\\s*=\\s*([^;\\n]+)`, 'g'))];
-  const rebound = new RegExp(`\\b(?:const|let|var)\\s*[{[][^}\\]]*\\b${identifier}\\b|\\b${identifier}\\s*:`).test(
+  // `name="${INTERNAL_TOOLTIP_SLOT}"` is only as opaque as its declaration. Follow it only when the
+  // binding is unambiguous: one `const`, and no parameter or destructured name that shadows it.
+  const declared = [...source.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${expression}\\s*=\\s*([^;\\n]+)`, 'g'))];
+  const constants = [...source.matchAll(new RegExp(`\\bconst\\s+${expression}\\s*=\\s*([^;\\n]+)`, 'g'))];
+  const rebound = new RegExp(`\\b(?:const|let|var)\\s*[{[][^}\\]]*\\b${expression}\\b|\\b${expression}\\s*:`).test(
     source,
   );
-  if (simple.length !== 1 || rebound) {
-    return [];
+  if (declared.length !== 1 || constants.length !== 1 || rebound) {
+    return null;
   }
-
-  return [...simple[0][1].matchAll(EXPRESSION_LITERAL)]
-    .map((match) => match[1] ?? match[2])
-    .filter((literal) => literal.trim() !== '');
+  return literalNames(constants[0][1].replace(/\s+as\s+const\s*$/, '').trim());
 }
 
 /**
  * Reads every `<slot>` in a component's source. Returns the slot names known to render, plus whether
- * any name was left unresolved, which is what exempts a component from check 2.
+ * any name was left unresolved. An unresolved name exempts the component from check 2, and that one
+ * slot from check 1.
  */
 export function analyzeRendered(source) {
-  const code = source.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');
+  const code = source.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '').replace(HTML_COMMENT, '');
   const rendered = new Set();
   let unresolved = CREATED_SLOT.test(code);
 
   for (const match of code.matchAll(SLOT_OPEN)) {
-    const tag = readOpeningTag(code, match.index);
-    const name = tag.match(NAME_ATTR);
-    if (!name) {
+    const { tag, expressions } = readOpeningTag(code, match.index);
+    if (!HAS_NAME.test(tag)) {
       rendered.add(DEFAULT_SLOT);
       continue;
     }
 
+    const name = tag.match(NAME_ATTR);
+    // A `name=` this script can't parse (an unquoted plain value, say) is not the default slot.
+    if (!name) {
+      unresolved = true;
+      continue;
+    }
+
     const value = (name[1] ?? name[2] ?? name[3]).trim();
-    const expressions = value.match(EXPRESSION) ?? [];
-    if (expressions.length === 0) {
+    const placeholders = [...value.matchAll(PLACEHOLDER)];
+    if (placeholders.length === 0) {
       // `name=""` is the default slot, the same as leaving the attribute off.
       rendered.add(value === '' ? DEFAULT_SLOT : value);
       continue;
     }
 
     // Text glued to an expression, as in `name="${side}-icon"`: the whole name isn't knowable.
-    if (expressions.length !== 1 || expressions[0] !== value) {
+    if (placeholders.length !== 1 || placeholders[0][0] !== value) {
       unresolved = true;
       continue;
     }
 
-    const literals = literalsOf(value, code);
-    if (literals.length === 0) {
+    const names = namesOf(expressions[Number(placeholders[0][1])], code);
+    if (!names) {
       unresolved = true;
       continue;
     }
-    for (const literal of literals) {
-      rendered.add(literal.trim());
+    for (const literal of names) {
+      rendered.add(literal.trim() === '' ? DEFAULT_SLOT : literal.trim());
     }
   }
 
@@ -161,8 +204,8 @@ async function readComponentSource(dir) {
 
 /**
  * Compares rendered slots with documented slots for every component under `rootDir`.
- * Returns one entry per component: its name, its problems (empty when it passes), and whether its
- * slot names could all be resolved.
+ * Returns one entry per component: its name, its problems (empty when it passes), and whether any
+ * of its slot names was left unresolved.
  */
 export async function analyze(options = {}) {
   const rootDir = options.rootDir || root;
@@ -194,7 +237,20 @@ export async function analyze(options = {}) {
       problems.push(`listed as internal but documented or no longer rendered: ${stale.map(describe).join(', ')}`);
     }
 
-    results.push({ name, problems, unresolved, declared: declared.size });
+    results.push({ name, problems, unresolved, declared: declared.size, found: true });
+  }
+
+  // An internal entry for a component that was renamed or removed would otherwise never be reported.
+  const names = new Set(dirs.map((dir) => basename(dir)));
+  for (const name of Object.keys(internalSlots).sort()) {
+    if (!names.has(name)) {
+      results.push({
+        name,
+        problems: ['listed in the internal slots, but there is no component folder by that name'],
+        unresolved: false,
+        declared: 0,
+      });
+    }
   }
 
   return results;
@@ -206,6 +262,12 @@ function describe(slot) {
 
 export async function check(options = {}) {
   const results = await analyze(options);
+  // No folders means the script is looking in the wrong place, not that every component passes.
+  if (!results.some((result) => result.found)) {
+    console.log(`FAILED: no component folders found under ${join(options.rootDir || root, 'src/components')}.`);
+    return false;
+  }
+
   const failures = results.filter((result) => result.problems.length > 0);
   const unverifiable = results.filter((result) => result.unresolved);
 
@@ -223,6 +285,7 @@ export async function check(options = {}) {
     const summary = unverifiable.map((entry) => `${entry.name} (${entry.declared})`).join(', ');
     console.log(`ℹ️  ${unverifiable.length} component(s) build slot names dynamically, so ${total} documented`);
     console.log(`    slot(s) can't be verified as rendered: ${summary}`);
+    console.log('    A slot with a dynamic name is not checked for a missing `@slot` tag either.');
     console.log('');
   }
 
@@ -247,7 +310,8 @@ function isRunAsMain() {
 }
 
 if (isRunAsMain()) {
-  const passed = await check().catch((error) => {
+  // An optional first argument points the check at another package root. The test uses it.
+  const passed = await check(process.argv[2] ? { rootDir: resolve(process.argv[2]) } : {}).catch((error) => {
     console.error(error);
     return false;
   });

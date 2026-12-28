@@ -74,6 +74,102 @@ describe('check-slots', () => {
     assert.deepEqual(await problemsOf('card'), []);
   });
 
+  it('never reads a ternary condition as a slot name', async () => {
+    component(
+      'card',
+      `/** @slot start - The start.\n * @slot end - The end. */ html\`<slot name=\${side === 'left' ? 'start' : 'end'}></slot>\`;`,
+    );
+
+    assert.deepEqual(await problemsOf('card'), []);
+  });
+
+  it('maps an empty-string branch to the default slot', async () => {
+    component(
+      'card',
+      `/** @slot - The content.\n * @slot label - The label. */ html\`<slot name=\${named ? 'label' : ''}></slot>\`;`,
+    );
+
+    assert.deepEqual(await problemsOf('card'), []);
+  });
+
+  for (const [what, source] of [
+    ['a literal joined to something else with +', `html\`<slot name=\${position + '-icon'}></slot>\`;`],
+    ['a ternary with a branch that is not a literal', `html\`<slot name=\${named ? 'label' : fallback}></slot>\`;`],
+    ['a map lookup', `html\`<slot name=\${names['start']}></slot>\`;`],
+    ['text glued to an expression', `html\`<slot name="\${side}-icon"></slot>\`;`],
+    ['document.createElement', `const slot = document.createElement('slot');`],
+    [
+      'a const that a parameter shadows',
+      `const slotName = 'a';\nconst item = (slotName: string) => html\`<slot name=\${slotName}></slot>\`;`,
+    ],
+    ['a name declared twice', `const slotName = 'a';\nlet slotName = 'b';\nhtml\`<slot name=\${slotName}></slot>\`;`],
+    ['a name= it cannot parse', `html\`<slot name=plain></slot>\`;`],
+  ]) {
+    it(`leaves ${what} unresolved`, () => {
+      const { rendered, unresolved } = analyzeRendered(source);
+
+      assert.equal(unresolved, true);
+      assert.deepEqual([...rendered], []);
+    });
+  }
+
+  it('reads name= on the tag only, past expressions with nested braces', () => {
+    const { rendered, unresolved } = analyzeRendered(
+      `html\`<slot @slotchange=\${() => { if (a) { this.name='x'; } }} class=\${classMap({ a: { b: 1 } })} name="footer"></slot>
+            <slot @slotchange=\${() => (this.other.name="y")}></slot>\`;`,
+    );
+
+    assert.equal(unresolved, false);
+    assert.deepEqual([...rendered].sort(), ['-', 'footer']);
+  });
+
+  it('ignores a slot inside an HTML comment', async () => {
+    component('card', `/** @slot - The content. */ html\`<slot></slot><!-- <slot name="old"></slot> -->\`;`);
+
+    assert.deepEqual(await problemsOf('card'), []);
+  });
+
+  it('counts @slot only at the start of a JSDoc line', async () => {
+    component(
+      'card',
+      `/**\n * @slot - The content. Unlike the old @slot header tag, this one is rendered.\n */\n// See the @slot footer note.\nhtml\`<slot></slot>\`;`,
+    );
+
+    assert.deepEqual(await problemsOf('card'), []);
+  });
+
+  it('reports an internal entry for a component that does not exist', async () => {
+    component('card', `/** @slot - The content. */ html\`<slot></slot>\`;`);
+
+    const results = await analyze({ rootDir, internalSlots: { gone: ['x'] } });
+    assert.deepEqual(results.find((result) => result.name === 'gone').problems, [
+      'listed in the internal slots, but there is no component folder by that name',
+    ]);
+  });
+
+  it('exits 1 and names the component and slot when a slot is undocumented', () => {
+    component('card', `/** @slot - The content. */ html\`<slot></slot><slot name="footer"></slot>\`;`);
+
+    // The command line uses the real internal list, so the fixture needs the component it names.
+    component(
+      'copy-button',
+      `/** @slot - The trigger. */ html\`<slot></slot><slot name="cs-internal-tooltip"></slot>\`;`,
+    );
+
+    const result = spawnSync(process.execPath, [script, rootDir], { encoding: 'utf8' });
+
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /❌ card: undocumented slot\(s\): footer/);
+    assert.match(result.stdout, /FAILED: slot issues across 1 component\(s\)\./);
+  });
+
+  it('exits 1 when it finds no component folders', () => {
+    const result = spawnSync(process.execPath, [script, rootDir], { encoding: 'utf8' });
+
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /FAILED: no component folders found/);
+  });
+
   it('enumerates an expression whose branches are string literals', async () => {
     component('card', `/** @slot start - The start. */ html\`<slot name=\${rtl ? 'end' : 'start'}></slot>\`;`);
 
@@ -104,7 +200,7 @@ describe('check-slots', () => {
       `/**\n * @slot - The content.\n * Example: <slot name="example"></slot>\n */ html\`<slot></slot>\`;`,
     );
     component('card', `html\`<slot name="fixture"></slot>\`;`, 'card.test.ts');
-    component('card', `css\`/* <slot name="styled"> */\`;`, 'card.styles.ts');
+    component('card', `css\`slot[name='x'] {}\`; const example = '<slot name="styled"></slot>';`, 'card.styles.ts');
 
     assert.deepEqual(await problemsOf('card'), []);
   });
