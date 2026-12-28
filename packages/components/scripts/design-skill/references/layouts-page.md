@@ -566,11 +566,25 @@ during SSR. When rendering on the server, know:
 
 `<cs-page>` writes the banner, header, and subheader heights it measures to its own inline `style`.
 DOM-diffing libraries (Turbo 8 morph refreshes, idiomorph with htmx, Alpine's morph plugin) reset that
-inline style to the server's HTML, which doesn't have those heights.
+inline style to the server's HTML, which has no measured heights (at most the ones you preset, see
+[Server-side rendering](#server-side-rendering)).
 
-**You don't need to do anything.** The page puts its measured heights back when that happens, and leaves
-the rest of the server's inline styles alone. Don't add a `turbo:before-morph-attribute` listener (or any
-other morph hook) to keep the library off the page's `style` attribute.
+**You don't need to do anything to keep the measured heights.** The page puts them back when that
+happens, and leaves the rest of the server's inline styles alone. The measured value wins over a preset
+one, as it does on first load. Don't add a `turbo:before-morph-attribute` listener (or any other morph
+hook) to keep the library off the page's `style` attribute. This was checked with a real Turbo 8 morph;
+it should work the same with idiomorph and Alpine, which haven't been tried.
+
+Three things the page does not handle for you:
+
+- **Other attributes the page sets on itself are still reset.** A morph puts `view` and `nav-open` back
+  to what the server sent, which can close an open mobile drawer. That wider question is open in
+  [#307](https://github.com/CruGlobal/cornerstone-design-system/issues/307).
+- **Put `id="main-content"` on your own `<main>`.** Without it the page adds an empty skip-link target
+  that the server's HTML doesn't have, and a morph can remove it, leaving "Skip to content" pointing at
+  nothing.
+- **The heights come back just after the morph, not during it.** A script that reads one inside a morph
+  event should wait a frame (`requestAnimationFrame`) first.
 
 ---
 
