@@ -14,6 +14,46 @@ import { pascalCase } from 'pascal-case';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
+// Whether each `cs-*` event can be cancelled, read from the `super()` call of its class in `src/events/`.
+const cancelableByEvent = new Map();
+// The `cs-*` names each source file sends as a plain `CustomEvent` or `Event`, keyed by file. Only a string-literal
+// name in the component's own file is seen: a computed name, or one sent from a base class, keeps the class's flag.
+const plainEventsByFile = new Map();
+
+/** Reads `cancelable` from an event class's `super(name, options)`. A missing option is the DOM default, false. */
+function readCancelable(ts, name, options) {
+  if (!options) {
+    return false;
+  }
+
+  const fail = () => {
+    throw new Error(`[cs-event-cancelable] ${name}: write \`cancelable\` as a literal true or false in super().`);
+  };
+  if (!ts.isObjectLiteralExpression(options)) {
+    fail();
+  }
+
+  // A spread could carry `cancelable`, so it cannot be read as a missing option.
+  if (options.properties.some((property) => ts.isSpreadAssignment(property))) {
+    fail();
+  }
+
+  const option = options.properties.find((property) => property.name?.text === 'cancelable');
+  if (!option) {
+    return false;
+  }
+  if (!ts.isPropertyAssignment(option)) {
+    fail();
+  }
+  if (option.initializer.kind === ts.SyntaxKind.TrueKeyword) {
+    return true;
+  }
+  if (option.initializer.kind === ts.SyntaxKind.FalseKeyword) {
+    return false;
+  }
+  return fail();
+}
+
 const packageData = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 
 // Where a component's documentation lives. Deliberately a single constant: the docs host is expected to
@@ -121,6 +161,48 @@ export default {
             });
           }
         }
+      },
+    },
+
+    // Stamp `cancelable` onto each component event, so the docs can say which events `preventDefault()` stops.
+    {
+      name: 'cs-event-cancelable',
+      analyzePhase({ ts, node }) {
+        const isCsName = (arg) => arg && ts.isStringLiteral(arg) && arg.text.startsWith('cs-');
+
+        // A component that sends `new CustomEvent('cs-show')` is not using the class, so the class's flag is not its.
+        if (ts.isNewExpression(node) && ['CustomEvent', 'Event'].includes(node.expression.getText())) {
+          const [name] = node.arguments ?? [];
+          if (isCsName(name)) {
+            const file = node.getSourceFile().fileName;
+            plainEventsByFile.set(file, (plainEventsByFile.get(file) ?? new Set()).add(name.text));
+          }
+          return;
+        }
+
+        if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.SuperKeyword) {
+          return;
+        }
+
+        const [name, options] = node.arguments;
+        if (!isCsName(name)) {
+          return;
+        }
+
+        cancelableByEvent.set(name.text, readCancelable(ts, name.text, options));
+      },
+      packageLinkPhase({ customElementsManifest }) {
+        customElementsManifest?.modules?.forEach((mod) => {
+          const plain = [...plainEventsByFile].find(([file]) => file.endsWith(mod.path))?.[1];
+
+          mod.declarations?.forEach((declaration) => {
+            declaration.events?.forEach((event) => {
+              if (cancelableByEvent.has(event.name) && !plain?.has(event.name)) {
+                event.cancelable = cancelableByEvent.get(event.name);
+              }
+            });
+          });
+        });
       },
     },
 
