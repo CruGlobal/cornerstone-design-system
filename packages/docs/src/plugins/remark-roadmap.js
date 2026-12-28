@@ -22,43 +22,25 @@ import { roadmapCopy } from '../roadmap-copy.js';
  *
  * **Two levels, and only one of them is opt-in.**
  *
- * The *release* is the milestone: its version, curated copy from `roadmap-copy.js`, and a count of the
- * decisions still open inside it. None of that reveals anything about an individual issue.
+ * The *release* is the milestone: its version and curated copy from `roadmap-copy.js`.
  *
- * The *items* are issues carrying the `roadmap` label, and the label is a gate rather than a filter.
- * `docs/agents/issue-tracker.md` records what this repo's issues are: **decisions, not work** — open
- * questions the system needs answered, titled as questions ("Decide the category axis and its values at
- * launch"). That is internal deliberation. Publishing those titles would turn a roadmap into a feed of
- * arguments the project has not finished having, and a consumer reading one would reasonably mistake a
- * question for a plan. So an issue's title reaches this page only when someone has labelled it, and the
- * gate is applied twice — once as the API's own `labels=` filter, once again over what comes back — because
- * a filter that silently stops filtering is exactly the failure this page cannot survive.
+ * The *items* are issues carrying the `roadmap` label, and the label is a gate rather than a filter. GitHub
+ * issues are bug reports and requests that anyone can file, so a title is not a plan and may not be ours. An
+ * issue's title reaches this page only when someone has labelled it, and the gate is applied twice: once as
+ * the API's own `labels=` filter, once again over what comes back, because a filter that silently stops
+ * filtering is exactly the failure this page cannot survive.
  *
- * **The count is a count, not progress.** GitHub gives both halves of the fraction and a percentage is one
- * subtraction away, which is the trap: a milestone at `open=0 closed=1` would render as "100% complete"
- * while being the release nobody has started. `N open questions` cannot be misread that way — nothing
- * about zero open questions claims the questions were answered — and the page's introduction states how to
- * read zero rather than leaving it to be inferred. No stage vocabulary is invented to paper over it
- * either: "Planned", "In progress" and "Shipped" would be three words of judgment on top of one fact,
- * maintained nowhere and true by luck.
- *
- * Zero is now the *common* case rather than the exception — two of the four releases have no chartered
- * decisions at all — which is what makes the one explanatory sentence on the page load-bearing rather than
- * decorative. Half a page of cards reading `0 open questions` with nothing saying how to read that would
- * look like a page that failed to load.
- *
- * `milestone.open_issues` is GitHub's own count, and GitHub counts a milestoned *pull request* in it. That
- * is a known imprecision, accepted deliberately: the exact alternative is fetching every open issue in the
- * repo and filtering by type, which pulls the titles this page exists to keep off itself into the build
- * process to answer a question that is already answered — and this repo milestones decisions, so no open
- * pull request carries one.
+ * **No counts and no progress.** Open questions and the work that follows them live in Flightdeck, which needs
+ * a Cru login, so a public build cannot read them. GitHub's `open_issues` and `closed_issues` do not stand in
+ * for them: a milestone whose issues moved to Flightdeck reads zero open, which would show an unfinished
+ * release as done. `scripts/check-pages.js` fails if a count or a progress bar comes back.
  *
  * **When GitHub cannot be reached, the page says so.** Three options, and two of them are worse than the
  * third. Failing the build takes down 130 pages, the component reference included, over one API call on a
- * page that is not even the site's front door. Rendering empty cards asserts something false — "no open
- * questions" is a claim, and a wrong roadmap published confidently is worse than no roadmap. What is left
- * is to render nothing that could be mistaken for data: a notice saying the roadmap could not be generated,
- * pointing at the milestones on GitHub, which are the source and are current. The build logs a warning, and
+ * page that is not even the site's front door. Rendering no releases asserts something
+ * false, and a wrong roadmap published confidently is worse than no roadmap. What is left is to render
+ * nothing that could be mistaken for data: a notice saying the roadmap could not be generated, pointing at
+ * the milestones on GitHub, which are the source and are current. The build logs a warning, and
  * `scripts/check-pages.js` asserts that the page rendered one of the three states below — cards, the
  * notice, or "no release is open" — so a plugin that stops matching altogether still fails the gate while
  * a bad minute at GitHub does not.
@@ -195,7 +177,6 @@ async function fetchReleases() {
   return milestones.sort(byVersion).map((milestone) => ({
     title: milestone.title,
     copy: roadmapCopy[milestone.title] ?? null,
-    openQuestions: milestone.open_issues,
     items: items.filter((issue) => issue.milestone?.number === milestone.number).sort((a, b) => a.number - b.number),
   }));
 }
@@ -226,9 +207,6 @@ const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&l
 /** Escaped, then backtick spans reopened as `<code>`. The one piece of markup a curated summary gets. */
 const prose = (value) => escape(value).replace(/`([^`]+)`/g, '<code>$1</code>');
 
-/** `9 open questions`, and `1 open question`. */
-const questions = (count) => `${count} open question${count === 1 ? '' : 's'}`;
-
 /**
  * One opt-in item: the issue's title, linking to the issue.
  *
@@ -246,6 +224,9 @@ const item = (issue) =>
   `</a>` +
   `</li>`;
 
+/** What a card says until its release has an entry in `roadmap-copy.js`. */
+const NO_SUMMARY = 'No summary has been written for this release yet.';
+
 /**
  * One release's card. Its version is not in here: the heading above it is authored as markdown so it lands
  * in the "On this page" outline and gets a real anchor, which is the same reason `remark-page-index.js`
@@ -256,20 +237,21 @@ const item = (issue) =>
  * `remark-page-index.js` can emit its whole grid as one line beginning `<div class="page-index cs-grid">`.
  * An unknown tag only opens a block when it stands alone on its line. So a one-line string beginning
  * `<cs-card …>` is parsed as *inline* HTML, remark wraps it in a paragraph, and the `<p>` inside then closes
- * both the paragraph and the card: the built page had an empty `<cs-card></cs-card>` with the summary and
- * the count sitting outside it. A `div` sidesteps the rule rather than depending on line breaks nobody
+ * both the paragraph and the card: the built page had an empty `<cs-card></cs-card>` with the summary
+ * sitting outside it. A `div` sidesteps the rule rather than depending on line breaks nobody
  * editing this would know to preserve.
+ *
+ * A release with no curated summary says so, because its card would otherwise be an empty box.
  */
 const card = (release) =>
   `<div class="roadmap-release">` +
   `<cs-card>` +
-  (release.copy?.summary ? `<p class="roadmap-summary">${prose(release.copy.summary)}</p>` : '') +
+  `<p class="roadmap-summary">${prose(release.copy?.summary ?? NO_SUMMARY)}</p>` +
   (release.copy?.criteria?.length
     ? `<ul class="roadmap-criteria">` +
       release.copy.criteria.map((entry) => `<li>${prose(entry)}</li>`).join('') +
       `</ul>`
     : '') +
-  `<p class="roadmap-questions">${questions(release.openQuestions)}</p>` +
   (release.items.length ? `<ul class="roadmap-items cs-list-plain">${release.items.map(item).join('')}</ul>` : '') +
   `</cs-card>` +
   `</div>`;
@@ -344,8 +326,8 @@ export function remarkRoadmap() {
 
     if (missing.length) {
       console.warn(
-        `remark-roadmap: no consumer-facing copy for ${missing.join(', ')} — the card renders with its ` +
-          `version and its open-question count only. Add an entry in src/roadmap-copy.js.`,
+        `remark-roadmap: no consumer-facing copy for ${missing.join(', ')}. The card says no summary has been ` +
+          `written yet. Add an entry in src/roadmap-copy.js.`,
       );
     }
 

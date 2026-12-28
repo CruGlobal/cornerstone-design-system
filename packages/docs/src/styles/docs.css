@@ -1414,52 +1414,11 @@ cs-page[view='mobile'] .site-logo {
 }
 
 /*
- * The two trackers above the roadmap, each with a mark.
- *
- * One sentence each: GitHub's logo for open questions, a board icon for the work in Flightdeck. Only the
- * GitHub one links. Flightdeck is internal to Cru, and a public page that links it sends a reader to a
- * login wall.
- *
- * `cs-grid` rather than a cluster, so the two sit in columns while there is room and stack when there is
- * not, instead of one sentence wrapping under the other's mark.
- */
-.roadmap-trackers {
-  --cs-grid-min-column-size: calc(var(--cs-space-4xl) * 4);
-
-  margin-block: var(--cs-content-spacing);
-}
-
-.roadmap-tracker {
-  /* `cs-flank` aligns its two children on the cross axis; the mark belongs against the first line of the
-     sentence rather than centred on a two- or three-line block. */
-  align-items: start;
-  gap: var(--cs-space-s);
-  margin-block: 0;
-}
-
-/*
- * One size for both marks. `cs-icon` applies `--cs-icon-scale` to cancel Material Symbols' padding, and a
- * brand logo has no such padding to cancel, so the logo alone resets it.
- */
-.roadmap-mark {
-  flex: none;
-  width: var(--cs-space-l);
-  height: var(--cs-space-l);
-  /* Optically aligned with the cap height of the first line rather than its top edge. */
-  margin-block-start: 0.1em;
-  color: var(--cs-color-text-normal);
-}
-
-cs-icon.roadmap-mark[library='brands'] {
-  --cs-icon-scale: 1;
-}
-
-/*
  * The roadmap's release cards.
  *
  * Each release is a markdown `##` heading — so it reaches the "On this page" outline, and the plugin states
  * its id because Astro's slugger would turn `1.0.0` into `#100` — with a `cs-card` beneath it holding the
- * copy, the open-question count and the opt-in items. See src/plugins/remark-roadmap.js.
+ * copy and the opt-in items. See src/plugins/remark-roadmap.js.
  *
  * The card is pulled up against its heading: the prose rhythm puts a full paragraph gap between an h2 and
  * what follows it, which reads as a gap between the version and the release rather than as one between
@@ -1490,24 +1449,8 @@ cs-icon.roadmap-mark[library='brands'] {
 }
 
 /*
- * The count, as a secondary line rather than a badge or a bar.
- *
- * Deliberately unemphasised. A number in a pill next to a version is read as a score, and this one is not
- * one — `0 open questions` means nobody has asked yet, which is now true of half the page. Quiet, small,
- * and last, so it reads as a fact about the release rather than as its status.
- */
-.roadmap-questions {
-  margin-block: var(--cs-space-s) 0;
-  color: var(--cs-color-text-quiet);
-  font-size: var(--cs-font-size-s);
-}
-
-/*
- * The named items, separated from the count above them by a rule.
- *
- * They need the separation because the two are different kinds of claim: the count is a fact about the
- * whole release, and the items are a handful of things inside it that happen to be nameable. Run together
- * with only a margin, the first item reads as an elaboration of the number.
+ * The named items, separated from the copy above them by a rule. The copy describes the whole release and the
+ * items are a few things inside it, so with only a margin the first item reads as part of the copy.
  */
 .roadmap-items {
   margin-block: var(--cs-space-m) 0;

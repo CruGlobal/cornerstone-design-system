@@ -463,9 +463,9 @@ function checkVariantDefaults(failures) {
  * the three states the plugin can render. That catches the failure this script exists for — a plugin that stops
  * matching and ships a page with a hole in it — without coupling `npm run verify` to GitHub's uptime.
  *
- * The percentage check is a design constraint made enforceable. `Frameworks` is `open=0 closed=1`, so a
- * progress bar on this page would publish "100% complete" for a release nobody has started. Nothing on
- * this page may render one.
+ * The count and progress checks are a design constraint made enforceable. Open questions are tracked in
+ * Flightdeck, which a public build cannot read, and GitHub's own numbers are wrong for them: a milestone whose
+ * issues moved there has zero open, so a count would say "0 open questions" and a bar would show it as done.
  */
 function checkRoadmap(failures) {
   const built = join(distDir, 'resources', 'roadmap', 'index.html');
@@ -489,11 +489,20 @@ function checkRoadmap(failures) {
     );
   }
 
+  const count = /\d+ open questions?\b/.exec(html);
+
+  if (count) {
+    failures.push(
+      `resources/roadmap: "${count[0]}" is on the page. Open questions are tracked in Flightdeck, which the build ` +
+        `cannot read, so any count here is wrong`,
+    );
+  }
+
   for (const bar of ['cs-progress-bar', 'cs-progress-ring']) {
     if (html.includes(`<${bar}`)) {
       failures.push(
-        `resources/roadmap: a <${bar}> is on the page. A release's open-question count is not progress — ` +
-          `\`Frameworks\` is 0 open of 1 closed, which a bar would render as complete`,
+        `resources/roadmap: a <${bar}> is on the page. GitHub's milestone counts are not progress: a release ` +
+          `with no open issues would render as complete`,
       );
     }
   }
