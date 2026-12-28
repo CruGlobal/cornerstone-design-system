@@ -53,7 +53,7 @@ export default function (plop) {
       },
       {
         type: 'add',
-        path: '../../docs-site/src/content/docs/components/{{ tagWithoutPrefix tag }}.md',
+        path: '../../../docs/src/content/docs/components/{{ tagWithoutPrefix tag }}.md',
         templateFile: 'templates/component/docs.hbs',
       },
     ],
