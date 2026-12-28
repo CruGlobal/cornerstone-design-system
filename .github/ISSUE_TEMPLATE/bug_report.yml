@@ -8,10 +8,9 @@ body:
       value: |
         Thanks for reporting this.
 
-        **What happens next.** This repository's issues hold design *decisions*; the implementation work
-        lives in Cru's internal tracker. So this report arrives labelled `needs-triage`, gets routed to a
-        work ticket, and is then closed here with a pointer. Closing it is not dismissing it — it means it
-        became someone's assigned work.
+        **What happens next.** The work is tracked in Flightdeck, Cru's internal project tool. So this
+        report arrives labelled `needs-triage`, gets routed to a work ticket, and is then closed here with a
+        pointer. Closing it is not dismissing it. It means it became someone's assigned work.
 
   - type: dropdown
     id: package
