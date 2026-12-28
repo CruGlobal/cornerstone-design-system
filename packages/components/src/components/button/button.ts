@@ -124,7 +124,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
    */
   @property({ reflect: true }) value: string;
 
-  /** When set, the underlying button will be rendered as an `<a>` with this `href` instead of a `<button>`. */
+  /**
+   * When set, the underlying button will be rendered as an `<a>` with this `href` instead of a `<button>`. While the
+   * button is disabled, the `<a>` has no `href`, so the link can't be opened.
+   */
   @property({ reflect: true }) href: string;
 
   /** Tells the browser where to open the link. Only used when `href` is present. */
@@ -329,6 +332,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
 
   render() {
     const isLink = this.isLink();
+    // With an href, a disabled link still opens from a middle click, the context menu or a drag.
+    const isEnabledLink = isLink && !this.disabled;
+    const isDisabledLink = isLink && this.disabled;
     const tag = isLink ? literal`a` : literal`button`;
     return html`
       <${tag}
@@ -346,12 +352,12 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
         title=${this.title /* An empty title prevents browser validation tooltips from appearing on hover */}
         name=${ifDefined(isLink ? undefined : this.name)}
         value=${ifDefined(isLink ? undefined : this.value)}
-        href=${ifDefined(isLink ? this.href : undefined)}
-        target=${ifDefined(isLink ? this.target : undefined)}
-        download=${ifDefined(isLink ? this.download : undefined)}
-        rel=${ifDefined(isLink && this.rel ? this.rel : undefined)}
-        role=${ifDefined(isLink ? undefined : 'button')}
-        aria-disabled=${ifDefined(isLink && this.disabled ? 'true' : undefined)}
+        href=${ifDefined(isEnabledLink ? this.href : undefined)}
+        target=${ifDefined(isEnabledLink ? this.target : undefined)}
+        download=${ifDefined(isEnabledLink ? this.download : undefined)}
+        rel=${ifDefined(isEnabledLink && this.rel ? this.rel : undefined)}
+        role=${ifDefined(isLink ? (isDisabledLink ? 'link' : undefined) : 'button')}
+        aria-disabled=${ifDefined(isDisabledLink ? 'true' : undefined)}
         aria-busy=${this.loading ? 'true' : 'false'}
         tabindex=${this.disabled ? '-1' : '0'}
         @invalid=${this.isButton() ? this.handleInvalid : null}

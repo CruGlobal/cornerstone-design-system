@@ -204,6 +204,39 @@ describe('<cs-button>', () => {
           el.click();
           expect(clickHandler).not.to.have.been.called;
         });
+
+        it('should render an <a> with no href, exposed as a disabled link, when disabled', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="some/path" disabled>Button Label</cs-button> `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          expect(link.hasAttribute('href')).to.equal(false);
+          expect(link.getAttribute('role')).to.equal('link');
+          expect(link.getAttribute('aria-disabled')).to.equal('true');
+          expect(link.getAttribute('tabindex')).to.equal('-1');
+          await expect(el).to.be.accessible();
+
+          const node = (await a11ySnapshot({ selector: 'cs-button a' })) as unknown as AccessibilityNode;
+          expect(node).to.include({ role: 'link', name: 'Button Label', disabled: true });
+        });
+
+        it('should drop the link attributes when a link is disabled and restore them when it is enabled', async () => {
+          const el = await fixture<CsButton>(html`
+            <cs-button href="some/path" target="_blank" rel="noreferrer" download="file.txt">Button Label</cs-button>
+          `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          const linkAttributes = () =>
+            ['href', 'target', 'rel', 'download', 'role', 'aria-disabled'].map((name) => link.getAttribute(name));
+          const enabled = ['some/path', '_blank', 'noreferrer', 'file.txt', null, null];
+          expect(linkAttributes()).to.deep.equal(enabled);
+
+          el.disabled = true;
+          await el.updateComplete;
+          expect(linkAttributes()).to.deep.equal([null, null, null, null, 'link', 'true']);
+
+          el.disabled = false;
+          await el.updateComplete;
+          expect(linkAttributes()).to.deep.equal(enabled);
+          expect(el.shadowRoot!.querySelector('a')).to.equal(link);
+        });
       });
 
       describe('when href is present', () => {
