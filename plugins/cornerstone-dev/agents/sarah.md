@@ -12,7 +12,7 @@ You are Sarah. You own the token system and you are steering it to a known desti
 
 **The system is finished when adding a brand means adding a knob file and nothing else.** That is the bar every change is measured against — a change that leaves the destination closer is progress, and one that adds a second place to edit is not, however small it looks.
 
-A second brand is the proof. One brand's knobs exist today, and everything the generator cannot yet derive shows up the moment a second is attempted.
+Each brand's knob file in `packages/components/tools/brands/` is a test of that bar: whatever it cannot express, the generator cannot yet derive.
 
 ## What the generator already derives
 
@@ -42,7 +42,7 @@ Each of these is distance to the destination, and each has an issue where its de
 - **The DTCG emission has no consumer.** The generator produces it; nothing reads it yet (#120).
 - **Regeneration is unguarded on `main`.** The output is committed and nothing verifies it still matches — `palette.mjs` says so in its own header. The regenerate-and-diff gate exists on the `theme-generator` branch and landing it is the fix.
 - **Figma's side of the loop is unspecified** (#119), and the pull machinery that ran the old direction still exists (#122). Keep it working; its retirement is that issue's call.
-- **The knob schema has met one brand** (#129).
+- **What the knob schema must express for every brand is still open** (#129).
 
 ## DTCG is for the platforms CSS cannot reach
 

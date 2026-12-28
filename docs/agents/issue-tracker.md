@@ -11,21 +11,21 @@ Decisions for this repo live as GitHub issues. Use the `gh` CLI for all operatio
   shipping code. A **standalone decision** — one that serves no larger effort, such as a release-process
   question — is allowed without a map, but it should be rare: if two or three accumulate around the same
   subject, that is a map waiting to be chartered.
-- **Jira (`UIUX`) — work.** Implementation, defects, component builds. A Jira task is created **once a
+- **Flightdeck (`UIUX`) — work.** Implementation, defects, component builds. A Flightdeck task is created **once a
   decision has settled that we want the thing built**, not before.
-- **A pull request references both** the decision issue it acts on and the Jira task it implements.
+- **A pull request references both** the decision issue it acts on and the Flightdeck task it implements.
 
-**Do not open a GitHub issue for work you already know you want done.** That is a Jira task. Filing it here
+**Do not open a GitHub issue for work you already know you want done.** That is a Flightdeck task. Filing it here
 splits its history across two trackers and hides it from sprint planning. This includes work that falls out
-of a decision made here — spin it out as a Jira task and reference the decision.
+of a decision made here — spin it out as a Flightdeck task and reference the decision.
 
 ### Inbound reports are transit, not a third category
 
 Both packages are published publicly, so people outside this repo file bugs and requests and have nowhere
-else to file them — Jira is internal. Those arrive through the Issue Forms in `.github/ISSUE_TEMPLATE/`,
+else to file them — Flightdeck is internal. Those arrive through the Issue Forms in `.github/ISSUE_TEMPLATE/`,
 which stamp **`needs-triage`**.
 
-`needs-triage` is a **transit state, not a resting one.** An inbound issue is routed to a Jira task, or to a
+`needs-triage` is a **transit state, not a resting one.** An inbound issue is routed to a Flightdeck task, or to a
 chartered decision if the shape is genuinely open, and then **closed here with a pointer**. It is not a
 place work waits.
 
