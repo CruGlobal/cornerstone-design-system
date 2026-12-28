@@ -300,6 +300,13 @@ describe('<cs-details>', () => {
           expect(getComputedStyle(header).boxSizing).to.equal('border-box');
         });
 
+        it('should make the body border-box', async () => {
+          const el = await fixture<CsDetails>(html`<cs-details open summary="Test">Content</cs-details>`);
+          const body = el.shadowRoot!.querySelector('.body')!;
+
+          expect(getComputedStyle(body).boxSizing).to.equal('border-box');
+        });
+
         it('should keep an icon-only button in the summary square', async () => {
           const el = await fixture<CsDetails>(html`
             <cs-details appearance="plain">

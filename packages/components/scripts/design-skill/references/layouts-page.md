@@ -144,7 +144,7 @@ All four steps are required — steps 3 and 4 are what stop the nav from showing
     <cs-button variant="brand">Get started</cs-button>
   </nav>
 
-  <main>…</main>
+  <main id="main-content">…</main>
   <footer slot="footer" class="section"><small>&copy; My Brand</small></footer>
 </cs-page>
 
@@ -222,7 +222,7 @@ utilities instead (see [layouts-inpage.md](layouts-inpage.md)).
    ```html
    <header slot="header">…</header>
    <nav slot="navigation">…</nav>
-   <main>…</main>
+   <main id="main-content">…</main>
    <aside slot="aside">…</aside>
    <footer slot="footer">…</footer>
    ```
@@ -339,7 +339,7 @@ toggle wiring, no media queries** — the component handles all of it. This is t
     <cs-button variant="brand">Get started</cs-button>
   </nav>
 
-  <main>
+  <main id="main-content">
     <section class="section cs-stack cs-gap-l">
       <h1>Big headline</h1>
       <p>Hero content.</p>
@@ -415,7 +415,7 @@ navigation sidebar, main content, a sticky table-of-contents aside, and a footer
 
   <!-- Contained docs column, so the default main padding is kept (see Hard rule 3).
        For a landing page with full-bleed heroes/bands, zero it: main { padding: 0 }. -->
-  <main class="cs-stack cs-gap-xl">
+  <main id="main-content" class="cs-stack cs-gap-xl">
     <h1>Getting started</h1>
     <p>Your content goes here.</p>
     <h2 id="layout">Layout</h2>
@@ -521,7 +521,7 @@ each catches different things.
 
 - [ ] **Right sidebar decision.** Landing page: nav in `slot="navigation"` **once** (auto sidebar on desktop, drawer on mobile) — or, if you want header-bar nav with no desktop sidebar, the header-on-desktop / drawer-on-mobile recipe above with `--cs-page-menu-width` left at `auto`. App shell / docs: `navigation` slot with `--cs-page-menu-width` set, reset to `auto` under `cs-page[view='mobile']`. Either way, don't hand-roll a `<cs-drawer>`.
 - [ ] **`html, body` reset** is in place (or you're using native styles) — otherwise gaps appear around the page.
-- [ ] **Your own semantic elements are slotted** — `<header>`, `<main>`, `<footer>`, `<nav>`, `<aside>`. `<cs-page>` emits none.
+- [ ] **Your own semantic elements are slotted** — `<header>`, `<main>`, `<footer>`, `<nav>`, `<aside>`. `<cs-page>` emits none. Give your `<main>` `id="main-content"` so "Skip to content" lands on it.
 - [ ] **`main` padding is `0`** for full-bleed pages where sections own their gutter; keep the default only for a single contained column (docs article, login form).
 - [ ] **Sidebar widths reset on mobile.** `--cs-page-menu-width` and `--cs-page-aside-width` go to `auto` under `cs-page[view='mobile']` so they don't leak; the `aside` is hidden (`display: none`) on mobile since it has no auto-drawer.
 - [ ] **`data-drawer="close"`** is on every link in the mobile-collapsing nav, so tapping one closes the drawer instead of leaving it open over the next page.
@@ -559,6 +559,34 @@ during SSR. When rendering on the server, know:
   `--cs-page-header-height`, and `--cs-page-subheader-height` are measured at runtime (default `0px`). If you know them,
   set them on `<cs-page>` so sticky offsets are correct before JS runs. See
   [CSS custom properties](#css-custom-properties).
+
+---
+
+## DOM morphing (Turbo, idiomorph, Alpine)
+
+`<cs-page>` writes the banner, header, and subheader heights it measures to its own inline `style`.
+DOM-diffing libraries (Turbo 8 morph refreshes, idiomorph with htmx, Alpine's morph plugin) reset that
+inline style to the server's HTML, which has no measured heights (at most the ones you preset, see
+[Server-side rendering](#server-side-rendering)).
+
+**You don't need to do anything to keep the measured heights.** The page puts them back when that
+happens, and leaves the rest of the server's inline styles alone. The measured value wins over a preset
+one, as it does on first load. Don't add a `turbo:before-morph-attribute` listener (or any other morph
+hook) to keep the library off the page's `style` attribute. Tested with Turbo 8 only.
+
+Three things the page does not handle for you:
+
+- **Other attributes the page sets on itself are still reset.** A morph puts `view`, `nav-open`, and
+  `disable-navigation-toggle` back to what the server sent. That can close an open mobile drawer, and a
+  phone can fall back to the desktop view until the page measures itself again. See
+  [#307](https://github.com/CruGlobal/cornerstone-design-system/issues/307).
+- **Put `id="main-content"` on your own `<main>`.** Without it the page adds an empty skip-link target
+  that the server's HTML doesn't have, and a morph can remove it, leaving "Skip to content" pointing at
+  nothing.
+- **The heights come back just after the morph, not during it.** A script that reads one inside a morph
+  event should wait a frame (`requestAnimationFrame`) first. That gives the last measured height. If the
+  morph may have resized the banner, header, or subheader, use the property in CSS with `var()`, or
+  measure the slotted element yourself.
 
 ---
 

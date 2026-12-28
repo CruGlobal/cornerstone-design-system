@@ -59,10 +59,6 @@ import styles from './drawer.styles.js';
  * @cssproperty [--cs-backdrop-filter=none] - A filter to apply to the backdrop behind the drawer.
  * @cssproperty [--cs-show-duration=var(--cs-transition-normal)] - The animation duration when showing the drawer.
  * @cssproperty [--cs-hide-duration=var(--cs-transition-normal)] - The animation duration when hiding the drawer.
- *
- * @property modal - Exposes the internal modal utility that controls focus trapping. To temporarily disable focus
- *   trapping and allow third-party modals spawned from an active Shoelace modal, call `modal.activateExternal()` when
- *   the third-party modal opens. Upon closing, call `modal.deactivateExternal()` to restore Shoelace's focus trapping.
  */
 @customElement('cs-drawer')
 export default class CsDrawer extends CornerstoneElement {

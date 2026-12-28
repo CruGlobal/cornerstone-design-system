@@ -475,6 +475,49 @@ describe('<cs-popover>', () => {
           expect(popup).to.exist;
         });
       });
+
+      describe('removal', () => {
+        it('should not keep an error as its abort reason after it is removed', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="removed-anchor">Anchor</cs-button>
+              <cs-popover for="removed-anchor">Content</cs-popover>
+            </div>
+          `);
+          const popover = el.querySelector<CsPopover>('cs-popover')!;
+          await popover.updateComplete;
+
+          popover.remove();
+
+          // An error's saved stack keeps whatever removed the popover, such as a whole page swap, in memory.
+          // No public surface reaches the listeners' controller, so read the private field.
+          const { signal } = (popover as unknown as { eventController: AbortController }).eventController;
+          expect(signal.reason).not.to.be.an.instanceOf(Error);
+        });
+
+        it('should stop answering its anchor when removed and answer it again when re-inserted', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="reinserted-anchor">Anchor</cs-button>
+              <cs-popover for="reinserted-anchor">Content</cs-popover>
+            </div>
+          `);
+          const popover = el.querySelector<CsPopover>('cs-popover')!;
+          const anchor = el.querySelector<HTMLElement>('#reinserted-anchor')!;
+          await popover.updateComplete;
+
+          popover.remove();
+          anchor.click();
+          expect(popover.open).to.be.false;
+
+          el.append(popover);
+          await popover.updateComplete;
+          anchor.click();
+          expect(popover.open).to.be.true;
+          await popover.updateComplete;
+          await settleAnimations(popover);
+        });
+      });
     });
   }
 

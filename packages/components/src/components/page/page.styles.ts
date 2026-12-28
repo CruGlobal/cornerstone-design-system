@@ -11,7 +11,7 @@ export default css`
     --_subheader-top: var(--cs-page-subheader-height, 0px);
   }
 
-  slot[name]:not([name='skip-to-content'], [name='navigation-toggle'])::slotted(*) {
+  slot[name]:not([name='skip-to-content'], [name='navigation-toggle'], [name='navigation-toggle-icon'])::slotted(*) {
     display: flex;
     background-color: var(--cs-color-surface-default);
   }
@@ -40,7 +40,19 @@ export default css`
     padding: var(--cs-space-xs) var(--cs-space-m);
   }
 
-  ::slotted([slot*='navigation']),
+  /*
+   * The nine navigation wrapper slots, by exact name. A substring match on "navigation" also catches
+   * navigation-toggle and navigation-toggle-icon, which hold a button and an icon, not a wrapper.
+   */
+  ::slotted([slot='navigation-header']),
+  ::slotted([slot='navigation']),
+  ::slotted([slot='navigation-footer']),
+  ::slotted([slot='desktop-navigation-header']),
+  ::slotted([slot='desktop-navigation']),
+  ::slotted([slot='desktop-navigation-footer']),
+  ::slotted([slot='mobile-navigation-header']),
+  ::slotted([slot='mobile-navigation']),
+  ::slotted([slot='mobile-navigation-footer']),
   ::slotted([slot='menu']),
   ::slotted([slot='aside']) {
     flex-direction: column;

@@ -36,7 +36,8 @@ function replace(string, terms) {
 export default {
   // `src/components/**/*.ts` will ignore src/internal breaking inheritance chains.
   globs: ['src/**/*.ts'],
-  exclude: ['**/*.styles.ts', '**/*.test.ts'],
+  // `src/react/` is build output written from this manifest, so the manifest must not read it back in.
+  exclude: ['**/*.styles.ts', '**/*.test.ts', 'src/react/**'],
   litelement: true,
   dependencies: true,
   packagejson: false,
