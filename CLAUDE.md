@@ -125,6 +125,12 @@ its rules and its `globbySync` call name.
 
 Paths in this section are relative to the repo root, not `packages/tokens`.
 
+### Persona names on GitHub
+
+Write a persona's plain name (Esther, Joseph, Sarah, Anna, Daniel) in pull requests, issues, comments and commit
+messages, never with an `@`: strangers own those handles, and a mention notifies them for good. In a local session
+a hook (`packages/build-tools/mention-guard.js`) refuses one it can see.
+
 ### Issue tracker
 
 Decisions and work live in Flightdeck's UI/UX project (`UIUX`), reached through the Flightdeck MCP tools, including
