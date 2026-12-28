@@ -84,13 +84,13 @@ If the verifier fails after a library change, fix the citation (or the library) 
 The verifier catches the structural drift (attribute names, `<cs-page>` slot names, links). Some content
 still needs hand-maintenance because it's curated by design, not derivable from the CEM:
 
-| If you change…                                                                              | Update                                                                   |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Spacing / font-size / radius / shadow / transition tokens (`src/styles/themes/default.css`) | `references/composition.md` (Spacing, Typography, Surfaces tables)       |
-| The set of themes (`src/styles/themes/`) or palettes (`src/styles/color/palettes/`)         | `references/theming.md` (theme/palette lists)                            |
-| The `<cs-page>` slots, attributes, or CSS custom properties                                 | `references/layouts-page.md` API tables (verifier catches typos/drift)   |
-| Layout utility classes (`src/styles/utilities/layout.css`)                                  | `references/composition.md`, `references/layouts-inpage.md`              |
-| Companion utility classes (`align-items.css`, `text.css`, `size.css`, etc.)                 | `references/composition.md` (Companion utilities section)                |
+| If you change…                                                                              | Update                                                                 |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Spacing / font-size / radius / shadow / transition tokens (`src/styles/themes/default.css`) | `references/composition.md` (Spacing, Typography, Surfaces tables)     |
+| The set of themes (`src/styles/themes/`) or palettes (`src/styles/color/palettes/`)         | `references/theming.md` (theme/palette lists)                          |
+| The `<cs-page>` slots, attributes, or CSS custom properties                                 | `references/layouts-page.md` API tables (verifier catches typos/drift) |
+| Layout utility classes (`src/styles/utilities/layout.css`)                                  | `references/composition.md`, `references/layouts-inpage.md`            |
+| Companion utility classes (`align-items.css`, `text.css`, `size.css`, etc.)                 | `references/composition.md` (Companion utilities section)              |
 
 The reference tables here are intentionally **curated** (the useful values, not a raw dump of every
 sub-token). Keep them that way; for the exhaustive, always-current API, the files already point readers
