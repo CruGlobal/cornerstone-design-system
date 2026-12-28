@@ -47,6 +47,8 @@ export const treeItemContext = createContext<TreeItemContext>('cs-tree-item');
  * @slot - The default slot.
  * @slot expand-icon - The icon to show when the tree item is expanded.
  * @slot collapse-icon - The icon to show when the tree item is collapsed.
+ * @slot children - The nested tree items. A `<cs-tree-item>` placed inside another is assigned here for you, so you
+ *  don't set this slot by hand.
  *
  * @csspart tree-item - The component's outer wrapper.
  * @csspart item - The tree item's container. This element wraps everything except slotted tree item children.
