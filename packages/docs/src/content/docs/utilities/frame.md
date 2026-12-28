@@ -30,7 +30,7 @@ A frame is a box that keeps a fixed shape no matter how big or small it gets. Wr
 
 Pair `cs-frame` with one of the [`cs-border-radius-*`](/utilities/rounding) classes to round the corners without cropping the content inside.
 
-This utility sets the margins of its direct children to zero and spaces them with its `gap` instead. Add a [`cs-gap-*`](/utilities/gap) class to change that spacing.
+This utility clears the default margins of its direct children and spaces them with its [gap](/utilities/gap) instead. A margin you set inline or in your own unlayered CSS still applies, on top of the gap. The gap, and any [`cs-gap-*`](/utilities/gap) class, only matters when the frame holds more than one child.
 
 ```html {.example}
 <div class="cs-frame" style="max-inline-size: 20rem;">

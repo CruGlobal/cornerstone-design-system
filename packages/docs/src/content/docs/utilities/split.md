@@ -41,7 +41,7 @@ A split pushes its children to opposite ends of the container, filling the space
 
 By default a split runs horizontally; append `:column` to stack items vertically instead. When the container gets too narrow for everything to fit on one row, the items wrap automatically.
 
-This utility sets the margins of its direct children to zero and spaces them with its `gap` instead. Add a [`cs-gap-*`](/utilities/gap) class to change that spacing.
+This utility clears the default margins of its direct children and spaces them with its [gap](/utilities/gap) instead. A margin you set inline or in your own unlayered CSS still applies, on top of the gap. In a split, the gap is the smallest distance between items before they wrap. Free space is shared out between the items, so in a wide row a larger [`cs-gap-*`](/utilities/gap) class may move nothing.
 
 ```html {.example}
 <div class="cs-split">
