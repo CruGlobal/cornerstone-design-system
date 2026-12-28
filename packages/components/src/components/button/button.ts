@@ -73,7 +73,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   assumeInteractionOn = ['click'];
   private readonly localize = new LocalizeController(this);
-  private isFollowingLink = false;
   private readonly ariaContract = new AriaContractController(this, () => this.button);
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
@@ -136,7 +135,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   /**
    * When set, the underlying button will be rendered as an `<a>` with this `href` instead of a `<button>`. While the
-   * button is disabled, the `<a>` has no `href`, so the link can't be opened.
+   * button is disabled, the `<a>` has no `href`, so the link can't be opened. A link that is disabled in its own `click`
+   * listener isn't followed. To follow it once, disable it in a `setTimeout()` inside the listener.
    */
   @property({ reflect: true }) href: string;
 
@@ -170,6 +170,13 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   /** Used to override the form owner's `target` attribute. */
   @property({ attribute: 'formtarget' }) formTarget: '_self' | '_blank' | '_parent' | '_top' | string;
 
+  firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    if (this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled) {
+      this.requestUpdate();
+    }
+  }
+
   private constructLightDOMButton() {
     const button = document.createElement('button');
 
@@ -202,18 +209,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
-    }
-
-    // The browser follows the link after every click listener has run. If one of them disables the button, keep the
-    // link attributes until then.
-    if (this.isLink()) {
-      this.isFollowingLink = true;
-      setTimeout(() => {
-        this.isFollowingLink = false;
-        if (this.disabled) {
-          this.requestUpdate();
-        }
-      });
     }
 
     // Only create a light dom button for submit / reset buttons.
@@ -317,13 +312,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     return serverLink ? serverLink.hasAttribute('aria-disabled') : this.disabled;
   }
 
-  firstUpdated(changedProperties: PropertyValues<this>) {
-    super.firstUpdated(changedProperties);
-    if (this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled) {
-      this.requestUpdate();
-    }
-  }
-
   @watch('disabled', { waitUntilFirstUpdate: true })
   handleDisabledChange() {
     this.customStates.set('disabled', this.disabled);
@@ -386,7 +374,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     const isDisabled = isLink ? this.isLinkDisabled() : this.disabled;
     // With an href, a disabled link still opens from a middle click, the context menu or a drag.
     const isDisabledLink = isLink && isDisabled;
-    const hasLinkAttributes = isLink && (!isDisabled || this.isFollowingLink);
+    const isEnabledLink = isLink && !isDisabled;
+    // `rel` stays on a disabled link: Firefox reads it after the click, so a link disabled right after one would lose
+    // its `noreferrer`.
     const tag = isLink ? literal`a` : literal`button`;
     return html`
       <${tag}
@@ -404,10 +394,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         title=${this.title /* An empty title prevents browser validation tooltips from appearing on hover */}
         name=${ifDefined(isLink ? undefined : this.name)}
         value=${ifDefined(isLink ? undefined : this.value)}
-        href=${ifDefined(hasLinkAttributes ? this.href : undefined)}
-        target=${ifDefined(hasLinkAttributes ? this.target : undefined)}
-        download=${ifDefined(hasLinkAttributes ? this.download : undefined)}
-        rel=${ifDefined(hasLinkAttributes && this.rel ? this.rel : undefined)}
+        href=${ifDefined(isEnabledLink ? this.href : undefined)}
+        target=${ifDefined(isEnabledLink ? this.target : undefined)}
+        download=${ifDefined(isEnabledLink ? this.download : undefined)}
+        rel=${ifDefined(isLink && this.rel ? this.rel : undefined)}
         role=${ifDefined(isLink ? (isDisabledLink ? 'link' : undefined) : 'button')}
         aria-disabled=${ifDefined(isDisabledLink ? 'true' : undefined)}
         aria-busy=${this.loading ? 'true' : 'false'}

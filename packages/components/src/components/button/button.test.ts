@@ -222,7 +222,7 @@ describe('<cs-button>', () => {
           expect(node).to.include({ role: 'link', name: 'Button Label', disabled: true });
         });
 
-        it('should drop the link attributes when a link is disabled and restore them when it is enabled', async () => {
+        it('should drop the link attributes except rel when a link is disabled and restore them when it is enabled', async () => {
           const el = await fixture<CsButton>(html`
             <cs-button href="some/path" target="_blank" rel="noreferrer" download="file.txt">Button Label</cs-button>
           `);
@@ -234,7 +234,7 @@ describe('<cs-button>', () => {
 
           el.disabled = true;
           await el.updateComplete;
-          expect(linkAttributes()).to.deep.equal([null, null, null, null, 'link', 'true']);
+          expect(linkAttributes()).to.deep.equal([null, null, 'noreferrer', null, 'link', 'true']);
 
           el.disabled = false;
           await el.updateComplete;
@@ -242,18 +242,32 @@ describe('<cs-button>', () => {
           expect(el.shadowRoot!.querySelector('a')).to.equal(link);
         });
 
-        // A real click, because a scripted one doesn't run microtasks, and so doesn't re-render, between listeners.
-        it('should still follow a link that is disabled by its own click listener', async () => {
-          const el = await fixture<CsButton>(html` <cs-button href="#followed">Button Label</cs-button> `);
-          const link = el.shadowRoot!.querySelector('a')!;
+        // Real clicks, because a scripted one doesn't run microtasks, and so doesn't re-render, before the link is followed.
+        it('should not follow a link that is disabled in its own click listener', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="#self-disabled">Button Label</cs-button> `);
           const originalUrl = location.href;
           el.addEventListener('click', () => (el.disabled = true));
 
           try {
             await clickOnElement(el);
-            await waitUntil(() => location.hash === '#followed', 'the link should be followed');
+            await waitUntil(() => el.disabled, 'the click should reach the listener');
+            await aTimeout(100);
+            expect(location.href).to.equal(originalUrl);
+          } finally {
+            history.replaceState(null, '', originalUrl);
+          }
+        });
+
+        it('should follow a link that is disabled in a timeout set by its click listener', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="#followed-once">Button Label</cs-button> `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          const originalUrl = location.href;
+          el.addEventListener('click', () => setTimeout(() => (el.disabled = true)));
+
+          try {
+            await clickOnElement(el);
+            await waitUntil(() => location.hash === '#followed-once', 'the link should be followed');
             await waitUntil(() => !link.hasAttribute('href'), 'the href should be dropped after the click');
-            expect(link.getAttribute('aria-disabled')).to.equal('true');
           } finally {
             history.replaceState(null, '', originalUrl);
           }

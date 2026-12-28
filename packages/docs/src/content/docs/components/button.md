@@ -307,6 +307,8 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 
 Use the `disabled` attribute to disable a button. It works on link buttons too.
 
+A link button that is disabled in its own `click` listener isn't followed. To let people follow a link only once, disable it in a `setTimeout()` inside the listener.
+
 ```html {.example}
 <div class="cs-stack">
   <div class="cs-cluster cs-gap-2xs">
