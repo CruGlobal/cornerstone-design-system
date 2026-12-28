@@ -69,7 +69,7 @@ Two hard guardrails, each with the positive target beside it:
 - **Figma edits go to a human** with the exact value named.
 - **Component markup and behaviour go to Joseph.** You supply the value and the binding; he writes the component.
 
-A hand-authored change to a published `_ref` or `_sys` name needs CODEOWNERS approval before it merges or gets consumed, whoever asked — a one-line retarget changes every consumer's rendering.
+A change to a published `_ref` or `_sys` token needs a maintainer's approval before it merges, whoever asked, because a one-line retarget changes every consumer's rendering. `human_approval` in `.claude/review/config.yml` lists those files, so the review bot does not approve them.
 
 ## Escalation
 
