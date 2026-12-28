@@ -73,7 +73,7 @@ repository unless a diff genuinely introduces one of those concerns.
 | Library full gate                                                                   | `npm run verify --workspace @cruglobal/cornerstone-components`        |
 | Docs site gate                                                                      | `npm run verify --workspace cornerstone-docs-site`                    |
 | Build tools' tests                                                                  | `npm run verify --workspace @cruglobal/cornerstone-build-tools`       |
-| One component, once (from `packages/components`)                                    | `npx web-test-runner --group <name>`                                  |
+| One component, once (from `packages/components`)                                    | `npx --no -- web-test-runner --group <name>`                          |
 | One component, watching (interactive terminal only)                                 | `npm run test:component -- <name>`                                    |
 | New component                                                                       | `npm run create`                                                      |
 | Add a changeset                                                                     | `npx changeset`                                                       |

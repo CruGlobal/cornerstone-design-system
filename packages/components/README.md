@@ -121,7 +121,7 @@ That runs the whole suite and rewrites `test-durations.json` with the seconds ea
 To refresh one component's files and leave the rest as they are, call the runner itself. `npm run test:durations -- --group button` does not work: npm keeps `--group` for itself and the whole suite runs.
 
 ```bash
-WTR_RECORD_DURATIONS=true npx web-test-runner --group button
+WTR_RECORD_DURATIONS=true npx --no -- web-test-runner --group button
 ```
 
 Those numbers are rougher than a full run's. In any run, the first files each browser opens also wait for that browser to launch. In a one-group run every file is one of the first, and nothing else is loading the machine. Use it to get a new file onto the list or to replace a number a failure inflated, and do a full run when the shards drift.

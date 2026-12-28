@@ -151,13 +151,14 @@ what they catch to them.
 
 Paths in this section are relative to the repo root. A maintainer is anyone with write access.
 
-Who did the work decides who approves the pull request. Each work item in Flightdeck (`UIUX`) carries one tier label,
-set by a person during planning: `agent-alone` (an agent runs it end to end), `agent-builds` (an agent builds it
-while a named person shapes it) or `human-leads` (only a person takes it). An agent opens pull requests under the
-GitHub account of the person running it, so GitHub cannot tell an agent's pull request from that person's own; the
-`needs-human-approval` label is the marker. agent-review's approve action (`approval.cjs` in
-CruGlobal/agent-review, called by `.github/workflows/agent-review-approve.yml`) will not approve while a person's
-copy of that label is on the pull request, and never removes it.
+Who did the work decides who approves the pull request. Each work item in Flightdeck (`UIUX`) carries one tier
+label, set by a person during planning: `agent-alone` (an agent runs it end to end), `agent-builds` (an agent
+builds it while a named person shapes it) or `human-leads` (only a person takes it). `agent-paired` counts as
+`agent-builds`. An agent opens pull requests under the GitHub account of the person running it, so GitHub cannot
+tell an agent's pull request from that person's own; the `needs-human-approval` label is the marker.
+agent-review's approve action (`approval.cjs` in CruGlobal/agent-review, called by
+`.github/workflows/agent-review-approve.yml`) will not approve while a person's copy of that label is on the
+pull request, and never removes it.
 
 - **An agent's pull request**, for `agent-alone` or `agent-builds` work: the agent runs `/agent-review:review`
   and posts the report. Once `CI gate` has passed (`gh pr checks <n> --watch`), the report is clean and the bot

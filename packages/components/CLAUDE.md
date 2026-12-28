@@ -10,7 +10,7 @@ npm run start:docs         # Docs site dev server (Astro, localhost:4321)
 npm run build              # Production build (esbuild)
 npm test                   # Run all component tests (web-test-runner)
 npm run test:component -- button  # Watch one component's tests (needs an interactive terminal)
-npx web-test-runner --group button  # Run one component's tests once
+npx --no -- web-test-runner --group button  # Run one component's tests once
 npm run create             # Create new component (interactive Plop prompt)
 npm run verify             # Full gate: format, build, lint, spelling, types, check scripts, then tests
 npm run check-types        # TypeScript type checking
@@ -96,7 +96,7 @@ Missing tags will cause missing documentation and incomplete CEM output.
 - **Accessibility**: `await expect(el).to.be.accessible();`
 - **Form controls**: `runFormControlBaseTests({ tagName: 'cs-input', formValue: { dirtyValue: 'x' } })` from `src/internal/test/form-control-base-tests.js` — validity **and** reset. Pass `formValue` or reset goes untested: `property: 'checked'` for boolean controls (the dirty value is derived), `dirtyValue` for everything else. Use `init` when the value must match a child, as `cs-select` does with its options. Omit `formValue` only when the control owns no value — `cs-button`, `cs-radio` — which records that rather than hiding it.
 - **Spies/stubs**: Sinon. **Async helpers**: `aTimeout(ms)`, `waitUntil(() => condition)`.
-- **Run single component**: `npx web-test-runner --group <name>` runs it once (group = component name without `cs-` prefix). `npm run test:component -- <name>` watches, and fails without an interactive terminal, so agents use the first.
+- **Run single component**: `npx --no -- web-test-runner --group <name>` runs it once (group = component name without `cs-` prefix). `npm run test:component -- <name>` watches, and fails without an interactive terminal, so agents use the first. Keep `--no`: without it, a checkout that skipped `npm ci` downloads an unrelated package of that name.
 - **Stop `npm start` before `npm run build` or the full suite.** Both write `dist/`, so a concurrent build reads a half-written file and a concurrent test run times out.
 - **A component change does not reach the tests until you build.** `web-test-runner.config.js`'s `testRunnerHtml` imports every component from `/dist/bundled/`; esbuild compiles only the `.test.ts` file from source. So editing a component and re-running its group tests the _previous_ build — silently, with no error. Run `npm run build` first, or use `npm run verify`, which builds before testing. Editing only the test file needs no build.
 - **A mass failure is usually load, not a regression.** The runner fills the machine on purpose, so a busy one crosses the 5000ms timeout and cascades — dozens of failures concentrated in one heavy component on one engine, all passing in isolation. Two causes seen: a watcher running alongside, and simply a loaded machine. Confirm with **`WTR_CONCURRENCY=1 npm test`**, which is serial, ~2.4× slower, and reliable — `--concurrency` is a no-op, see the comment in `web-test-runner.config.js`. Only failures that survive that are real.
