@@ -6,24 +6,25 @@ import { after, before, describe, it, mock } from 'node:test';
 import { generateAgentSkill } from './agent-skill.js';
 
 describe('the framework guides in the agent skill', () => {
-  let root;
+  const roots = [];
   let guides;
 
   // Runs the whole generator on a small content folder. It holds only the framework guides, so the generator
   // warns about every other page it lists by name; those warnings are silenced here.
-  before(async () => {
-    root = mkdtempSync(join(tmpdir(), 'agent-skill-'));
+  async function buildSkill(frameworks) {
+    const root = mkdtempSync(join(tmpdir(), 'agent-skill-'));
+    roots.push(root);
+    mkdirSync(join(root, 'content/frameworks'), { recursive: true });
     const page = { customElement: true, tagName: 'cs-page', slots: [{ name: 'header' }] };
     const files = {
       'custom-elements.json': JSON.stringify({
         modules: [{ path: 'components/page/page.js', declarations: [page] }],
       }),
       'content/components/page.md': '---\ntitle: Page\n---\n',
-      'content/frameworks/index.md': '---\ntitle: Frameworks\n---\n',
-      'content/frameworks/notes.txt': 'Not a guide.',
-      'content/frameworks/react.md': '---\ntitle: React\n---\n\nUse it in React.\n',
-      'content/frameworks/brand-new.md': '---\ntitle: Brand New\n---\n\nUse it in Brand New.\n',
     };
+    for (const [name, text] of Object.entries(frameworks)) {
+      files[`content/frameworks/${name}`] = text;
+    }
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), text);
@@ -41,10 +42,21 @@ describe('the framework guides in the agent skill', () => {
     } finally {
       warn.mock.restore();
     }
-    guides = join(root, 'skill/references/frameworks');
+    return join(root, 'skill/references/frameworks');
+  }
+
+  const react = '---\ntitle: React\n---\n\nUse it in React.\n';
+
+  before(async () => {
+    guides = await buildSkill({
+      'index.md': '---\ntitle: Frameworks\n---\n',
+      'notes.txt': 'Not a guide.',
+      'react.md': react,
+      'brand-new.md': '---\ntitle: Brand New\n---\n\nUse it in Brand New.\n',
+    });
   });
 
-  after(() => rmSync(root, { recursive: true, force: true }));
+  after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
 
   it('ships a guide that nobody added to a list', () => {
     assert.ok(existsSync(join(guides, 'brand-new.md')), 'brand-new.md is missing from the skill');
@@ -56,5 +68,31 @@ describe('the framework guides in the agent skill', () => {
 
   it('ships every guide in the folder, and only the guides', () => {
     assert.deepEqual(readdirSync(guides).sort(), ['brand-new.md', 'react.md']);
+  });
+
+  it('leaves out a draft guide', async () => {
+    const built = await buildSkill({ 'react.md': react, 'vue.md': '---\ntitle: Vue\ndraft: true\n---\n' });
+    assert.deepEqual(readdirSync(built), ['react.md']);
+  });
+
+  it('leaves out a file whose name starts with an underscore', async () => {
+    const built = await buildSkill({ 'react.md': react, '_notes.md': '---\ntitle: Notes\n---\n' });
+    assert.deepEqual(readdirSync(built), ['react.md']);
+  });
+
+  it('fails when the folder holds no guides', async () => {
+    await assert.rejects(buildSkill({}), /No framework guides found in .*content[\\/]frameworks/);
+  });
+
+  it('fails when every guide is a draft', async () => {
+    await assert.rejects(buildSkill({ 'vue.md': '---\ntitle: Vue\ndraft: true\n---\n' }), /No framework guides found/);
+  });
+
+  it('fails on an .mdx guide, which the skill cannot copy', async () => {
+    await assert.rejects(buildSkill({ 'react.md': react, 'vue.mdx': react }), /cannot copy frameworks\/vue\.mdx/);
+  });
+
+  it('fails on a subfolder, which the skill cannot copy', async () => {
+    await assert.rejects(buildSkill({ 'react.md': react, 'js/vue.md': react }), /cannot copy frameworks\/js\./);
   });
 });

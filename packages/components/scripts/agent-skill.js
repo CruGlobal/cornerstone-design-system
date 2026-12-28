@@ -788,7 +788,7 @@ function generateLayoutUtilitiesDocFromMarkdown(contentDir, destDir, baseUrl) {
 /**
  * The pages the skill carries that are chosen by hand, as source path → destination. A table rather than a call
  * site each, so adding or moving a page is one line and the set is readable at a glance. Component pages and
- * framework guides are not listed: every one ships, so they are read from their folders.
+ * framework guides are not listed: they are read from their folders.
  */
 const SKILL_PAGES = [
   ['index.md', '', 'installation.md'],
@@ -814,13 +814,31 @@ const SKILL_PAGES = [
   ['tokens/typography.md', 'tokens', 'typography.md'],
 ];
 
-/** A `SKILL_PAGES` row for every guide in `frameworks/`, sorted so the order is the same on every machine. */
+/**
+ * A `SKILL_PAGES` row for every guide in `frameworks/`, sorted so the order is the same on every machine. Drafts
+ * and names starting with `_` are left out because the docs site does not publish them either. Anything that would
+ * drop a published guide from the skill without a word throws instead.
+ */
 function getFrameworkPages(contentDir) {
-  return fs
-    .readdirSync(path.join(contentDir, 'frameworks'))
-    .filter((name) => name.endsWith('.md') && name !== 'index.md')
-    .sort()
-    .map((name) => [`frameworks/${name}`, 'frameworks', name]);
+  const dir = path.join(contentDir, 'frameworks');
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+
+  const unsupported = entries.find((entry) => entry.isDirectory() || entry.name.endsWith('.mdx'));
+  if (unsupported) {
+    throw new Error(
+      `The agent skill cannot copy frameworks/${unsupported.name}. Write each guide as an .md file directly in ${dir}.`,
+    );
+  }
+
+  const names = entries
+    .map((entry) => entry.name)
+    .filter((name) => name.endsWith('.md') && name !== 'index.md' && !name.startsWith('_'))
+    .filter((name) => matter(fs.readFileSync(path.join(dir, name), 'utf-8')).data.draft !== true);
+  if (names.length === 0) {
+    throw new Error(`No framework guides found in ${dir}; the agent skill would ship without any.`);
+  }
+
+  return names.sort().map((name) => [`frameworks/${name}`, 'frameworks', name]);
 }
 
 export async function generateAgentSkill(options = {}) {
