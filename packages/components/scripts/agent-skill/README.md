@@ -35,8 +35,10 @@ so the docs site does not need to be built first. `SKIP_SLOW_STEPS=true` skips i
 After it writes `SKILL.md` and the per-component `components/*.md`, it copies `choosing-components.md`
 from this directory into the output `references/` dir verbatim. It copies that file by name, so a new
 file here ships only once it is added to that `fs.copyFileSync` call. Alongside it go the generated
-`themes.md` and `support.md`, `utilities/layout.md`, and the docs pages listed in `agent-skill.js`'s
-`SKILL_PAGES`.
+`themes.md` and `support.md`, `utilities/layout.md`, every published guide in the docs `frameworks/` folder,
+and the docs pages listed in `agent-skill.js`'s `SKILL_PAGES`. Drafts and files starting with `_` stay out, as
+they do on the site, and so do hidden files. The build fails if that folder has no guides, a published `.mdx`
+guide or any subfolder, because the skill copies only `.md` files directly inside it.
 
 The generated `SKILL.md` also gets two pointers to `choosing-components.md`: a callout under
 `## Components` ("Not sure which one to pick?") and the lead entry in
