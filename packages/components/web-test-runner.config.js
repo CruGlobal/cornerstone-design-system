@@ -83,6 +83,29 @@ if (process.env.WTR_RECORD_DURATIONS === 'true') {
   reporters.push(durationsReporter({ path: TEST_DURATIONS }));
 }
 
+// The `ax-node` command behind `src/internal/test/ax-node.ts`: one element's node in the engine's own accessibility
+// tree, with `interestingOnly: false` so an element that is out of the tree can be told from one that is in it with
+// nothing to say. `a11ySnapshotPlugin` cannot, and reads the whole page when its selector matches nothing. A command
+// that returns null counts as unhandled, so both misses come back as objects.
+function axNodePlugin() {
+  return {
+    name: 'ax-node-command',
+    async executeCommand({ command, payload, session }) {
+      if (command !== 'ax-node') {
+        return undefined;
+      }
+
+      const page = session.browser.getPage(session.id);
+      const element = await page.$(payload.selector);
+      if (!element) {
+        return { missing: true };
+      }
+
+      return (await page.accessibility.snapshot({ root: element, interestingOnly: false })) ?? { notInTree: true };
+    },
+  };
+}
+
 export default {
   rootDir: '.',
   files, // "default" group — every test file, or this run's shard of them
@@ -145,8 +168,9 @@ export default {
       target: 'es2020',
     }),
     litSsrPlugin(),
-    // Calls Playwright's deprecated `page.accessibility`. Check it still exists before raising the Playwright pin.
+    // Both call Playwright's deprecated `page.accessibility`. Check it still exists before raising the Playwright pin.
     a11ySnapshotPlugin(),
+    axNodePlugin(),
   ],
   browsers,
   testRunnerHtml: (testFramework) => `

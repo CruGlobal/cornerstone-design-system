@@ -2,13 +2,27 @@ import { aTimeout, expect, waitUntil } from '@open-wc/testing';
 import { resetMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
-import { clickOnElement, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
 import type CsTooltip from '../tooltip/tooltip.js';
 import type CsCopyButton from './copy-button.js';
 
 const ignoredRules: string[] = [];
+
+/** The default button is named by its label and not described by its own tooltip, whose text is that label. */
+async function expectNamedNotDescribed(el: CsCopyButton, name: string) {
+  const node = await axNodeInTree(`#${el.id} #copy-button`);
+  const button = el.shadowRoot!.querySelector('#copy-button')!;
+
+  expect(node).to.include({ role: 'button', name });
+  // WebKit's snapshot has no ARIA description, so there only the DOM is checked.
+  if (!isWebkit) {
+    expect(node.description ?? '').to.equal('');
+  }
+  expect(button.hasAttribute('aria-describedby')).to.be.false;
+}
 
 describe('<cs-copy-button>', () => {
   afterEach(() => {
@@ -21,6 +35,50 @@ describe('<cs-copy-button>', () => {
         it('should pass accessibility tests', async () => {
           const el = await fixture<CsCopyButton>(html`<cs-copy-button value="something"></cs-copy-button>`);
           await expect(el).to.be.accessible({ ignoredRules });
+        });
+
+        it('should not be described by its own tooltip, before or after a copy', async () => {
+          sinon.stub(navigator.clipboard, 'writeText').resolves();
+          const el = await fixture<CsCopyButton>(
+            html`<cs-copy-button id="copy" value="test" feedback-duration="2000"></cs-copy-button>`,
+          );
+          // With SSR for copy-button, we need to wait for the first update and the following update to complete.
+          el.requestUpdate();
+          await el.updateComplete;
+
+          // Without the tooltip pointed at the button there is nothing to test.
+          const tooltip = el.shadowRoot!.querySelector<CsTooltip>('cs-tooltip')!;
+          expect(tooltip).to.exist;
+          await tooltip.updateComplete;
+          expect(tooltip.anchor).to.equal(el.shadowRoot!.querySelector('#copy-button'));
+
+          await expectNamedNotDescribed(el, 'Copy');
+
+          await clickOnElement(el);
+          await waitUntil(() => el.status === 'success');
+          await el.updateComplete;
+          await expectNamedNotDescribed(el, 'Copied');
+        });
+
+        it('should let its tooltip describe a custom trigger, whose name is its own', async () => {
+          const el = await fixture<CsCopyButton>(html`
+            <cs-copy-button value="test"><button id="custom">Copy link</button></cs-copy-button>
+          `);
+          await el.updateComplete;
+
+          const trigger = el.querySelector<HTMLButtonElement>('#custom')!;
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip[slot="cs-internal-tooltip"]')!;
+          expect(tooltip).to.exist;
+          await tooltip.updateComplete;
+          expect(tooltip.anchor).to.equal(trigger);
+
+          const node = await axNodeInTree('#custom');
+          expect(node).to.include({ role: 'button', name: 'Copy link' });
+          // WebKit's snapshot has no ARIA description, so there only the DOM is checked.
+          if (!isWebkit) {
+            expect(node.description).to.equal('Copy');
+          }
+          expect(trigger.ariaDescribedByElements ?? []).to.have.members([tooltip]);
         });
       });
 
