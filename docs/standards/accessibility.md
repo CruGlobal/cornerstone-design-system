@@ -129,15 +129,15 @@ as the dialog, drawer, dropdown and popup tests do.
   as a screen-reader or disabled-user test having been run.
 - Inspiration Screens are checked by `check:a11y` in `packages/docs`, after the build: axe on each State file
   as a whole document, in Chromium, light and dark, against WCAG 2.2 A and AA plus `landmark-one-main`,
-  `page-has-heading-one` and `region`. A Screen fails on a violation, a 400-or-above response for its own
-  assets, or a page error, so it needs `lang`, a `<title>`, a `<main>` and an `<h1>`. axe's `incomplete`
+  `page-has-heading-one` and `region`. A Screen fails on a violation, a missing or blocked request for its
+  own assets, or a page error, so it needs `lang`, a `<title>`, a `<main>` and an `<h1>`. axe's `incomplete`
   results print as "needs review" and never fail; `cs-button` text contrast is one (UIUX-252), so a green
   run is not a contrast pass there.
 - The one exemption is `findComposedSkipLinks`, which sets aside `cs-page`'s shadow-root skip link under
   `region` and comes out with its known-gaps row (#304). Look for: a rule turned off, an exemption matched by
-  selector, or a Screen that pins `cs-light` or `cs-dark` on `<html>` or `<body>`, which the check then runs
-  in that scheme only. `test:a11y` proves each failure against `scripts/fixtures/check-a11y/`; a new failure
-  mode adds a fixture there.
+  selector, or a Screen the check runs in one scheme only: one with `cs-light` or `cs-dark` on `<html>` or
+  `<body>`, or on a wrapper around all of its text. `test:a11y` proves each failure against
+  `scripts/fixtures/check-a11y/`; a new failure mode adds a fixture there.
 
 **Target size**
 

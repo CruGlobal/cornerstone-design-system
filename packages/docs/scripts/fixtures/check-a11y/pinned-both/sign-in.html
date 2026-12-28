@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  A test Screen that renders the other scheme in both runs, for check-a11y.test.js. Never built into the site.
+  A script pins <body> to dark when the reader prefers light, and to light when they prefer dark. Each run alone
+  looks pinned and is skipped, which leaves the Screen with no run at all. The check must fail that rather than
+  pass a page axe never saw.
+-->
+<html lang="en" class="cs-cloak">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in</title>
+    <link rel="stylesheet" href="../../../../dist/styles/themes/default.css" />
+    <link rel="stylesheet" href="../../../../dist/styles/cornerstone.css" />
+    <script type="module" src="../../../../dist/cornerstone.loader.js"></script>
+  </head>
+  <body>
+    <script>
+      document.body.className = matchMedia('(prefers-color-scheme: dark)').matches ? 'cs-light' : 'cs-dark';
+    </script>
+    <main class="cs-stack">
+      <h1>Sign in</h1>
+      <form class="cs-stack">
+        <cs-input label="Email" type="email" name="email"></cs-input>
+        <cs-input label="Password" type="password" name="password"></cs-input>
+        <cs-button type="submit" variant="brand">Sign in</cs-button>
+      </form>
+    </main>
+  </body>
+</html>

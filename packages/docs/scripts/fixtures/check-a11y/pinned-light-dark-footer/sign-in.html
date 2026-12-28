@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  The clean sign-in test Screen pinned to light on <body>, with a dark footer, for check-a11y.test.js. Never
+  built into the site. The footer is part of a light page's design, so it must not undo the pin: the Screen runs
+  light only and passes. A dark run would fail on the fixed dark-grey text.
+-->
+<html lang="en" class="cs-cloak">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in</title>
+    <link rel="stylesheet" href="../../../../dist/styles/themes/default.css" />
+    <link rel="stylesheet" href="../../../../dist/styles/cornerstone.css" />
+    <script type="module" src="../../../../dist/cornerstone.loader.js"></script>
+  </head>
+  <body class="cs-light">
+    <main class="cs-stack">
+      <h1>Sign in</h1>
+      <p style="color: #333333">Use the email you signed up with.</p>
+      <form class="cs-stack">
+        <cs-input label="Email" type="email" name="email"></cs-input>
+        <cs-input label="Password" type="password" name="password"></cs-input>
+        <cs-button type="submit" variant="brand">Sign in</cs-button>
+      </form>
+    </main>
+    <footer class="cs-dark" style="background: var(--cs-color-surface-default)">
+      <p>Made by the ministry tools team.</p>
+    </footer>
+  </body>
+</html>

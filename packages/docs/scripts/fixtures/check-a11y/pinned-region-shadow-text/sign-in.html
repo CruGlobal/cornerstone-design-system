@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  A sign-in test Screen whose only plain text sits in a small `cs-light` header, for check-a11y.test.js. Never
+  built into the site. The field labels are text too, but `cs-input` renders them in its shadow root. They are not
+  pinned, so the Screen must still run dark, where their fixed dark-grey colour fails contrast.
+-->
+<html lang="en" class="cs-cloak">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in</title>
+    <link rel="stylesheet" href="../../../../dist/styles/themes/default.css" />
+    <link rel="stylesheet" href="../../../../dist/styles/cornerstone.css" />
+    <script type="module" src="../../../../dist/cornerstone.loader.js"></script>
+    <style>
+      cs-input::part(form-control-label) {
+        color: #333333;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="cs-stack">
+      <header class="cs-light" style="background: var(--cs-color-surface-default)"><h1>Sign in</h1></header>
+      <form class="cs-stack">
+        <cs-input label="Email" type="email" name="email"></cs-input>
+        <cs-input label="Password" type="password" name="password"></cs-input>
+      </form>
+    </main>
+  </body>
+</html>
