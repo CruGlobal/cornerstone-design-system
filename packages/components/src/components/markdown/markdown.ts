@@ -15,6 +15,9 @@ const connectedInstances = new Set<CsMarkdown>();
  * @status experimental
  * @since 0.1
  *
+ * @slot - The markdown to render, inside a `<script type="text/markdown">` element. The rendered HTML is added
+ *  beside it.
+ *
  * @ssr - `<cs-markdown>` parses the content of its children at runtime, which requires a DOM. It can't render during SSR — use it on the client only.
  */
 @customElement('cs-markdown')

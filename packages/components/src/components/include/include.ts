@@ -15,6 +15,8 @@ import { requestInclude } from './request.js';
  * @status stable
  * @since 0.1
  *
+ * @slot - The included content. The component fills it once the file loads, replacing anything placed here.
+ *
  * @event cs-load - Emitted when the included file is loaded.
  * @event {{ status: number }} cs-include-error - Emitted when the included file fails to load due to an error.
  *
