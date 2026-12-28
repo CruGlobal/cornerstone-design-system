@@ -50,11 +50,11 @@
  *
  * **A pinned scheme is honoured.** Theme CSS applies `.cs-light` and `.cs-dark` on any element, so a class
  * lower in the tree beats the one on `<html>`: a Screen with `cs-light` on `<body>` would render light in the
- * dark run and pass it falsely. So after the switch the check reads the computed `color-scheme` of every
- * visible line of text: when all of it renders the other scheme because of a `cs-light` or `cs-dark` class,
- * the Screen is run in that scheme only, and the report says so. That holds wherever the class sits and
- * whatever else `<body>` holds. Smaller pinned regions, a page `cs-invert` flips, and any `cs-theme-<name>`
- * class are left as the author wrote them.
+ * dark run and pass it falsely. So a Screen is run in one scheme only, and the report says so, when
+ * `findPinnedScheme` finds the whole page pinned to it: by the class on `<html>` or `<body>`, or by all of its
+ * visible text rendering that scheme because of a class lower down. A Screen pinned to dark is not given
+ * `cs-dark` on `<html>` as well, so it is judged on the background it really has. Smaller pinned regions, a page
+ * `cs-invert` flips, and any `cs-theme-<name>` class are left as the author wrote them.
  *
  * **A state file fails** on any axe violation, on any response of 400 or above under the site's address (a
  * missing stylesheet or script still renders, just wrongly, and axe would judge the wrong page), and on any
@@ -240,38 +240,84 @@ const targetsOf = (nodes) =>
 const QUIET_MS = 500;
 
 /**
- * Finds a colour scheme the Screen pins for its whole page, by what it rendered rather than by its markup's
- * shape: if every visible line of text has the same computed `color-scheme`, that is not the mode being run,
- * and the nearest `cs-light` or `cs-dark` above it sets it, the page is pinned. The themes set
- * `color-scheme` on both classes, so this finds a pin at any depth and with any siblings.
+ * Finds a colour scheme the Screen pins for its whole page, when that is not the mode being run. Runs in the
+ * page, and looks for two things in order:
  *
- * Mixed schemes are a smaller pinned region (a dark band) and part of the design, so they are left alone. So is
- * a page `cs-invert` flips: it renders the other scheme in both modes, and both are what a reader sees.
+ *   - every visible line of text renders the other scheme, and the nearest `cs-light` or `cs-dark` above each
+ *     one sets it. This goes by what rendered, so it finds a pin at any depth and with any siblings;
+ *   - `<body>`, or else `<html>`, carries the other scheme's class. That pins the page even when a region
+ *     inside it uses the scheme being run, such as a dark footer on a light page.
+ *
+ * Text in open shadow roots counts, since most of a Screen's labels are there. Without it, a small pinned region
+ * holding the only plain text would look like the whole page and skip a mode.
+ *
+ * A pinned region on an unpinned page is part of the design, so it is left alone. So is a page `cs-invert`
+ * flips: it renders the other scheme in both modes, and both are what a reader sees.
  */
 function findPinnedScheme(modeName) {
   const ignored = new Set(['script', 'style', 'template', 'noscript']);
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const holders = new Set();
 
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const el = node.parentElement;
+  // A `display: contents` element has no box, so `checkVisibility` calls it hidden while its text shows. A slot
+  // is one, and `cs-input` renders its label as a slot's fallback, so ask the nearest element with a box.
+  const isVisible = (el) => {
+    let box = el;
 
-    if (node.textContent.trim() && el && !ignored.has(el.localName) && el.checkVisibility()) {
-      holders.add(el);
+    while (box && getComputedStyle(box).display === 'contents') {
+      box = box.parentElement ?? box.getRootNode().host;
     }
-  }
 
-  const elements = holders.size > 0 ? [...holders] : [document.body];
-  const schemes = new Set(elements.map((el) => getComputedStyle(el).colorScheme));
-  const [scheme] = schemes;
+    return Boolean(box?.checkVisibility());
+  };
 
-  if (schemes.size !== 1 || scheme === modeName || (scheme !== 'light' && scheme !== 'dark')) {
+  const collect = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node instanceof Element) {
+        if (node.shadowRoot) {
+          collect(node.shadowRoot);
+        }
+
+        continue;
+      }
+
+      // Text directly in a shadow root has no parent element, so its host stands for it.
+      const el = node.parentElement ?? /** @type {ShadowRoot} */ (root).host;
+
+      if (node.textContent.trim() && !ignored.has(el.localName) && isVisible(el)) {
+        holders.add(el);
+      }
+    }
+  };
+
+  // `closest` stops at a shadow root, so carry on from its host.
+  const pinAbove = (el) => {
+    for (let from = el; from; from = from.getRootNode().host) {
+      const pin = from.closest('.cs-light, .cs-dark');
+
+      if (pin) {
+        return pin;
+      }
+    }
+
     return null;
-  }
+  };
 
-  const pin = elements[0].closest('.cs-light, .cs-dark');
+  /** The element whose own class makes `el` render the other scheme, or null. */
+  const otherSchemePin = (el) => {
+    const scheme = getComputedStyle(el).colorScheme;
+    const pin = pinAbove(el);
 
-  return pin?.classList.contains(`cs-${scheme}`) ? { scheme, by: `<${pin.localName} class="${pin.className}">` } : null;
+    return scheme !== modeName && pin?.classList.contains(`cs-${scheme}`) ? pin : null;
+  };
+
+  collect(document.body);
+
+  const pins = [...holders].map(otherSchemePin);
+  const pin = pins.length > 0 && pins.every(Boolean) ? pins[0] : otherSchemePin(document.body);
+
+  return pin ? { scheme: getComputedStyle(pin).colorScheme, by: `<${pin.localName} class="${pin.className}">` } : null;
 }
 
 /**
@@ -447,23 +493,30 @@ async function checkState(context, screen, mode) {
       throw new Error(`${notReady} within ${READY_TIMEOUT / 1000}s, so axe would judge a half-rendered page`);
     }
 
-    await page.evaluate(async (className) => {
-      const html = document.documentElement;
+    // A Screen that already pins this mode is left as written. The class would also paint `<html>`'s background,
+    // which hides the light text on a white page a reader gets from a dark pin with no background of its own.
+    const alreadyPinned = mode.className && (await page.evaluate(findPinnedScheme, 'light'));
 
-      // A scheme the author put on `<html>` is kept, rather than set beside one it would override.
-      if (className && !html.classList.contains('cs-light') && !html.classList.contains('cs-dark')) {
-        html.classList.add(className);
-      }
+    await page.evaluate(
+      async (className) => {
+        const html = document.documentElement;
 
-      await Promise.all(
-        [...document.querySelectorAll('*')]
-          .filter((el) => el.localName.startsWith('cs-'))
-          .map((el) => /** @type {any} */ (el).updateComplete),
-      );
+        // A scheme the author put on `<html>` is kept, rather than set beside one it would override.
+        if (className && !html.classList.contains('cs-light') && !html.classList.contains('cs-dark')) {
+          html.classList.add(className);
+        }
 
-      // Two frames, so the styles a class change triggers are applied before axe reads them.
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }, mode.className);
+        await Promise.all(
+          [...document.querySelectorAll('*')]
+            .filter((el) => el.localName.startsWith('cs-'))
+            .map((el) => /** @type {any} */ (el).updateComplete),
+        );
+
+        // Two frames, so the styles a class change triggers are applied before axe reads them.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      },
+      alreadyPinned ? null : mode.className,
+    );
 
     // The quiet window starts over at the switch, so files it asks for get the full `QUIET_MS` to start,
     // however long ago the load's own requests went quiet.

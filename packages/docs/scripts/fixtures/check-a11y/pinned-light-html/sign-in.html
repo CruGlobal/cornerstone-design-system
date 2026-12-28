@@ -1,0 +1,27 @@
+<!doctype html>
+<!--
+  The clean sign-in test Screen pinned to light on <html>, for check-a11y.test.js. Never built into the site.
+  The check keeps that class and adds no `cs-dark` beside it, so the Screen runs light only. Its fixed dark-grey
+  text would fail contrast on a dark page.
+-->
+<html lang="en" class="cs-cloak cs-light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in</title>
+    <link rel="stylesheet" href="../../../../dist/styles/themes/default.css" />
+    <link rel="stylesheet" href="../../../../dist/styles/cornerstone.css" />
+    <script type="module" src="../../../../dist/cornerstone.loader.js"></script>
+  </head>
+  <body>
+    <main class="cs-stack">
+      <h1>Sign in</h1>
+      <p style="color: #333333">Use the email you signed up with.</p>
+      <form class="cs-stack">
+        <cs-input label="Email" type="email" name="email"></cs-input>
+        <cs-input label="Password" type="password" name="password"></cs-input>
+        <cs-button type="submit" variant="brand">Sign in</cs-button>
+      </form>
+    </main>
+  </body>
+</html>

@@ -233,6 +233,57 @@ describe('check-a11y', () => {
     assert.doesNotMatch(output, /\[light\]/);
   });
 
+  it('fails light text on a white page when a dark pin paints no background, rather than darkening the page', () => {
+    const { status, output } = check(join(fixtures, 'pinned-dark-unpainted'));
+
+    assert.equal(status, 1, output);
+    assert.match(output, /pinned to dark by <body class="cs-dark">, so only the dark run was made/);
+    assert.match(output, /\[dark\] color-contrast \(serious\): .*\n(?:\s+.*\n)*?.*background color: #ffffff/);
+    assert.doesNotMatch(output, /\[light\]/);
+  });
+
+  it('keeps a pin on <html> as written and runs that scheme only', () => {
+    const { status, output } = check(join(fixtures, 'pinned-light-html'));
+
+    assert.equal(status, 0, output);
+    assert.match(output, /pinned to light by <html class="cs-light">, so only the light run was made/);
+    assert.match(output, /1 run \(1 pinned to one scheme\)/);
+  });
+
+  it('honours a pin on <body> when a small region uses the other scheme', () => {
+    const { status, output } = check(join(fixtures, 'pinned-light-dark-footer'));
+
+    assert.equal(status, 0, output);
+    assert.match(output, /pinned to light by <body class="cs-light">, so only the light run was made/);
+    assert.match(output, /1 run \(1 pinned to one scheme\)/);
+  });
+
+  it('counts text inside components, so a small pinned region does not skip a mode', () => {
+    const { status, output } = check(join(fixtures, 'pinned-region-shadow-text'));
+
+    assert.equal(status, 1, output);
+    assert.doesNotMatch(output, /pinned to/);
+    assert.match(output, /\[dark\] color-contrast \(serious\): .*\n\s+cs-input/);
+    assert.match(output, /2 runs .*: 1 failure \(0 light, 1 dark\)/);
+  });
+
+  it('runs both modes on an unpinned Screen with a dark band', () => {
+    const { status, output } = check(join(fixtures, 'dark-band'));
+
+    assert.equal(status, 1, output);
+    assert.doesNotMatch(output, /pinned to/);
+    assert.match(output, /\[dark\] color-contrast \(serious\)/);
+    assert.match(output, /2 runs .*: 1 failure \(0 light, 1 dark\)/);
+  });
+
+  it('runs both modes on a Screen cs-invert flips', () => {
+    const { status, output } = check(join(fixtures, 'inverted'));
+
+    assert.equal(status, 0, output);
+    assert.doesNotMatch(output, /pinned to/);
+    assert.match(output, /2 runs .*: no violations/);
+  });
+
   it('keeps a cs-theme class on <html> and judges the dark run in that theme', () => {
     const { status, output } = check(join(fixtures, 'theme-dark'));
 

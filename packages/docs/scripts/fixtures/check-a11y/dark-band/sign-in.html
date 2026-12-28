@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  The clean sign-in test Screen, unpinned, with one dark band, for check-a11y.test.js. Never built into the site.
+  The band is a pinned region, not a pinned page, so both modes must run. Its fixed dark-grey line outside the band
+  fails contrast only on the dark page, so the dark run must be made and must fail.
+-->
+<html lang="en" class="cs-cloak">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in</title>
+    <link rel="stylesheet" href="../../../../dist/styles/themes/default.css" />
+    <link rel="stylesheet" href="../../../../dist/styles/cornerstone.css" />
+    <script type="module" src="../../../../dist/cornerstone.loader.js"></script>
+  </head>
+  <body>
+    <main class="cs-stack">
+      <h1>Sign in</h1>
+      <p style="color: #333333">Use the email you signed up with.</p>
+      <form class="cs-stack">
+        <cs-input label="Email" type="email" name="email"></cs-input>
+        <cs-input label="Password" type="password" name="password"></cs-input>
+        <cs-button type="submit" variant="brand">Sign in</cs-button>
+      </form>
+    </main>
+    <footer class="cs-dark" style="background: var(--cs-color-surface-default)">
+      <p>Made by the ministry tools team.</p>
+    </footer>
+  </body>
+</html>
