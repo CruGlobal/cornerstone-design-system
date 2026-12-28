@@ -177,10 +177,10 @@ repeated defect in this repository's history.
   <!-- evidence: PR #55, #83, #84, #85, #137, #138, #153, #162, #165, #169, #260, #261, #262, #274, #276, #279 -->
 - **AI failure mode: "verified" by a command that does not exercise the change.** A verification section
   names the command that runs the changed path, and cites a tool only for what it measures:
-  `npm run validate` proves aliasing legality, `scripts/token-hash.mjs` proves Figma parity, `npm pack`
-  never runs the provenance check, and none of them measures contrast (a 1.46:1 indicator shipped behind
-  "0 errors, 0 warnings"). For a markdown-only or plugin-only diff, verification is loading the plugin or
-  a `grep -rn` for dangling references, not `npm run build`.
+  `npm run validate` proves aliasing legality, `npm pack` never runs the provenance check, and neither
+  measures contrast (a 1.46:1 indicator shipped behind "0 errors, 0 warnings"). For a markdown-only or
+  plugin-only diff, verification is loading the plugin or a `grep -rn` for dangling references, not
+  `npm run build`.
   <!-- evidence: PR #50, #51, #52, #53, #54, #76, #81, #83, #110, #112, #114, #137 -->
 - **Deferred work needs an issue number before the thread resolves.** A body that lists review findings
   under "follow-up commits coming" or defers with "tracked separately", or a thread that ends on "latent

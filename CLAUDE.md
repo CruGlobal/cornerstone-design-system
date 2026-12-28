@@ -108,10 +108,6 @@ After a package's first version, only `release.yml` publishes to npm. An agent n
 Why a first publish is done by hand, where provenance is declared (and why not in a root `.npmrc`), and why
 `prepublishOnly` only builds: `.claude/rules/release-publishing.md`, which loads when release config is touched.
 
-## Syncing Tokens from Figma
-
-Use the `/pull-tokens` slash command (requires the Figma plugin for Claude Code — install via `/plugins`). It change-detects via per-subtree FNV-1a hashes and only re-pulls what changed. See `.claude/commands/pull-tokens.md` for the full protocol, including its known `use_figma` size limit.
-
 ## Documentation Site
 
 `packages/docs` is an Astro/Starlight site published to GitHub Pages at

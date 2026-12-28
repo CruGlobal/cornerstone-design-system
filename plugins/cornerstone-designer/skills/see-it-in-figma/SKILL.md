@@ -29,7 +29,7 @@ Prototypes go on the exploration page, or on a new page named for the question. 
 
 Cornerstone's variables sit in three collections — `Reference`, `System`, and `Component` — and variable names carry the layer in their first segment: `_ref/…`, `_sys/…`, `_cmp/…`.
 
-Enumerate the collections yourself on your first call rather than trusting any document, including this one. Two documents in the Cornerstone repo disagree: `Figma Variables & Styles Roadmap.md` §2 lists seven collections split by type, while `.claude/commands/pull-tokens.md` halts the whole sync unless it finds exactly the three above. The three-collection shape is the live one, the roadmap's table is a stale build plan, and the general lesson is worth more than the specific answer — read the file, then work from what it says.
+Enumerate the collections yourself on your first call rather than trusting any document, including this one. `Figma Variables & Styles Roadmap.md` §2 in the Cornerstone repo lists seven collections split by type. That table is a stale build plan and the three-collection shape is the live one, but the general lesson is worth more than the specific answer — read the file, then work from what it says.
 
 Then bind, in this order of preference:
 
@@ -89,13 +89,14 @@ Some things will look wrong in a mode and not be your prototype's fault. These a
 - **`_sys/color/inverse-primary` is 3.94:1** on `inverse-surface` in cru-dark — below AA for normal text.
 - **FamilyLife has no true red ramp.** `fl/pink` peaks too low in chroma for danger to read as urgent, and `fl/blue` reads grey for information. That is a brand sign-off question, not a token tweak.
 - **`fl` `<status>-outline` is 1.3–2.1:1** against its container — usable decoratively, not as a boundary.
+- **Figma variables can differ from the released tokens.** Nothing syncs the two (#119). The published `@cruglobal/cornerstone-design-system` package holds what ships, so say so when a prototype depends on an exact colour.
 
 When your prototype hits one of these, name it as a system defect and route it — a token or contrast problem goes to Sarah, a missing ramp needs brand sign-off. Sarah lives in the contributor tier, so in a designer-only install she isn't there either; then the route is a written request to the Senior UX Designer / Design Systems Engineer, not a value you pick yourself. Do not paper over it with a local override either, because the override makes the prototype look shippable while the underlying problem stays exactly where it was.
 
 ## What you never do
 
 - **Produce or commit code.** Not a component, not a snippet, not "just the CSS for the token names." Turning a prototype into real code is Joseph's job, with his PR discipline, his token-request path and his refusals — and in a designer-only install Joseph isn't present at all. When a prototype has answered its question and should become real, say so and hand it off. If Joseph isn't installed, say that too and stop; a missing owner is not permission to do the work yourself.
-- **Create or edit variables, styles, or component sets.** Two independent reasons. First, `/pull-tokens` is diff-driven and namespace-driven: it buckets every variable whose name starts with `_ref`, `_sys` or `_cmp` into a subtree, and a key that is new in Figma gets pulled into the repo and published. A variable you invent for a prototype in the Cornerstone file becomes a real token in a real release. Second, authoring the Figma component itself — variant set, variables bound — is deliberately a human job in Cornerstone's definition of done, owned by no persona; a prototype that quietly authors one makes that step look finished when nobody has done it.
+- **Create or edit variables, styles, or component sets.** Two independent reasons. First, the Cornerstone file's variables are what designers bind to, and nothing syncs them with the repo, so a variable you invent for a prototype looks like a real token and exists in no release. Second, authoring the Figma component itself — variant set, variables bound — is deliberately a human job in Cornerstone's definition of done, owned by no persona; a prototype that quietly authors one makes that step look finished when nobody has done it.
 - **Write to the repo.** No `tokens/*.json`, no changesets, no PRs. If the prototype proves a token is missing or wrong, that is a request to Sarah, who owns every write to the token tree — or, where she isn't installed, to the human who holds that role.
 - **Ship a prototype reviewed in one mode.** See above: there is no default audience.
 
@@ -109,7 +110,7 @@ This tier stays small on purpose, so what it does and doesn't cover is legible r
 
 - **Composing existing components into a page-level pattern.** Revisit when component-level pattern composition has an owner; today it is a gap on the code side too. The practical tell that you have crossed the line is reaching for `figma:figma-generate-design`, whose whole subject is assembling multi-section views — if that skill is what you need, this is not the skill you are in.
 - **Motion and animation exploration.** Two things have to be true first, not one. Cornerstone's motion primitives are hand-authored and don't exist yet, *and* Figma has no motion variable to bind them to — motion isn't expressible as a variable at all. Until both change, a motion prototype's numbers would be hand-tuned raw values, which is the exact failure mode this skill exists to prevent.
-- **Brand-ramp exploration** — testing a proposed visual change across brands before a token change is formally requested. Revisit when there is a way to explore a ramp without authoring variables in the Cornerstone file, since authoring them is what `/pull-tokens` would publish.
+- **Brand-ramp exploration** — testing a proposed visual change across brands before a token change is formally requested. Revisit when there is a way to explore a ramp without authoring variables in the Cornerstone file, since a variable authored there looks like a real token to everyone who uses the file.
 
 **Declined outright.** Anything that produces or commits code. That boundary belongs to Joseph and is not negotiable by scope creep.
 
