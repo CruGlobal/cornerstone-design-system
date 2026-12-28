@@ -137,7 +137,7 @@ Install one, not several. Each tier declares the plugins it needs, and Claude Co
 | Tier | Install it if you | What it adds | Pulls in |
 | --- | --- | --- | --- |
 | `cornerstone` | use Cornerstone in a product | **Daniel**, the front-door persona; the `cornerstone` and `cornerstone-design` skills, which read the copy your installed package ships; and a session-start hook that points Claude at `cornerstone-design` when `package.json` depends on `@cruglobal/cornerstone-components` | nothing |
-| `cornerstone-dev` | contribute to this repository | the four contributor personas: **Joseph** (components), **Sarah** (tokens, theming, Figma sync), **Esther** (accessibility), **Anna** (docs and stories) | `cornerstone`, `mattpocock-skills`, `figma` |
+| `cornerstone-dev` | contribute to this repository | the four contributor personas: **Joseph** (components), **Sarah** (tokens, theming), **Esther** (accessibility), **Anna** (docs and stories) | `cornerstone`, `mattpocock-skills`, `figma` |
 | `cornerstone-designer` | design with Cornerstone and don't write code | a Figma-only prototyping skill — compose existing components and see the idea, never emit code | `cornerstone`, `figma` |
 | `mattpocock-skills` | nothing; it arrives as a dependency | Matt Pocock's engineering and productivity skills, installed from [mattpocock/skills](https://github.com/mattpocock/skills) at a pinned release, not a copy | nothing |
 
@@ -147,7 +147,7 @@ The tiers are plugins rather than a checklist of things to install by hand, and 
 
 Each dependency is there for a reason worth stating:
 
-- Both non-base tiers need **`figma`**, for different reasons. `cornerstone-designer` needs it because `see-it-in-figma` builds *in* Figma through `use_figma`, which requires the `figma:figma-use` skill first. `cornerstone-dev` needs it because `/pull-tokens` reads variable collections through the same tool, and because Joseph's design-to-code and motion paths carry the same mandatory pairing. A designer never runs `/pull-tokens` — it's a contributor command in this repo, not in any plugin — so it isn't the reason their tier carries the dependency.
+- Both non-base tiers need **`figma`**, for different reasons. `cornerstone-designer` needs it because `see-it-in-figma` builds *in* Figma through `use_figma`, which requires the `figma:figma-use` skill first. `cornerstone-dev` needs it because Joseph's design-to-code and motion paths invoke `figma` skills before they read a design.
 - `cornerstone-dev` needs **`mattpocock-skills`**, [Matt Pocock's engineering and productivity skills](https://github.com/mattpocock/skills), because the contributor personas name those skills in their own instructions; with the plugin missing, the pointers lead nowhere. It's listed in Cru's marketplace rather than taken from Anthropic's, which trails Matt's releases, so the `ref` and `sha` on its entry in `.claude-plugin/marketplace.json` decide the version. Moving them is how Cornerstone upgrades, after checking the release notes for changes the repo has to follow. If you installed `mattpocock-skills` from Anthropic's marketplace yourself, uninstall that copy (`/plugin uninstall mattpocock-skills@claude-plugins-official`) so you don't run two.
 - Both need **`cornerstone`**, because it carries Daniel — the persona that routes a request to the right specialist in the first place.
 
@@ -168,7 +168,7 @@ A hit means your agent wins and Cornerstone's is gone. Plugin agents are **not**
 
 If you find one, rename yours before installing. There is no namespaced name to fall back on, so renaming is the whole remedy.
 
-> **Note:** `/pull-tokens` syncs tokens from Figma into this repository. It's a contributor command living in this repo's own `.claude/commands/`, not in any plugin, so it isn't something a consumer installs or runs. `/design-review` has been **deleted** ([#75](https://github.com/CruGlobal/cornerstone-design-system/issues/75)) and won't be replaced by another command or skill. Its token-compliance and accessibility passes are handled by separately ticketed deterministic CI checks instead of a review pass driven by a model.
+> **Note:** `/design-review` has been **deleted** ([#75](https://github.com/CruGlobal/cornerstone-design-system/issues/75)) and won't be replaced by another command or skill. Its token-compliance and accessibility passes are handled by separately ticketed deterministic CI checks instead of a review pass driven by a model.
 
 ---
 
@@ -178,7 +178,7 @@ The following sections are for contributors to this repository.
 
 ### Prerequisites
 
-Install the `cornerstone-dev` tier (see [Claude Code plugins](#claude-code-plugins) above). It pulls in the Figma plugin for Claude Code, which `/pull-tokens` needs because the sync reads variable collections through Figma's `use_figma` MCP tool rather than a REST endpoint.
+Install the `cornerstone-dev` tier (see [Claude Code plugins](#claude-code-plugins) above). It pulls in the Figma plugin for Claude Code, which Joseph needs because he reads designs through Figma's MCP tools.
 
 Two steps stay yours after the install:
 

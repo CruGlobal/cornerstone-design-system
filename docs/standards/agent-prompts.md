@@ -17,7 +17,7 @@ or the hand-written skill sources that ship in the package (`packages/components
 **Pointers over copies**
 
 A prompt points at the file that owns a rule or a fact; it does not restate it. The copy is the one that
-goes stale. Look for: the `_sys`→`_ref` aliasing rules, bump levels, the Figma hash protocol, or any
+goes stale. Look for: the `_sys`→`_ref` aliasing rules, bump levels, or any
 `CLAUDE.md` rule repeated in a persona; a count ("twenty of seventy", "232 tokens"), a version number, a
 line number, a list of current CI jobs, or a "does not exist yet" that a sibling PR already changed.
 

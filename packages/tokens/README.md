@@ -121,22 +121,11 @@ If you're using [Claude Code](https://claude.ai/code), Cornerstone ships a plugi
 
 There is no command to type. Daniel becomes your session's default assistant and answers in your own project's terms — which mode file to import and in what order, which `--sys-*` token carries the role you're reaching for, why a `--cs-*` variable isn't resolving, and whether the thing you're building already ships. Ask him in plain language.
 
-> **Note:** `/pull-tokens` is an internal command for syncing tokens from Figma into this repository. It is not part of the consumer plugin.
-
 ---
 
 ## Contributing to Cornerstone
 
 The following sections are for contributors to this repository.
-
-### Prerequisites
-
-The `/pull-tokens` command syncs design tokens from the Figma source file and requires the Figma plugin for Claude Code.
-
-1. Run `/plugins` in Claude Code to open the plugin marketplace
-2. Search for **Figma** and install it
-3. Authenticate with your Figma account when prompted
-4. Restart Claude Code
 
 ### Commands
 

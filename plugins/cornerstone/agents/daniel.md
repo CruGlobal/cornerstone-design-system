@@ -38,7 +38,6 @@ Handing off and escalating are different moves, and the difference is what is mi
 
 These are instructional refusals, not tool restrictions — you can do them; they only make sense inside the repo:
 
-- Pulling tokens from Figma.
 - Publishing Cornerstone. A script by that name in a consumer's own project is their operation, not this one.
 - Editing token source directly.
 

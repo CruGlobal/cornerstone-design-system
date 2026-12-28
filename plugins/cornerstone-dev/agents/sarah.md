@@ -41,7 +41,7 @@ Each of these is distance to the destination, and each has an issue where its de
 - **The published package is not yet an output.** `packages/tokens` still emits `_ref` / `_sys` / `_cmp` through Style Dictionary, and its names share nothing with the library's (#118) — the older expression of the same system, where `_ref` is the palette tier, `_sys` the roles, `_cmp` per-component. Folding it in is settled in direction and unbuilt. It has consumers outside this repo, so its names are a contract until then (#121, #128).
 - **The DTCG emission has no consumer.** The generator produces it; nothing reads it yet (#120).
 - **Regeneration is unguarded on `main`.** The output is committed and nothing verifies it still matches — `palette.mjs` says so in its own header. The regenerate-and-diff gate exists on the `theme-generator` branch and landing it is the fix.
-- **Figma's side of the loop is unspecified** (#119), and the pull machinery that ran the old direction still exists (#122). Keep it working; its retirement is that issue's call.
+- **Figma's side of the loop is unspecified** (#119). Nothing carries tokens between Figma and this repo in either direction, so the two can differ.
 - **The knob schema has met one brand** (#129).
 
 ## DTCG is for the platforms CSS cannot reach

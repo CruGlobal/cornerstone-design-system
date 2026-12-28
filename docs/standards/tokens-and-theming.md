@@ -31,8 +31,8 @@ carrying `_ref`, `_sys`, `_cmp`, `$value`, `--cs-color-`, `--cs-font-size`, `--c
 - `build.mjs` registers two transforms, `name/css/cornerstone` (strips the leading `_`) and
   `value/number/unit` (`px`, opacity ratio or `em` by path). A new category that needs a unit goes in
   `PX_CATEGORIES` or the transform, never as a string literal in the JSON.
-- `/pull-tokens` syncs from Figma by per-subtree hash. A sync can reintroduce an alias that validates but
-  is wrong (see the mined rules); read the resolved values, not only the alias legality.
+- An alias can validate and still be wrong (see the mined rules); read the resolved values, not only the
+  alias legality.
 - `libraries/` (the MUI adapter, `daisyui.css`, `cru-icons`) are consumer bridges. A value in them that is
   not emitted from `build/` by a script is a hand-copy that will drift.
 
@@ -89,8 +89,8 @@ the PRs it came from.
 - **Identical-pair aliases pass `validate` and render at 1.00:1.** In `sys/*.json`, reject any `on-<X>` or
   `<X>-outline` token whose `$value` resolves to the same `_ref` as its paired `<X>` or `<X>-container`.
   #50 fixed eight `on-<status>-container` and eleven `<status>-outline` tokens that aliased their own
-  container; every alias was legal. Add the pair check to `scripts/validate-tokens.mjs` so a Figma sync
-  cannot reintroduce it.
+  container; every alias was legal. Add the pair check to `scripts/validate-tokens.mjs` so a later
+  edit cannot reintroduce it.
   <!-- evidence: PR #50 -->
 - **The four mode files drift from each other and nothing catches it.** A non-colour `_sys` change (font
   family, weight, spacing, radius) in one `sys/<brand>-<mode>.json` changes the sibling mode identically in
