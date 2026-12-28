@@ -1,3 +1,5 @@
+import { isServer } from 'lit';
+import type { PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -65,6 +67,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
 
   assumeInteractionOn = ['click'];
   private readonly localize = new LocalizeController(this);
+  private isFollowingLink = false;
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
   @query('slot:not([name])') labelSlot: HTMLSlotElement;
@@ -194,6 +197,18 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
       return;
     }
 
+    // The browser follows the link after every click listener has run. If one of them disables the button, keep the
+    // link attributes until then.
+    if (this.isLink()) {
+      this.isFollowingLink = true;
+      setTimeout(() => {
+        this.isFollowingLink = false;
+        if (this.disabled) {
+          this.requestUpdate();
+        }
+      });
+    }
+
     // Only create a light dom button for submit / reset buttons.
     if (this.type !== 'submit' && this.type !== 'reset') {
       return;
@@ -288,6 +303,20 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
     return this.href ? true : false;
   }
 
+  // Hydration keeps the server's attributes without checking them, so the first render has to repeat the server's state
+  // even if `disabled` has changed since. `firstUpdated()` then renders the current one.
+  private isLinkDisabled() {
+    const serverLink = !isServer && this.didSSR && !this.hasUpdated ? this.button : null;
+    return serverLink ? serverLink.hasAttribute('aria-disabled') : this.disabled;
+  }
+
+  firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    if (this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled) {
+      this.requestUpdate();
+    }
+  }
+
   @watch('disabled', { waitUntilFirstUpdate: true })
   handleDisabledChange() {
     this.customStates.set('disabled', this.disabled);
@@ -332,9 +361,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
 
   render() {
     const isLink = this.isLink();
+    const isDisabled = isLink ? this.isLinkDisabled() : this.disabled;
     // With an href, a disabled link still opens from a middle click, the context menu or a drag.
-    const isEnabledLink = isLink && !this.disabled;
-    const isDisabledLink = isLink && this.disabled;
+    const isDisabledLink = isLink && isDisabled;
+    const hasLinkAttributes = isLink && (!isDisabled || this.isFollowingLink);
     const tag = isLink ? literal`a` : literal`button`;
     return html`
       <${tag}
@@ -342,7 +372,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
         class=${classMap({
           button: true,
           caret: this.withCaret,
-          disabled: this.disabled,
+          disabled: isDisabled,
           loading: this.loading,
           rtl: this.localize.dir() === 'rtl',
           'is-icon-button': this.isIconButton,
@@ -352,14 +382,14 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
         title=${this.title /* An empty title prevents browser validation tooltips from appearing on hover */}
         name=${ifDefined(isLink ? undefined : this.name)}
         value=${ifDefined(isLink ? undefined : this.value)}
-        href=${ifDefined(isEnabledLink ? this.href : undefined)}
-        target=${ifDefined(isEnabledLink ? this.target : undefined)}
-        download=${ifDefined(isEnabledLink ? this.download : undefined)}
-        rel=${ifDefined(isEnabledLink && this.rel ? this.rel : undefined)}
+        href=${ifDefined(hasLinkAttributes ? this.href : undefined)}
+        target=${ifDefined(hasLinkAttributes ? this.target : undefined)}
+        download=${ifDefined(hasLinkAttributes ? this.download : undefined)}
+        rel=${ifDefined(hasLinkAttributes && this.rel ? this.rel : undefined)}
         role=${ifDefined(isLink ? (isDisabledLink ? 'link' : undefined) : 'button')}
         aria-disabled=${ifDefined(isDisabledLink ? 'true' : undefined)}
         aria-busy=${this.loading ? 'true' : 'false'}
-        tabindex=${this.disabled ? '-1' : '0'}
+        tabindex=${isDisabled ? '-1' : '0'}
         @invalid=${this.isButton() ? this.handleInvalid : null}
         @click=${this.handleClick}
       >
