@@ -37,6 +37,8 @@ A flank pairs two items side by side, where one item (the "flank") sits at its n
 
 By default the first child is the flank, but you can pick either end with `cs-flank:start` or `cs-flank:end`. When the main content gets too narrow, the two items wrap onto separate lines automatically.
 
+This utility clears the default margins of its direct children and spaces them with its [gap](/utilities/gap) instead. A margin you set inline or in your own unlayered CSS still applies, on top of the gap. Add a [`cs-gap-*`](/utilities/gap) class to change the gap.
+
 ```html {.example}
 <div class="cs-flank">
   <div></div>
