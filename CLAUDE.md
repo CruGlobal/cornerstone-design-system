@@ -128,8 +128,9 @@ Paths in this section are relative to the repo root, not `packages/tokens`.
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues, reached through the `gh` CLI — including wayfinder maps and their
-child tickets. See `docs/agents/issue-tracker.md`.
+Decisions and work live in Flightdeck's UI/UX project (`UIUX`), reached through the Flightdeck MCP tools, including
+wayfinder maps and their child tickets. GitHub issues only take reports from outside. See
+`docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -137,8 +138,8 @@ The five canonical triage roles, each label string equal to its own name. See `d
 
 ### Domain docs
 
-Multi-context: a root `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per package. Decisions are resolved issues,
-and the rule each one sets lives in `docs/standards/` with a link back. See `docs/agents/domain.md`.
+Multi-context: a root `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per package. Decisions live in
+Flightdeck, and the rule each one sets lives in `docs/standards/` with a link back. See `docs/agents/domain.md`.
 
 ### Code review
 
