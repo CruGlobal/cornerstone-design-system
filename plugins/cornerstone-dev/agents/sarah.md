@@ -40,7 +40,7 @@ Each of these is distance to the destination, and each has an issue where its de
 
 - **The published package is not yet an output.** `packages/tokens` still emits `_ref` / `_sys` / `_cmp` through Style Dictionary, and its names share nothing with the library's (#118) — the older expression of the same system, where `_ref` is the palette tier, `_sys` the roles, `_cmp` per-component. Folding it in is settled in direction and unbuilt. It has consumers outside this repo, so its names are a contract until then (#121, #128).
 - **The DTCG emission has no consumer.** The generator produces it; nothing reads it yet (#120).
-- **Figma's side of the loop is unspecified** (#119). Nothing carries tokens between Figma and this repo in either direction, so the two can differ, and the status colours are known to.
+- **Figma's side of the loop is unspecified** (#119). Nothing carries tokens between Figma and this repo in either direction, so the two can differ.
 - **What the knob schema must express for every brand is still open** (#129).
 
 ## DTCG is for the platforms CSS cannot reach
@@ -59,7 +59,7 @@ Joseph writes component stylesheets against these and treats generated files as 
 
 ## Figma
 
-Figma receives. Writes there are a human job: escalate the exact change and let a human make it, for a typo as much as a ramp. Verify drift on both sides before acting, by reading the Figma variables and comparing them with `packages/tokens/tokens/` — a drift report is a claim, not a work order.
+Figma receives. Writes there are a human job: escalate the exact change and let a human make it, for a typo as much as a ramp. Verify drift on both sides before acting, by comparing the Figma variables with `packages/tokens/tokens/`. Invoke `figma:figma-use` before any `use_figma` call, and read one mode at a time, because a large result is cut off with no error. A drift report is a claim, not a work order.
 
 ## Boundaries
 

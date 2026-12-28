@@ -147,7 +147,7 @@ The tiers are plugins rather than a checklist of things to install by hand, and 
 
 Each dependency is there for a reason worth stating:
 
-- Both non-base tiers need **`figma`**, for different reasons. `cornerstone-designer` needs it because `see-it-in-figma` builds *in* Figma through `use_figma`, which requires the `figma:figma-use` skill first. `cornerstone-dev` needs it because Joseph's design-to-code and motion paths invoke `figma` skills before they read a design.
+- Both non-base tiers need **`figma`**, for different reasons. `cornerstone-designer` needs it because `see-it-in-figma` builds *in* Figma through `use_figma`, which requires the `figma:figma-use` skill first. `cornerstone-dev` needs it because Joseph's design-to-code and motion paths, and Sarah's checks of tokens against Figma, invoke `figma` skills first.
 - `cornerstone-dev` needs **`mattpocock-skills`**, [Matt Pocock's engineering and productivity skills](https://github.com/mattpocock/skills), because the contributor personas name those skills in their own instructions; with the plugin missing, the pointers lead nowhere. It's listed in Cru's marketplace rather than taken from Anthropic's, which trails Matt's releases, so the `ref` and `sha` on its entry in `.claude-plugin/marketplace.json` decide the version. Moving them is how Cornerstone upgrades, after checking the release notes for changes the repo has to follow. If you installed `mattpocock-skills` from Anthropic's marketplace yourself, uninstall that copy (`/plugin uninstall mattpocock-skills@claude-plugins-official`) so you don't run two.
 - Both need **`cornerstone`**, because it carries Daniel — the persona that routes a request to the right specialist in the first place.
 
@@ -178,11 +178,11 @@ The following sections are for contributors to this repository.
 
 ### Prerequisites
 
-Install the `cornerstone-dev` tier (see [Claude Code plugins](#claude-code-plugins) above). It pulls in the Figma plugin for Claude Code, which Joseph needs because he reads designs through Figma's MCP tools.
+Install the `cornerstone-dev` tier (see [Claude Code plugins](#claude-code-plugins) above). It pulls in the Figma plugin for Claude Code, which Joseph and Sarah need because they read designs and variables through Figma's MCP tools.
 
 Two steps stay yours after the install:
 
-1. Authenticate with your Figma account when prompted (only design-to-code work needs it)
+1. Authenticate with your Figma account when prompted (needed for design-to-code work and for comparing tokens with Figma)
 2. Restart Claude Code
 
 ### Commands

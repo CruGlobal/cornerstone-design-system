@@ -89,7 +89,7 @@ Some things will look wrong in a mode and not be your prototype's fault. These a
 - **`_sys/color/inverse-primary` is 3.94:1** on `inverse-surface` in cru-dark — below AA for normal text.
 - **FamilyLife has no true red ramp.** `fl/pink` peaks too low in chroma for danger to read as urgent, and `fl/blue` reads grey for information. That is a brand sign-off question, not a token tweak.
 - **`fl` `<status>-outline` is 1.3–2.1:1** against its container — usable decoratively, not as a boundary.
-- **Figma variables can differ from the released tokens.** Nothing syncs the two, and the status colours are known to differ. What ships is in `packages/tokens/tokens/sys/<mode>.json` in the Cornerstone repo, so say so when a prototype depends on one of those colours.
+- **Figma variables can differ from the released tokens.** Nothing syncs the two (#119). The published `@cruglobal/cornerstone-design-system` package holds what ships, so say so when a prototype depends on an exact colour.
 
 When your prototype hits one of these, name it as a system defect and route it — a token or contrast problem goes to Sarah, a missing ramp needs brand sign-off. Sarah lives in the contributor tier, so in a designer-only install she isn't there either; then the route is a written request to the Senior UX Designer / Design Systems Engineer, not a value you pick yourself. Do not paper over it with a local override either, because the override makes the prototype look shippable while the underlying problem stays exactly where it was.
 
