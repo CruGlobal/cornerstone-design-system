@@ -234,34 +234,71 @@ describe('<cs-page>', () => {
         });
       });
 
-      // The "Default Slot Styles" table in the Page docs lists these defaults, and the design skill's layouts-page.md
-      // points to it. When a default changes on purpose, update the table too.
+      // These defaults are written down in three places. When one changes on purpose, update the "Default Slot Styles"
+      // table in the docs' page.md, the prose around that table, and the slot wrapper section of the design skill's
+      // layouts-page.md.
       describe('slot wrapper layout', () => {
         const layoutOf = (el: CsPage, selector: string) => {
           const content = el.querySelector<HTMLElement>(selector)!;
           expect(content.assignedSlot, `${selector} should be assigned`).to.exist;
-          const { alignItems, backgroundColor, display, flexDirection, flexWrap, gap, justifyContent, paddingTop } =
-            getComputedStyle(content);
-          return { alignItems, backgroundColor, display, flexDirection, flexWrap, gap, justifyContent, paddingTop };
+          const {
+            alignItems,
+            backgroundColor,
+            display,
+            flexDirection,
+            flexGrow,
+            flexWrap,
+            gap,
+            justifyContent,
+            padding,
+          } = getComputedStyle(content);
+          return {
+            alignItems,
+            backgroundColor,
+            display,
+            flexDirection,
+            flexGrow,
+            flexWrap,
+            gap,
+            justifyContent,
+            padding,
+          };
         };
 
-        /** Checks a wrapper against its default layout. Every wrapper is a flex container with a --cs-space-m gap. */
+        /**
+         * The computed gap, background and padding the tokens give on this page, so the tests follow a token instead of
+         * repeating its value.
+         */
+        const resolveTokens = (el: CsPage, padding: string) => {
+          const probe = document.createElement('div');
+          probe.style.gap = 'var(--cs-space-m)';
+          probe.style.backgroundColor = 'var(--cs-color-surface-default)';
+          probe.style.padding = padding;
+          el.querySelector('main')!.append(probe);
+          const { backgroundColor, gap, padding: resolvedPadding } = getComputedStyle(probe);
+          const resolved = { backgroundColor, gap, padding: resolvedPadding };
+          probe.remove();
+
+          // A token that does not resolve leaves the browser's default, which an unstyled wrapper would match.
+          expect(resolved.gap, '--cs-space-m should resolve').to.not.equal('normal');
+          expect(resolved.backgroundColor, '--cs-color-surface-default should resolve').to.not.equal(
+            'rgba(0, 0, 0, 0)',
+          );
+          expect(resolved.padding, `${padding} should resolve`).to.not.equal('0px');
+          return resolved;
+        };
+
+        /** Checks a wrapper against its default layout. Every wrapper is a flex container with the same gap and background. */
         const expectWrapperLayout = (
           el: CsPage,
           slot: string,
-          expected: { flexDirection: string; alignItems: string; justifyContent: string; flexWrap: string },
+          { padding, ...expected }: Omit<ReturnType<typeof layoutOf>, 'backgroundColor' | 'display' | 'gap'>,
         ) => {
-          // Resolve the token on the page itself, so the test follows the token instead of repeating its value.
-          const probe = document.createElement('div');
-          probe.style.gap = 'var(--cs-space-m)';
-          el.querySelector('main')!.append(probe);
-          const spaceM = getComputedStyle(probe).gap;
-          probe.remove();
-          expect(spaceM, '--cs-space-m should resolve to a length').to.match(/^[\d.]+px$/);
-
-          const layout = layoutOf(el, `[slot="${slot}"]`);
-          expect(layout, `${slot} layout`).to.include({ display: 'flex', gap: spaceM, ...expected });
-          expect(layout.paddingTop, `${slot} padding`).to.not.equal('0px');
+          expect(layoutOf(el, `[slot="${slot}"]`), `${slot} layout`).to.deep.equal({
+            display: 'flex',
+            ...resolveTokens(el, padding),
+            ...expected,
+          });
         };
 
         // "normal" is the computed value of an alignment that is not set.
@@ -269,22 +306,29 @@ describe('<cs-page>', () => {
           flexDirection: 'column',
           alignItems: 'normal',
           justifyContent: 'normal',
+          flexGrow: '0',
           flexWrap: 'nowrap',
+          padding: 'var(--cs-space-m)',
         };
         const spreadRow = {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexGrow: '0',
           flexWrap: 'wrap',
+          padding: 'var(--cs-space-xs) var(--cs-space-m)',
         };
-        const footerRow = { ...spreadRow, alignItems: 'start' };
+        // The header wrapper grows to fill the header, which is a flex container that can also hold the menu button.
+        const headerRow = { ...spreadRow, flexGrow: '1', padding: 'var(--cs-space-m)' };
+        const mainHeaderRow = { ...spreadRow, padding: 'var(--cs-space-m) var(--cs-space-3xl)' };
+        const footerRow = { ...spreadRow, alignItems: 'start', padding: 'var(--cs-space-3xl)' };
         const bannerRow = { ...spreadRow, justifyContent: 'center', flexWrap: 'nowrap' };
 
         for (const [slot, expected] of [
           ['banner', bannerRow],
-          ['header', spreadRow],
+          ['header', headerRow],
           ['subheader', spreadRow],
-          ['main-header', spreadRow],
+          ['main-header', mainHeaderRow],
           ['main-footer', footerRow],
           ['footer', footerRow],
           ['menu', column],
@@ -303,19 +347,26 @@ describe('<cs-page>', () => {
           });
         }
 
-        it('should pad a <main> or <section> in the default slot and leave its display alone', async () => {
+        it('should pad only a <main> or <section> in the default slot, and leave every display alone', async () => {
           const el = await fixture<CsPage>(html`
             <cs-page>
               <main>Main content</main>
               <section>Section content</section>
+              <div>Other content</div>
             </cs-page>
           `);
           await el.updateComplete;
 
-          for (const tag of ['main', 'section']) {
-            const layout = layoutOf(el, tag);
-            expect(layout.display, `${tag} display`).to.equal('block');
-            expect(layout.paddingTop, `${tag} padding`).to.not.equal('0px');
+          const { padding } = resolveTokens(el, 'var(--cs-space-3xl)');
+          for (const [selector, expectedPadding] of [
+            ['main', padding],
+            ['section', padding],
+            // The page adds its own skip link target, a <div> with a slot attribute, so leave that one out.
+            ['cs-page > div:not([slot])', '0px'],
+          ]) {
+            const layout = layoutOf(el, selector);
+            expect(layout.display, `${selector} display`).to.equal('block');
+            expect(layout.padding, `${selector} padding`).to.equal(expectedPadding);
           }
         });
 
@@ -362,10 +413,11 @@ describe('<cs-page>', () => {
             backgroundColor: 'rgba(0, 0, 0, 0)',
             display: 'inline',
             flexDirection: 'row',
+            flexGrow: '0',
             flexWrap: 'nowrap',
             gap: 'normal',
             justifyContent: 'normal',
-            paddingTop: '0px',
+            padding: '0px',
           });
         });
 
@@ -382,7 +434,7 @@ describe('<cs-page>', () => {
 
           const layout = layoutOf(el, '[slot="navigation-toggle"]');
           expect(layout.flexDirection).to.equal('row');
-          expect(layout.paddingTop).to.equal('0px');
+          expect(layout.padding).to.equal('0px');
         });
       });
 
