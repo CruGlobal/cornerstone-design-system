@@ -786,8 +786,9 @@ function generateLayoutUtilitiesDocFromMarkdown(contentDir, destDir, baseUrl) {
 }
 
 /**
- * Every page the skill carries, as source path → destination. A table rather than 25 call sites, so
- * adding or moving a page is one line and the set is readable at a glance.
+ * The pages the skill carries that are chosen by hand, as source path → destination. A table rather than a call
+ * site each, so adding or moving a page is one line and the set is readable at a glance. Component pages and
+ * framework guides are not listed: every one ships, so they are read from their folders.
  */
 const SKILL_PAGES = [
   ['index.md', '', 'installation.md'],
@@ -796,11 +797,6 @@ const SKILL_PAGES = [
   ['customizing.md', '', 'customizing.md'],
   ['localization.md', '', 'localization.md'],
   ['theming-overview.md', '', 'theming-overview.md'],
-  ['frameworks/go.md', 'frameworks', 'go.md'],
-  ['frameworks/react.md', 'frameworks', 'react.md'],
-  ['frameworks/rails.md', 'frameworks', 'rails.md'],
-  ['frameworks/tailwind.md', 'frameworks', 'tailwind.md'],
-  ['frameworks/wordpress.md', 'frameworks', 'wordpress.md'],
   ['utilities/native.md', 'utilities', 'native.md'],
   ['utilities/text.md', 'utilities', 'text.md'],
   ['utilities/color.md', 'utilities', 'color.md'],
@@ -817,6 +813,15 @@ const SKILL_PAGES = [
   ['tokens/transitions.md', 'tokens', 'transitions.md'],
   ['tokens/typography.md', 'tokens', 'typography.md'],
 ];
+
+/** A `SKILL_PAGES` row for every guide in `frameworks/`, sorted so the order is the same on every machine. */
+function getFrameworkPages(contentDir) {
+  return fs
+    .readdirSync(path.join(contentDir, 'frameworks'))
+    .filter((name) => name.endsWith('.md') && name !== 'index.md')
+    .sort()
+    .map((name) => [`frameworks/${name}`, 'frameworks', name]);
+}
 
 export async function generateAgentSkill(options = {}) {
   const {
@@ -896,7 +901,7 @@ export async function generateAgentSkill(options = {}) {
     utilities: utilitiesDir,
     tokens: tokensDir,
   };
-  for (const [srcRelPath, section, destFileName] of SKILL_PAGES) {
+  for (const [srcRelPath, section, destFileName] of [...SKILL_PAGES, ...getFrameworkPages(contentDir)]) {
     copyMarkdownDoc(contentDir, destFor[section], srcRelPath, destFileName, baseUrl);
   }
 
