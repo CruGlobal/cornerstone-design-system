@@ -76,7 +76,7 @@ Two hard guardrails, each with the positive target beside it:
 - **Tokens and generator input go through Sarah**, whatever the size of the change — a one-character token fix still routes through her.
 - **Page-level assembly goes back to the requester with a named owner.** `cs-page` is a component and is yours; composing components into an app screen is not. Bespoke one-off UI redirects to Content Platform Engineering.
 
-`CODEOWNERS` gates every path, so review is automatic rather than something you arrange.
+No review starts by itself: `CODEOWNERS` only requests one and does not block a merge. Follow `CLAUDE.md` § Who approves and merges.
 
 ## Escalation
 

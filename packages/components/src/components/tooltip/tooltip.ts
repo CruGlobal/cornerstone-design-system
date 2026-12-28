@@ -6,6 +6,7 @@ import { CsAfterShowEvent } from '../../events/after-show.js';
 import { CsHideEvent } from '../../events/hide.js';
 import { CsShowEvent } from '../../events/show.js';
 import { animateWithClass } from '../../internal/animate.js';
+import { ariaContractOf, hasAriaContract } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
@@ -14,6 +15,10 @@ import { uniqueId } from '../../internal/math.js';
 import { watch } from '../../internal/watch.js';
 import CsPopup from '../popup/popup.js';
 import styles from './tooltip.styles.js';
+
+// Observed beside Lit's own attributes. Kept out of a literal in `observedAttributes`, which the manifest analyzer would
+// list as an undocumented `cs-tooltip` attribute; `hidden` is the global attribute, documented under `trigger`.
+const observedGlobalAttributes = ['hidden'];
 
 /**
  * @summary Tooltips display brief contextual information when the user hovers, focuses, or taps a target element.
@@ -34,6 +39,10 @@ import styles from './tooltip.styles.js';
  * @csspart tooltip__popup - The popup's exported `popup` part. Use this to target the tooltip's popup container.
  * @csspart tooltip__arrow - The popup's exported `arrow` part. Use this to target the tooltip's arrow.
  * @csspart body - The tooltip's body where its content is rendered.
+ *
+ * @cssstate visible - Applied while the tooltip is on screen, from the start of its show animation to the end of its
+ *  hide animation. The tooltip is hidden at all other times, so it is out of the accessibility tree while its text
+ *  still describes its anchor.
  *
  * @cssproperty [--cs-tooltip-max-width=30ch] - The maximum width of the tooltip before its content will wrap.
  * @cssproperty [--cs-tooltip-arrow-size=0.375rem] - The size of the arrow. Set it to `0` to remove the arrow.
@@ -83,7 +92,10 @@ export default class CsTooltip extends CornerstoneElement {
   /** The distance in pixels from which to offset the tooltip away from its target. */
   @property({ type: Number }) distance = 8;
 
-  /** Indicates whether or not the tooltip is open. You can use this in lieu of the show/hide methods. */
+  /**
+   * Indicates whether or not the tooltip is open. You can use this in lieu of the show/hide methods. A tooltip with the
+   * `hidden` attribute does not open, and `open` goes back to `false`.
+   */
   @property({ type: Boolean, reflect: true }) open = false;
 
   /** The distance in pixels from which to offset the tooltip along its target. */
@@ -98,7 +110,8 @@ export default class CsTooltip extends CornerstoneElement {
   /**
    * Controls how the tooltip is activated. Possible options include `click`, `hover`, `focus`, and `manual`. Multiple
    * options can be passed by separating them with a space. When manual is used, the tooltip must be activated
-   * programmatically.
+   * programmatically. A tooltip with the `hidden` attribute stays closed: its triggers, `show()` and `open` do not
+   * show it, and setting `hidden` on an open tooltip closes it.
    */
   @property() trigger = 'hover focus';
 
@@ -106,6 +119,13 @@ export default class CsTooltip extends CornerstoneElement {
   @property({ attribute: 'without-arrow', type: Boolean, reflect: true }) withoutArrow = false;
 
   @property() for: string | null = null;
+
+  /**
+   * @internal Whether the tooltip adds itself to its anchor's description. A Cornerstone component turns it off for a
+   * tooltip whose text only repeats what the anchor already exposes, such as `cs-copy-button`'s label or `cs-slider`'s
+   * value, which would otherwise be read twice.
+   */
+  @property({ attribute: false }) describesAnchor = true;
 
   @state() anchor: null | Element = null;
 
@@ -118,6 +138,20 @@ export default class CsTooltip extends CornerstoneElement {
    * tooltip that showed and whose later hide was cancelled keeps its claim and is restored on a move.
    */
   private holdsDismissible = false;
+
+  static get observedAttributes() {
+    return [...super.observedAttributes, ...observedGlobalAttributes];
+  }
+
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    super.attributeChangedCallback(name, oldValue, newValue);
+
+    // An app that hides an open tooltip closes it, so nothing nobody can see keeps a place on the dismissible stack
+    // and takes the next Escape.
+    if (name === 'hidden' && newValue !== null && this.open) {
+      void this.hide();
+    }
+  }
 
   connectedCallback() {
     super.connectedCallback();
@@ -173,7 +207,7 @@ export default class CsTooltip extends CornerstoneElement {
     this.eventController.abort(null);
 
     if (this.anchor) {
-      this.removeFromAriaLabelledBy(this.anchor, this.id);
+      this.stopDescribingAnchor(this.anchor);
     }
   }
 
@@ -182,6 +216,7 @@ export default class CsTooltip extends CornerstoneElement {
 
     // If the tooltip is visible on init, update its position
     if (this.open) {
+      this.customStates.set('visible', true);
       this.popup.active = true;
       this.popup.reposition();
     }
@@ -199,14 +234,14 @@ export default class CsTooltip extends CornerstoneElement {
       if (this.open) {
         this.hide();
       } else {
-        this.show();
+        this.showFromTrigger();
       }
     }
   };
 
   private handleFocus = () => {
     if (this.hasTrigger('focus')) {
-      this.show();
+      this.showFromTrigger();
     }
   };
 
@@ -223,7 +258,7 @@ export default class CsTooltip extends CornerstoneElement {
     if (this.hasTrigger('hover')) {
       clearTimeout(this.hoverTimeout);
 
-      this.hoverTimeout = window.setTimeout(() => this.show(), this.showDelay);
+      this.hoverTimeout = window.setTimeout(() => this.showFromTrigger(), this.showDelay);
     }
   };
 
@@ -255,36 +290,68 @@ export default class CsTooltip extends CornerstoneElement {
     return triggers.includes(triggerType);
   }
 
-  /** Adds the tooltip ID to the aria-labelledby attribute */
-  private addToAriaLabelledBy(element: Element, id: string) {
-    const currentLabel = element.getAttribute('aria-labelledby') || '';
-    const labels = currentLabel.split(/\s+/).filter(Boolean);
-
-    // Only add if not already present
-    if (!labels.includes(id)) {
-      labels.push(id);
-      element.setAttribute('aria-labelledby', labels.join(' '));
+  /**
+   * Shows the tooltip for a hover, focus or click, unless the app hid it. The open watcher would refuse a hidden
+   * tooltip anyway; skipping `show()` here also leaves `open` false and fires no `cs-hide` for a show that never was.
+   */
+  private showFromTrigger() {
+    if (!this.hidden) {
+      void this.show();
     }
   }
 
-  /** Removes the tooltip ID from the aria-labelledby attribute */
-  private removeFromAriaLabelledBy(element: Element, id: string) {
-    const currentLabel = element.getAttribute('aria-labelledby') || '';
-    const labels = currentLabel.split(/\s+/).filter(Boolean);
+  /**
+   * Adds the tooltip to its anchor's description, never its name, which would replace the anchor's visible label
+   * (#230). A `cs-*` control that wraps the element owning its role takes it through its ARIA contract. A `cs-*` host
+   * with neither a contract nor a role of its own wraps the element that owns its role, so ARIA written on the host
+   * would describe only a generic wrapper, and the tooltip leaves it alone. Anything else, a native element or a `cs-*`
+   * host that owns its role, takes the tooltip's id in `aria-describedby`.
+   */
+  private async describeAnchor(anchor: Element) {
+    const isLibraryElement = anchor.localName.startsWith('cs-');
+    const contract = await ariaContractOf(anchor);
 
-    // Remove the ID
-    const filteredLabels = labels.filter((label) => label !== id);
+    // A `cs-*` host's role is set during its update.
+    if (!contract && isLibraryElement) {
+      await (anchor as CornerstoneElement).updateComplete;
+    }
 
-    if (filteredLabels.length > 0) {
-      element.setAttribute('aria-labelledby', filteredLabels.join(' '));
+    // Retargeted, removed or turned off while the anchor was being defined or updated.
+    if (anchor !== this.anchor || !this.isConnected || !this.describesAnchor) {
+      return;
+    }
+
+    if (contract) {
+      contract.addAriaRelation('aria-describedby', this);
+    } else if (!isLibraryElement || anchor.hasAttribute('role')) {
+      const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+      if (!ids.includes(this.id)) {
+        anchor.setAttribute('aria-describedby', [...ids, this.id].join(' '));
+      }
+    }
+  }
+
+  private stopDescribingAnchor(anchor: Element) {
+    if (hasAriaContract(anchor)) {
+      anchor.removeAriaRelation('aria-describedby', this);
+      return;
+    }
+
+    const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+    if (!ids.includes(this.id)) {
+      return;
+    }
+
+    const others = ids.filter((id) => id !== this.id);
+    if (others.length > 0) {
+      anchor.setAttribute('aria-describedby', others.join(' '));
     } else {
-      // Remove the attribute if empty
-      element.removeAttribute('aria-labelledby');
+      anchor.removeAttribute('aria-describedby');
     }
   }
 
   private get isOpenAndEnabled() {
-    return this.open && !this.disabled;
+    return this.open && !this.disabled && !this.hidden;
   }
 
   private addOpenListeners() {
@@ -300,6 +367,14 @@ export default class CsTooltip extends CornerstoneElement {
   @watch('open', { waitUntilFirstUpdate: true })
   async handleOpenChange() {
     if (this.open) {
+      // A tooltip the app hid stays closed, as a disabled one does, and `open` goes back to false so its triggers can
+      // open it once the app removes `hidden`. Set during this update, like the cancelled show below, it closes
+      // nothing and fires no cs-hide.
+      if (this.hidden) {
+        this.open = false;
+        return;
+      }
+
       if (this.disabled) {
         return;
       }
@@ -319,6 +394,7 @@ export default class CsTooltip extends CornerstoneElement {
         this.addOpenListeners();
       }
 
+      this.customStates.set('visible', true);
       this.body.hidden = false;
       this.popup.active = true;
       await animateWithClass(this.popup.popup, 'show-with-scale');
@@ -352,6 +428,7 @@ export default class CsTooltip extends CornerstoneElement {
 
       this.popup.active = false;
       this.body.hidden = true;
+      this.customStates.set('visible', false);
 
       this.dispatchEvent(new CsAfterHideEvent());
     }
@@ -375,14 +452,7 @@ export default class CsTooltip extends CornerstoneElement {
     const { signal } = this.eventController;
 
     if (newAnchor) {
-      /**
-       * We use `aria-labelledby` because it seems to have the most consistent screen reader experience.
-       * Particularly for our "special" focusable elements like `<cs-button>`, `<cs-input>` etc.
-       * aria-describedby usually in some screen readers is required to be on the actually focusable element,
-       * whereas with `aria-labelledby` it'll still read on first focus. The APG does and WAI-ARIA does recommend aria-describedby
-       * so perhaps once we have cross-root aria, we can revisit this decision.
-       */
-      this.addToAriaLabelledBy(newAnchor, this.id);
+      void this.describeAnchor(newAnchor);
 
       newAnchor.addEventListener('blur', this.handleBlur, { capture: true, signal });
       newAnchor.addEventListener('focus', this.handleFocus, { capture: true, signal });
@@ -392,7 +462,7 @@ export default class CsTooltip extends CornerstoneElement {
     }
 
     if (oldAnchor) {
-      this.removeFromAriaLabelledBy(oldAnchor, this.id);
+      this.stopDescribingAnchor(oldAnchor);
       oldAnchor.removeEventListener('blur', this.handleBlur, { capture: true });
       oldAnchor.removeEventListener('focus', this.handleFocus, { capture: true });
       oldAnchor.removeEventListener('click', this.handleClick);
@@ -401,6 +471,21 @@ export default class CsTooltip extends CornerstoneElement {
     }
 
     this.anchor = newAnchor;
+  }
+
+  // Not waiting for the first update: a server-rendered tooltip connects, and describes its anchor, before the parent
+  // that turns this off hydrates and sets it.
+  @watch('describesAnchor')
+  handleDescribesAnchorChange() {
+    if (!this.anchor) {
+      return;
+    }
+
+    if (this.describesAnchor) {
+      void this.describeAnchor(this.anchor);
+    } else {
+      this.stopDescribingAnchor(this.anchor);
+    }
   }
 
   @watch(['distance', 'placement', 'skidding'])
@@ -418,9 +503,9 @@ export default class CsTooltip extends CornerstoneElement {
     }
   }
 
-  /** Shows the tooltip. */
+  /** Shows the tooltip. Does nothing while the tooltip has the `hidden` attribute. */
   async show() {
-    if (this.open) {
+    if (this.open || this.hidden) {
       return undefined;
     }
 

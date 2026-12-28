@@ -231,10 +231,19 @@ export function getApiSections(component, { basePath = "" } = {}) {
       heading: "Events",
       learnMore: { text: "events", href: `${basePath}/usage/#events` },
       type: "table",
-      columns: ["Name", "Description"],
+      columns: ["Name", "Description", "Cancelable"],
+      // A dash where the manifest has no `cancelable`: native events, and `cs-*` events sent as a plain `CustomEvent`.
       rows: component.events.map((event) => [
         { code: event.name },
         { markdown: oneLine(event.description) },
+        {
+          text:
+            event.cancelable === undefined
+              ? "—"
+              : event.cancelable
+              ? "Yes"
+              : "No",
+        },
       ]),
     });
   }

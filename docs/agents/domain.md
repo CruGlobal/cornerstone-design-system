@@ -15,20 +15,19 @@ Paths in this file are relative to the repo root.
 If any of these files don't exist, **proceed silently**. The `/domain-modeling` skill writes a glossary
 lazily, when a term actually gets resolved.
 
-## Decisions live in issues
+## Decisions live in Flightdeck
 
-A decision is a **resolved GitHub issue**: the question in its body, the answer in its resolution comment,
-and a one-line gist in its map's Decisions so far. That issue is the only record of the decision.
+A decision is a **Flightdeck Decision** in the UI/UX project: the question, the answer, what was rejected and why,
+plus a one-line gist in its map's Decisions so far. That record is the only one.
 
-- **The rule a decision sets** goes in the `docs/standards/` file it governs, linking the issue that decided
-  it. The standard holds _what_; the issue holds _why_ and what was rejected.
-- **To learn why a rule exists**, follow its link and read the resolution comment
-  (`gh issue view <n> --comments`).
-- **To check whether an area is already decided**, read the Decisions so far of the maps that touch it
-  (`gh issue list --label wayfinder:map --state all`), then zoom into the linked issue.
-- **When `/domain-modeling` reaches for an ADR**, record the decision as the resolution comment on its issue
-  and put the rule in the matching standard. A decision with no issue yet gets one, as a standalone decision
-  (see `docs/agents/issue-tracker.md`).
+- **The rule a decision sets** goes in the `docs/standards/` file it governs, linking the Decision that set it. The
+  standard holds _what_; the Decision holds _why_ and what was rejected.
+- **To learn why a rule exists**, follow its link. Older rules link a GitHub issue; its Decision carries the tag
+  `gh-<number>` and has the answer in force now.
+- **To check whether an area is already decided**, run `search_decisions(project_id: 86, query: ...)`.
+- **When `/domain-modeling` reaches for an ADR**, record it as a Decision and put the rule in the matching standard.
+
+How to create, answer and link one is in `docs/agents/issue-tracker.md`.
 
 ## File structure
 
@@ -39,7 +38,7 @@ shadow DOM; the docs site speaks of Starlight content collections. Those vocabul
 ```
 /
 ├── GLOSSARY-MAP.md
-├── docs/standards/                    ← the rules, each linking the issue that decided it
+├── docs/standards/                    ← the rules, each linking the decision that set it
 └── packages/
     ├── tokens/GLOSSARY.md
     ├── components/GLOSSARY.md

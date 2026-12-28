@@ -21,8 +21,8 @@ none, because it reads as settled. Add to one when a term genuinely gets pinned 
 
 ## Decisions
 
-Decisions are resolved GitHub issues, not files. The rule a decision sets lives in the `docs/standards/` file it
-governs, linking the issue that decided it. See `docs/agents/domain.md`.
+Decisions live in Flightdeck, not in files. The rule a decision sets lives in the `docs/standards/` file it
+governs, linking the Decision that set it. See `docs/agents/domain.md`.
 
 ## One collision worth knowing about
 

@@ -909,7 +909,7 @@ export default class CsSlider extends CornerstoneFormAssociatedElement {
         `
       : '';
 
-    // Create tooltip template function
+    // Create tooltip template function. Its text is the thumb's `aria-valuetext`, so it does not describe the thumb too.
     const createTooltip = (thumbId: string, value: number) =>
       this.withTooltip
         ? html`
@@ -925,6 +925,7 @@ export default class CsSlider extends CornerstoneFormAssociatedElement {
               distance=${this.tooltipDistance}
               placement=${this.tooltipPlacement}
               for=${thumbId}
+              .describesAnchor=${false}
               activation="manual"
               dir=${this.localize.dir()}
             >

@@ -52,11 +52,11 @@ Most of Cornerstone's technical documentation is generated with JSDoc comments a
 
 Instructions, code examples, and interactive demos are hand-curated to give users the best possible experience. Typically, the most relevant information is shown first and less common examples are shown towards the bottom. Edge cases and gotchas should be called out in context with tips or warnings.
 
-The docs are an [Astro](https://astro.build/) site using [Starlight](https://starlight.astro.build/), and live in `docs-site/`. Pages are markdown under `docs-site/src/content/docs/`. If you are adding a component, `npm run create` scaffolds its page for you; otherwise copy an existing component's file and work from that.
+The docs are an [Astro](https://astro.build/) site using [Starlight](https://starlight.astro.build/), and live in `packages/docs/`. Pages are markdown under `packages/docs/src/content/docs/`. If you are adding a component, `npm run create` scaffolds its page for you; otherwise copy an existing component's file and work from that.
 
 ### Cornerstone-Flavored Markdown
 
-The documentation is [Commonmark](https://spec.commonmark.org/) with a few additions of our own, added as remark plugins in `docs-site/src/plugins/`.
+The documentation is [Commonmark](https://spec.commonmark.org/) with a few additions of our own, added as remark plugins in `packages/docs/src/plugins/`.
 
 #### Code Previews
 
@@ -68,7 +68,7 @@ To render a code preview, use the standard code field syntax and add a class of 
 ```
 ````
 
-Append `.open` to expand the source panel by default. The other flags a fence accepts are `.anatomy`, `.anatomy-only`, `.no-edit`, `.no-dir` and `.no-color-scheme`; they are read in `docs-site/src/plugins/remark-examples.js`. Order does not matter, but there must be no space between the language and the flags.
+Append `.open` to expand the source panel by default. The other flags a fence accepts are `.anatomy`, `.anatomy-only`, `.no-edit`, `.no-dir` and `.no-color-scheme`; they are read in `packages/docs/src/plugins/remark-examples.js`. Order does not matter, but there must be no space between the language and the flags.
 
 ````md
 ```html {.example .open .no-edit}
@@ -100,7 +100,7 @@ Starlight's `:::note`, `:::caution` and `:::danger` render as callouts too. Each
 ### Frontmatter
 
 `title` is the only required key. Starlight's own keys all work — `description`, `sidebar`, `draft`,
-`tableOfContents`, `template` — and the schema in `docs-site/src/content.config.ts` adds the ones this
+`tableOfContents`, `template` — and the schema in `packages/docs/src/content.config.ts` adds the ones this
 reference needs: `category`, `synonyms`, `use-cases`, `parent`, `tags`, `pageIndex` and `hasAnatomy`.
 
 To keep a page out of the build except in development, use `draft`.

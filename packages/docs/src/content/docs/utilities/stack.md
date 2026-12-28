@@ -48,6 +48,8 @@ A stack arranges its children in a vertical column with an equal gap between eac
 
 By default, items stretch to fill the stack's width. Pair `cs-stack` with a [`cs-gap-*`](/utilities/gap) class to control the spacing and a [`cs-align-items-*`](/utilities/align-items) class to change how children line up horizontally.
 
+This utility clears the default margins of its direct children and spaces them with its [gap](/utilities/gap) instead. A margin you set inline or in your own unlayered CSS still applies, on top of the gap.
+
 ```html {.example}
 <div class="cs-stack">
   <div></div>

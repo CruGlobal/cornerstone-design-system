@@ -4,6 +4,12 @@ import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { CsClearEvent } from '../../events/clear.js';
+import {
+  type AriaContract,
+  AriaContractController,
+  type AriaRelation,
+  type AriaState,
+} from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { HasSlotController } from '../../internal/slot.js';
@@ -52,7 +58,7 @@ import styles from './input.styles.js';
  * @cssstate blank - The input is empty.
  */
 @customElement('cs-input')
-export default class CsInput extends CornerstoneFormAssociatedElement {
+export default class CsInput extends CornerstoneFormAssociatedElement implements AriaContract {
   static css = [sizeStyles, formControlStyles, styles];
 
   static shadowRootOptions = { ...CornerstoneFormAssociatedElement.shadowRootOptions, delegatesFocus: true };
@@ -64,8 +70,15 @@ export default class CsInput extends CornerstoneFormAssociatedElement {
   assumeInteractionOn = ['blur', 'input'];
   private readonly hasSlotController = new HasSlotController(this, 'hint', 'label');
   private readonly localize = new LocalizeController(this);
+  // The input describes itself with its hint, so the hint stays first when another component adds a description.
+  private readonly ariaContract = new AriaContractController(
+    this,
+    () => this.input,
+    (relation) => (relation === 'aria-describedby' && this.hintSlot ? [this.hintSlot] : []),
+  );
 
   @query('input') input: HTMLInputElement;
+  @query('#hint') private hintSlot: HTMLSlotElement;
 
   @property() title = ''; // make reactive to pass through
 
@@ -284,6 +297,21 @@ export default class CsInput extends CornerstoneFormAssociatedElement {
     // imperatively so we don't have to wait for the next render to report the updated validity.
     this.input.step = String(this.step);
     this.updateValidity();
+  }
+
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  addAriaRelation(relation: AriaRelation, element: Element) {
+    this.ariaContract.addRelation(relation, element);
+  }
+
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  removeAriaRelation(relation: AriaRelation, element: Element) {
+    this.ariaContract.removeRelation(relation, element);
+  }
+
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  setAriaState(state: AriaState, value: string | null) {
+    this.ariaContract.setState(state, value);
   }
 
   /** Sets focus on the input. */

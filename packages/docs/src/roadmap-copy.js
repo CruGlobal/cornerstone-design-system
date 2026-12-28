@@ -1,9 +1,8 @@
 /**
  * What each release on the roadmap is for, keyed by GitHub milestone title.
  *
- * The roadmap's structure is generated — one card per open milestone, counting that milestone's open
- * decisions — so it cannot drift from what the project is actually working on. Its prose is not, and this
- * file is why.
+ * The roadmap's structure is generated, one card per open milestone, so it cannot drift from the
+ * releases that are planned. Its prose is not, and this file is why.
  *
  * A milestone already carries a `description`, and reusing it was the obvious move. It is the wrong text.
  * Those descriptions are written for contributors and say contributor things: one names "a migration
@@ -19,8 +18,8 @@
  * happened once: the milestones were renamed from efforts (`Themes`, `Inspiration`, `Frameworks`) to
  * versions, and every card lost its summary and said so.
  *
- * **A milestone with no entry here still renders**, with its name and its open-question count and no
- * summary, and `remark-roadmap.js` warns during the build naming the milestone that needs copy. A new
+ * **A milestone with no entry here still renders**, with its name and a line saying no summary has
+ * been written, and `remark-roadmap.js` warns during the build naming the milestone that needs copy. A new
  * milestone should put itself on the roadmap; it should just look unfinished until someone writes its copy.
  *
  * Every entry is `{ summary, criteria? }`. The summary is the release in a paragraph; `criteria` is a list

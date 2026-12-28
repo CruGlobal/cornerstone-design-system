@@ -40,6 +40,8 @@ A cluster arranges its children inline with even spacing and wraps them onto a n
 
 By default, cluster children are centered vertically. Pair `cs-cluster` with a [`cs-gap-*`](/utilities/gap) class to change the spacing and a [`cs-align-items-*`](/utilities/align-items) class to change how items align on the cross axis.
 
+This utility clears the default margins of its direct children and spaces them with its [gap](/utilities/gap) instead. A margin you set inline or in your own unlayered CSS still applies, on top of the gap.
+
 ```html {.example}
 <div class="cs-cluster">
   <div></div>

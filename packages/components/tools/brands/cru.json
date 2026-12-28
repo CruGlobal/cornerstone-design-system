@@ -1,5 +1,5 @@
 {
-  "$comment": "Cru brand key colours as they stand in the Cru Design System Figma file, by way of the ref layer of @cruglobal/cornerstone-design-system. Update from Figma (or from /pull-tokens output) and re-run tools/palette.mjs. This file is the seam: everything downstream is derived.",
+  "$comment": "Cru brand key colours as they stand in the Cru Design System Figma file, by way of the ref layer of @cruglobal/cornerstone-design-system. When Figma's key colours change, update packages/tokens/tokens/ref.json first, then this file, then re-run tools/palette.mjs and tools/daisyui.mjs. This file is the seam: everything downstream is derived.",
   "brand": "cru",
   "source": {
     "repo": "CruGlobal/cornerstone-design-system",
