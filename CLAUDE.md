@@ -102,8 +102,8 @@ run workflows" on the PR), wait for `CI gate`, approve the PR, merge. Every merg
 PR, which holds a new run and dismisses the earlier approval, so do all four steps right before
 publishing. Never automate them.
 
-Only `release.yml` publishes to npm. An agent never runs `npm publish`, `changeset publish` or `npm run release`;
-`npm publish --dry-run` is fine.
+After a package's first version, only `release.yml` publishes to npm. An agent never runs `npm publish`,
+`changeset publish` or `npm run release`; `npm publish --dry-run` is fine.
 
 Why a first publish is done by hand, where provenance is declared (and why not in a root `.npmrc`), and why
 `prepublishOnly` only builds: `.claude/rules/release-publishing.md`, which loads when release config is touched.
@@ -179,8 +179,9 @@ copy of that label is on the pull request, and never removes it.
 - **The release pull request** is the deploy (Release Flow). A maintainer approves its CI run, approves it and
   merges it; an agent never does.
 
-In a local Claude Code session, `.claude/settings.json` enforces these rules: deny rules, and a hook
-(`packages/build-tools/merge-guard.js`) that looks up the pull request before a merge or an approval. A cloud
-thread runs neither, so there these sentences are the only guard.
+`.claude/settings.json` backs up part of this in a local Claude Code session started at the repo root: deny rules,
+and a hook (`packages/build-tools/merge-guard.js`) that looks up the pull request. Run a merge or an approval as a
+plain command by itself, or the hook refuses it. It does not check `CI gate` or the report, so a command it lets
+through is not permission. A cloud thread runs neither.
 
 Commits carry no Claude attribution: no `Co-Authored-By: Claude` line.

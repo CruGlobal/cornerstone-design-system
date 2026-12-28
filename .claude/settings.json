@@ -12,7 +12,8 @@
     "agent-review@cruglobal": true
   },
   "attribution": {
-    "commit": ""
+    "commit": "",
+    "sessionUrl": false
   },
   "permissions": {
     "deny": [
@@ -25,7 +26,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor",
         "hooks": [
           {
             "type": "command",
