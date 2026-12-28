@@ -6,8 +6,8 @@
  *   node tools/palette.mjs cru
  *
  * Input is `tools/brands/<brand>.json`, which holds the key colours as they stand in Figma. Output is
- * `src/styles/color/palettes/<brand>.css`. The output is committed: nothing regenerates it, so this is a
- * tool you run rather than a build step — see ticket 05 in `.scratch/cornerstone-fork/`.
+ * `src/styles/color/palettes/<brand>.css`. The output is committed, and no build step writes it, so
+ * run this after changing a brand's knobs. CI regenerates every brand and fails if the result differs.
  *
  * ## What it holds constant, and why it matters
  *

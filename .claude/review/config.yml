@@ -586,6 +586,8 @@ reviews_run: local
 # Nor the supply chain: dependencies, npm and changesets config, the Node version, and
 # build-tools, which all run inside release.yml with publish rights. These get a person,
 # as Dependabot PRs do.
+# Nor a published `_ref` or `_sys` token: one retargeted alias changes how every consumer
+# renders. A `_cmp` token reaches one component, so the bot may approve it.
 # One exception under .claude/: the review outcome logs, which are .jsonl files directly
 # in learnings/feedback/ (what /agent-review:address commits) and the older single file
 # learnings/feedback.jsonl. They are data that only `agent-review learn` and `telemetry`
@@ -623,6 +625,8 @@ human_approval:
     - '.changeset/config.json'
     - '.tool-versions'
     - 'packages/build-tools/**'
+    - 'packages/tokens/tokens/ref.json'
+    - 'packages/tokens/tokens/sys/**'
 
 # ── Index layer: file-level import graph for impact analysis ──────────────────
 # The resolver tries `<spec>` then `<spec> + ext`, so a NodeNext specifier like
