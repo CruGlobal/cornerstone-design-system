@@ -67,12 +67,12 @@ documentation job after it builds the library, and can be run standalone for fas
 - **A missing or partial build.** Each skill's `SKILL.md`, every file a `SKILL.md` links to, a reference
   file per component, and `llms.txt` must all be in `dist/unbundled/`. With nothing built it warns at a
   terminal, so it runs before a first build, and fails in CI, where `CI` is set and nobody reads a warning
-- **Broken `<cs-*>` references** anywhere in the skills — must exist in either `src/components/`
-- **Wrong Pro/Free classification** — rows marked `**(Pro)**` must point at the pro package; unmarked rows must point at the free package
-- **Wrong attribute citations** — every `<cs-tag attr>` or `<cs-tag attr="value">` cited in `agent-skill/choosing-components.md` must reference a real attribute per the CEM. Caught the case where `<cs-tag removable>` should have been `<cs-tag with-remove>`
-- **Drift in `<cs-page>`'s API tables** in `layouts-page.md` — every slot, attribute, and CSS custom property cited under `### Slots`, `### Attributes`, and `### CSS custom properties` must exist in `<cs-page>`'s CEM declaration
+- **Broken `<cs-*>` references** in `agent-skill/choosing-components.md`. Each bare `<cs-tag>` must exist in `src/components/`
+- **Known false claims.** No skill file may match a pattern in the script's `FORBIDDEN_PROSE` list
+- **Wrong attribute citations** in the skills' Markdown sources. An attribute cited as `<cs-tag attr>` or `<cs-tag attr="value">` must be a real attribute per the CEM, and its value must be a declared one when the CEM type is a union of only quoted values. Universal attributes and the `CSS_ONLY_ATTRS` allowlist are skipped. Caught the case where `<cs-tag removable>` should have been `<cs-tag with-remove>`
+- **Drift in `<cs-page>`'s API tables** in `layouts-page.md` — every slot, attribute, and CSS custom property cited under `### Slots`, `### Attributes`, and `### CSS custom properties` must exist in `<cs-page>`'s CEM declaration or, for an attribute, in `CSS_ONLY_ATTRS`
 - **Broken relative markdown links** between skill files
-- **Absolute links into the docs site that name no page.** Each one must match a page under
+- **Absolute links into the docs site that name no page**, in the sources only. Each one must match a page under
   `packages/docs/src/content/docs/` or a file under `packages/docs/public/`. It is checked offline,
   against the source, so it also fails two kinds of good link: a route under `packages/docs/src/pages/`,
   and a generated file under `/dist/`, such as `llms.txt`
@@ -81,7 +81,7 @@ If the verifier fails after a library change, fix the citation (or the library) 
 
 ## Keeping content accurate
 
-The verifier catches the structural drift (tag/attribute/slot names, Pro/Free, links). Some content
+The verifier catches the structural drift (attribute names, `<cs-page>` slot names, links). Some content
 still needs hand-maintenance because it's curated by design, not derivable from the CEM:
 
 | If you change…                                                                              | Update                                                                   |
@@ -91,7 +91,6 @@ still needs hand-maintenance because it's curated by design, not derivable from 
 | The `<cs-page>` slots, attributes, or CSS custom properties                                 | `references/layouts-page.md` API tables (verifier catches typos/drift)   |
 | Layout utility classes (`src/styles/utilities/layout.css`)                                  | `references/composition.md`, `references/layouts-inpage.md`              |
 | Companion utility classes (`align-items.css`, `text.css`, `size.css`, etc.)                 | `references/composition.md` (Companion utilities section)                |
-| The set of Pro-only components                                                              | `references/choosing-components.md` "A note on Pro" footer + Pro markers |
 
 The reference tables here are intentionally **curated** (the useful values, not a raw dump of every
 sub-token). Keep them that way; for the exhaustive, always-current API, the files already point readers
@@ -118,4 +117,4 @@ to the docs site and the `cornerstone` skill.
   applicable companion utility (`cs-align-items-*`, `cs-justify-content-*`, `cs-text-*`, `cs-size-*`,
   `cs-color-text-*`, `cs-visually-hidden`) so agents don't fall back to inline styles.
 - All code examples must use real components/attributes and design tokens, never hardcoded `px`/hex.
-  The verifier catches tag and attribute errors; the rest is on you.
+  The verifier catches attribute errors; the rest is on you.

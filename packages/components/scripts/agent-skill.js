@@ -627,10 +627,6 @@ function copyDirSync(src, dest) {
 }
 
 /**
- * Generates the Agent Skill (standalone function for use after Eleventy builds).
- * This should be called after the _site directory has been generated.
- */
-/**
  * Turns an Astro content page into the skill's markdown.
  *
  * This replaced an HTML round-trip: the generator used to render the Eleventy site, scrape
