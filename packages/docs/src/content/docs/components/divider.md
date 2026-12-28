@@ -60,7 +60,7 @@ As a direct child of a layout utility such as `cs-stack` or `cs-cluster`, `--cs-
 
 ### Orientation
 
-The default orientation for dividers is `horizontal`. Set the `orientation` attribute to `vertical` to draw a vertical divider. The divider will span the full height of its [Flexbox](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Flexbox) or [CSS Grid](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/grid) container.
+The default orientation for dividers is `horizontal`. Set the `orientation` attribute to `vertical` to draw a vertical divider. In a row of a [Flexbox](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Flexbox) or [CSS Grid](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/grid) container, the divider spans the full height of the row.
 
 ```html {.example}
 <div class="cs-cluster">
@@ -72,8 +72,20 @@ The default orientation for dividers is `horizontal`. Set the `orientation` attr
 </div>
 ```
 
+A vertical divider is at least one line of text tall. To make it shorter than its row, set its `height` to a length such as `2rem`, and set `min-height: 0` as well to go below one line. In a Flexbox row, a percentage height only works when the row has a set height. A divider with its own height does not follow the row's `align-items`, so give it the alignment yourself, for example with the `cs-align-self-center` class.
+
+```html {.example}
+<div class="cs-cluster">
+  <div style="block-size: 5rem; display: grid; place-items: center;">Tall</div>
+  <cs-divider orientation="vertical" class="cs-align-self-center" style="height: 2rem;"></cs-divider>
+  Short
+</div>
+```
+
+In a Flexbox column, a vertical divider is one line tall and spans the column's width, with its line at the start. Outside a layout utility such as `cs-stack`, the divider's spacing moves the line in from the edge by default; set `--cs-divider-spacing` to `0` to put it on the edge. Add `flex: 1` to make it fill the space left between its siblings, and `cs-align-self-center` to center the line.
+
 :::info
-If your container isn't Flexbox or CSS Grid, you may need to set an explicit height for the divider.
+Outside Flexbox or CSS Grid, a vertical divider is one line tall unless you set a `height` on it.
 :::
 
 ### Dropdown Dividers

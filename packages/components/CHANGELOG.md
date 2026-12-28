@@ -1,5 +1,29 @@
 # @cruglobal/cornerstone-components
 
+## 0.14.0
+
+### Added
+
+- [#376](https://github.com/CruGlobal/cornerstone-design-system/pull/376) [`b94e730`](https://github.com/CruGlobal/cornerstone-design-system/commit/b94e730f75034006a56acce313e594569f0faa4a) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-date-input>`, a form field for one date, typed into month, day and year segments in the locale's order or picked from a calendar popup, submitted as `YYYY-MM-DD`.
+
+- [#375](https://github.com/CruGlobal/cornerstone-design-system/pull/375) [`f55f0e5`](https://github.com/CruGlobal/cornerstone-design-system/commit/f55f0e54ba676ee7fbce2bb46a1f04cf7f5b12df) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-date-picker>`, an inline calendar for picking one date, with full keyboard navigation and month and weekday names from the locale.
+
+### Changed
+
+- [#382](https://github.com/CruGlobal/cornerstone-design-system/pull/382) [`762408a`](https://github.com/CruGlobal/cornerstone-design-system/commit/762408a91eec44de0ea44bef986ffc710dd3df85) Thanks [@rguinee](https://github.com/rguinee)! - Dependabot no longer proposes Playwright versions newer than 1.55.1. Repository tooling only; nothing that ships changes.
+
+- [#379](https://github.com/CruGlobal/cornerstone-design-system/pull/379) [`d38dbbd`](https://github.com/CruGlobal/cornerstone-design-system/commit/d38dbbd1b172f104e039c077914b41ad8dea235e) Thanks [@rguinee](https://github.com/rguinee)! - The review outcome files `/agent-review:address` commits no longer need a person's approval on their own. Repository tooling only; nothing that ships changes.
+
+### Fixed
+
+- [#378](https://github.com/CruGlobal/cornerstone-design-system/pull/378) [`3f9409a`](https://github.com/CruGlobal/cornerstone-design-system/commit/3f9409aaf2608716f100de7952c34d7b736aab21) Thanks [@rguinee](https://github.com/rguinee)! - With two theme stylesheets loaded, a `cs-light` or `cs-dark` section inside a `cs-theme-*` section, or on the same element, now takes that theme's colors instead of the colors of whichever theme loaded last.
+
+- [#384](https://github.com/CruGlobal/cornerstone-design-system/pull/384) [`0a3f8f7`](https://github.com/CruGlobal/cornerstone-design-system/commit/0a3f8f71aeffbeba30c7072d4977e4834669966c) Thanks [@rguinee](https://github.com/rguinee)! - A removed `cs-popover` no longer keeps later pages in memory. In apps that swap `<body>`, such as Turbo, it kept every page visited.
+
+- [#294](https://github.com/CruGlobal/cornerstone-design-system/pull/294) [`1668484`](https://github.com/CruGlobal/cornerstone-design-system/commit/1668484af6169a74d38aee6f153646e8bfe59fa9) Thanks [@rguinee](https://github.com/rguinee)! - The `cs-visually-hidden` utility anchors its box at the container's top-left, so a hidden element after a full-height block, such as the toast live region, no longer adds a 1px scrollbar.
+
+- [#384](https://github.com/CruGlobal/cornerstone-design-system/pull/384) [`0a3f8f7`](https://github.com/CruGlobal/cornerstone-design-system/commit/0a3f8f71aeffbeba30c7072d4977e4834669966c) Thanks [@rguinee](https://github.com/rguinee)! - A removed `cs-tooltip` no longer keeps later pages in memory. In apps that swap `<body>`, such as Turbo, it kept every page visited.
+
 ## 0.13.0
 
 ### Added

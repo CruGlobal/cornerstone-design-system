@@ -1,8 +1,37 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { a11ySnapshot } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import { fixtures } from '../../internal/test/fixture.js';
 import type CsPagination from './pagination.js';
+
+interface AccessibilityNode {
+  role: string;
+  name?: string;
+  disabled?: boolean;
+  children?: AccessibilityNode[];
+}
+
+/**
+ * The links in the page's accessibility tree, in order, as `"name"` or `"name (disabled)"`.
+ *
+ * Playwright's snapshot leaves out a link that can't be focused, whatever its role, so this makes the anchors with no
+ * `href` focusable first. That changes the filter's answer, not the role: an `<a tabindex="-1">` with no `role` is still
+ * not a link. Call it last in a test, because it edits the rendered anchors.
+ */
+async function exposedLinks(el: CsPagination) {
+  el.shadowRoot!.querySelectorAll<HTMLElement>('a:not([href])').forEach((a) => (a.tabIndex = -1));
+
+  const links: string[] = [];
+  const walk = (node: AccessibilityNode) => {
+    if (node.role === 'link') {
+      links.push(`${node.name}${node.disabled ? ' (disabled)' : ''}`);
+    }
+    node.children?.forEach(walk);
+  };
+  walk((await a11ySnapshot({})) as unknown as AccessibilityNode);
+  return links;
+}
 
 /** Returns the visible page-number buttons/links (excludes nav and ellipsis). */
 function getPageButtons(el: CsPagination) {
@@ -653,6 +682,92 @@ describe('<cs-pagination>', () => {
           const prev = getButtonByPart(el, 'previous-button')!;
           expect(prev.hasAttribute('href')).to.be.false;
           expect(prev.getAttribute('aria-disabled')).to.equal('true');
+        });
+
+        for (const disabled of [false, true]) {
+          it(`should be accessible with links when ${disabled ? 'disabled' : 'enabled'}`, async () => {
+            const el = await fixture<CsPagination>(
+              html`<cs-pagination
+                total="200"
+                page-size="10"
+                page="1"
+                with-edges
+                href-template="#{page}"
+                ?disabled=${disabled}
+              ></cs-pagination>`,
+            );
+            await expect(el).to.be.accessible();
+          });
+        }
+
+        it('should expose the current page and disabled boundary controls as links', async () => {
+          const el = await fixture<CsPagination>(
+            html`<cs-pagination total="30" page-size="10" page="1" with-edges href-template="#{page}"></cs-pagination>`,
+          );
+          // The snapshot has no field for aria-current, so the current state is read from the element.
+          const current = el.shadowRoot!.querySelectorAll('a[aria-current="page"]');
+          expect(current.length).to.equal(1);
+          expect(current[0].textContent.trim()).to.equal('1');
+
+          expect(await exposedLinks(el)).to.deep.equal([
+            'First page (disabled)',
+            'Previous page (disabled)',
+            '1',
+            '2',
+            '3',
+            'Next page',
+            'Last page',
+          ]);
+        });
+
+        it('should expose every control as a disabled link when disabled', async () => {
+          const el = await fixture<CsPagination>(
+            html`<cs-pagination
+              total="200"
+              page-size="10"
+              page="10"
+              sibling-count="0"
+              href-template="#{page}"
+              disabled
+            ></cs-pagination>`,
+          );
+          expect(await exposedLinks(el)).to.deep.equal([
+            'Previous page (disabled)',
+            '1 (disabled)',
+            'Jump back 5 pages (disabled)',
+            '10 (disabled)',
+            'Jump forward 5 pages (disabled)',
+            '20 (disabled)',
+            'Next page (disabled)',
+          ]);
+        });
+
+        it('should set role="link" only while href is dropped, and keep focus off those links', async () => {
+          const el = await fixture<CsPagination>(
+            html`<cs-pagination total="200" page-size="10" page="10" href-template="#{page}"></cs-pagination>`,
+          );
+          const anchors = () => [...el.shadowRoot!.querySelectorAll('a')];
+          const withoutHref = () => anchors().filter((a) => !a.hasAttribute('href'));
+          const expectRoles = () => {
+            anchors().forEach((a) => expect(a.getAttribute('role')).to.equal(a.hasAttribute('href') ? null : 'link'));
+            withoutHref().forEach((a) => {
+              a.focus();
+              expect(el.shadowRoot!.activeElement).to.equal(null);
+            });
+          };
+
+          expect(withoutHref().length).to.equal(1);
+          expectRoles();
+
+          el.disabled = true;
+          await el.updateComplete;
+          expect(withoutHref().length).to.equal(anchors().length);
+          expectRoles();
+
+          el.disabled = false;
+          await el.updateComplete;
+          expect(withoutHref().length).to.equal(1);
+          expectRoles();
         });
       });
 

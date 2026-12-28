@@ -314,7 +314,8 @@ export default class CsPagination extends CornerstoneElement {
     const isDisabled = this.disabled || !enabled;
     const href = this.getHref(targetPage);
 
-    // Link mode: render an anchor, but drop the href at boundaries so it isn't a styled-only disabled link.
+    // Link mode: render an anchor, but drop the href at boundaries so it isn't a styled-only disabled link. An <a> with
+    // no href has no link role of its own, so every anchor in this component sets one when it drops the href.
     if (href !== undefined) {
       return html`
         <li role="listitem">
@@ -322,6 +323,7 @@ export default class CsPagination extends CornerstoneElement {
             part="button ${part}"
             class="button nav-button"
             href=${ifDefined(isDisabled ? undefined : href)}
+            role=${ifDefined(isDisabled ? 'link' : undefined)}
             aria-label=${label}
             aria-disabled=${isDisabled ? 'true' : 'false'}
           >
@@ -361,6 +363,7 @@ export default class CsPagination extends CornerstoneElement {
             part=${part}
             class=${classMap({ button: true, page: true, current: isCurrent })}
             href=${ifDefined(isCurrent || this.disabled ? undefined : href)}
+            role=${ifDefined(isCurrent || this.disabled ? 'link' : undefined)}
             aria-current=${ifDefined(isCurrent ? 'page' : undefined)}
             aria-disabled=${ifDefined(this.disabled ? 'true' : undefined)}
             >${label}</a
@@ -409,6 +412,7 @@ export default class CsPagination extends CornerstoneElement {
             class="button ellipsis"
             data-ellipsis=${index}
             href=${ifDefined(this.disabled ? undefined : href)}
+            role=${ifDefined(this.disabled ? 'link' : undefined)}
             aria-label=${label}
             aria-disabled=${ifDefined(this.disabled ? 'true' : undefined)}
           >

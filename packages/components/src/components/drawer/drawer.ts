@@ -34,9 +34,8 @@ import styles from './drawer.styles.js';
  * @slot header-actions - Optional actions to add to the header. Works best with `<cs-button>`.
  * @slot footer - The drawer's footer, usually one or more buttons representing various options.
  *
- * @event cs-show - Emitted when the drawer opens.
+ * @event cs-show - Emitted when the drawer opens. Cancelable.
  * @event cs-after-show - Emitted after the drawer opens and all animations are complete.
- * @event cs-hide - Emitted when the drawer closes.
  * @event cs-after-hide - Emitted after the drawer closes and all animations are complete.
  * @event {{ source: Element }} cs-hide - Emitted when the drawer is requesting to close. Calling
  *  `event.preventDefault()` will prevent the drawer from closing. You can inspect `event.detail.source` to see which
@@ -59,10 +58,6 @@ import styles from './drawer.styles.js';
  * @cssproperty [--cs-backdrop-filter=none] - A filter to apply to the backdrop behind the drawer.
  * @cssproperty [--cs-show-duration=var(--cs-transition-normal)] - The animation duration when showing the drawer.
  * @cssproperty [--cs-hide-duration=var(--cs-transition-normal)] - The animation duration when hiding the drawer.
- *
- * @property modal - Exposes the internal modal utility that controls focus trapping. To temporarily disable focus
- *   trapping and allow third-party modals spawned from an active Shoelace modal, call `modal.activateExternal()` when
- *   the third-party modal opens. Upon closing, call `modal.deactivateExternal()` to restore Shoelace's focus trapping.
  */
 @customElement('cs-drawer')
 export default class CsDrawer extends CornerstoneElement {

@@ -66,4 +66,30 @@ describe('native styles', () => {
     expect(width).to.equal(expected, 'width');
     expect(height).to.equal(expected, 'height');
   });
+
+  describe('on a page with its own unlayered box-sizing reset', () => {
+    let pageReset: HTMLStyleElement;
+
+    before(() => {
+      pageReset = document.createElement('style');
+      pageReset.textContent = 'html { box-sizing: border-box; } *, *::before, *::after { box-sizing: inherit; }';
+      document.head.append(pageReset);
+    });
+
+    after(() => {
+      pageReset.remove();
+    });
+
+    it('should keep a summary border-box', async () => {
+      const el = await fixture<HTMLDetailsElement>(html`
+        <details>
+          <summary>Name</summary>
+          Content
+        </details>
+      `);
+
+      expect(getComputedStyle(el).boxSizing).to.equal('border-box', 'details');
+      expect(getComputedStyle(el.querySelector('summary')!).boxSizing).to.equal('border-box', 'summary');
+    });
+  });
 });

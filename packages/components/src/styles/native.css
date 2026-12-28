@@ -480,7 +480,8 @@
     overflow-anchor: none;
 
     summary {
-      box-sizing: border-box; /* It would inherit content-box from the slot <details> puts it in */
+      /* It would inherit content-box from the slot <details> puts it in; !important outranks a page's unlayered reset */
+      box-sizing: border-box !important;
       display: flex;
       align-items: center;
       justify-content: space-between;

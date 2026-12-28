@@ -3,6 +3,12 @@ import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { html, literal } from 'lit/static-html.js';
 import { CsInvalidEvent } from '../../events/invalid.js';
+import {
+  type AriaContract,
+  AriaContractController,
+  type AriaRelation,
+  type AriaState,
+} from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
@@ -55,7 +61,7 @@ import styles from './button.styles.js';
  *  padding. Applies only to a vertical button that isn't icon-only.
  */
 @customElement('cs-button')
-export default class CsButton extends CornerstoneFormAssociatedElement {
+export default class CsButton extends CornerstoneFormAssociatedElement implements AriaContract {
   static shadowRootOptions = { ...CornerstoneFormAssociatedElement.shadowRootOptions, delegatesFocus: true };
   static css = [styles, variantStyles, sizeStyles];
 
@@ -65,6 +71,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
 
   assumeInteractionOn = ['click'];
   private readonly localize = new LocalizeController(this);
+  private readonly ariaContract = new AriaContractController(this, () => this.button);
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
   @query('slot:not([name])') labelSlot: HTMLSlotElement;
@@ -310,6 +317,21 @@ export default class CsButton extends CornerstoneFormAssociatedElement {
   setValue(..._args: Parameters<CornerstoneFormAssociatedElement['setValue']>) {
     // This is just a stub. We don't ever actually want to set a value on the form. That happens when the button is clicked and added
     // via the light dom button.
+  }
+
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  addAriaRelation(relation: AriaRelation, element: Element) {
+    this.ariaContract.addRelation(relation, element);
+  }
+
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  removeAriaRelation(relation: AriaRelation, element: Element) {
+    this.ariaContract.removeRelation(relation, element);
+  }
+
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  setAriaState(state: AriaState, value: string | null) {
+    this.ariaContract.setState(state, value);
   }
 
   /** Simulates a click on the button. */

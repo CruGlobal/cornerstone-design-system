@@ -5,15 +5,15 @@ default. It's a complete, on-brand, responsive starting point. Change one thing 
 
 ## The default decisions
 
-| Decision           | Default                            | Why                                                |
-| ------------------ | ---------------------------------- | -------------------------------------------------- |
-| Theme              | Cru's, applied by importing        | The default; no class needed                        |
-| Palette            | Cru's, shipped by the theme        | A theme carries its own palette                     |
-| Color scheme       | `cs-light`                         | Predictable starting point; add a toggle later     |
-| Brand color        | Keep default, or `.cs-brand-{hue}` | One class re-brands the whole UI                   |
-| Layout (full page) | `<cs-page>`                        | The supported way to scaffold a page               |
-| Spacing            | `cs-gap-*` / `--cs-space-*`        | One consistent rhythm                              |
-| Components         | Free set                           | A great result with zero cost; Pro extends it      |
+| Decision           | Default                            | Why                                            |
+| ------------------ | ---------------------------------- | ---------------------------------------------- |
+| Theme              | Cru's, applied by importing        | The default; no class needed                   |
+| Palette            | Cru's, shipped by the theme        | A theme carries its own palette                |
+| Color scheme       | `cs-light`                         | Predictable starting point; add a toggle later |
+| Brand color        | Keep default, or `.cs-brand-{hue}` | One class re-brands the whole UI               |
+| Layout (full page) | `<cs-page>`                        | The supported way to scaffold a page           |
+| Spacing            | `cs-gap-*` / `--cs-space-*`        | One consistent rhythm                          |
+| Components         | Free set                           | A great result with zero cost; Pro extends it  |
 
 ## The skeleton
 

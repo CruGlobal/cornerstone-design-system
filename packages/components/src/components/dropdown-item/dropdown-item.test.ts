@@ -1,8 +1,11 @@
-import { expect } from '@open-wc/testing';
+import { expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
-import { clickOnElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
+import type CsDropdown from '../dropdown/dropdown.js';
+import type CsTooltip from '../tooltip/tooltip.js';
 import type CsDropdownItem from './dropdown-item.js';
 
 describe('<cs-dropdown-item>', () => {
@@ -19,6 +22,55 @@ describe('<cs-dropdown-item>', () => {
       });
 
       describe('accessibility', () => {
+        it('should keep the aria-describedby an app gives it while a tooltip comes and goes', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger">Actions</cs-button>
+                <cs-dropdown-item id="delete" aria-describedby="delete-note">Delete</cs-dropdown-item>
+              </cs-dropdown>
+              <p id="delete-note">This cannot be undone</p>
+              <cs-tooltip id="delete-tip" for="delete">Removes it for everyone</cs-tooltip>
+            </div>
+          `);
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const item = el.querySelector<CsDropdownItem>('cs-dropdown-item')!;
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          const shown = oneEvent(dropdown, 'cs-after-show');
+          dropdown.open = true;
+          await shown;
+
+          /** The host owns the menu item role, so the ids sit in its own attribute, in the app's order first. */
+          const expectDescribedBy = async (ids: string[], description: string) => {
+            await waitUntil(() => item.getAttribute('aria-describedby') === ids.join(' '));
+            // WebKit's snapshot has no ARIA description, so there the attribute alone is checked.
+            if (!isWebkit) {
+              expect((await axNodeInTree('#delete')).description).to.equal(description);
+            }
+            expect(item.getAttribute('aria-describedby')).to.equal(ids.join(' '));
+          };
+          // Hovering an item makes it active, and that update must leave the app's id alone.
+          const hover = async () => {
+            item.active = !item.active;
+            await item.updateComplete;
+            item.active = !item.active;
+            await item.updateComplete;
+          };
+
+          await expectDescribedBy(['delete-note', 'delete-tip'], 'This cannot be undone Removes it for everyone');
+          await hover();
+          expect(item.getAttribute('aria-describedby')).to.equal('delete-note delete-tip');
+
+          tooltip.remove();
+          await expectDescribedBy(['delete-note'], 'This cannot be undone');
+          await hover();
+          expect(item.getAttribute('aria-describedby')).to.equal('delete-note');
+          await expectDescribedBy(['delete-note'], 'This cannot be undone');
+          // The dropdown's own states still reach the item.
+          expect(item.getAttribute('aria-posinset')).to.equal('1');
+          expect(item.getAttribute('aria-setsize')).to.equal('1');
+        });
+
         it('should have role="menuitem" by default', async () => {
           const el = await fixture<CsDropdownItem>(html`<cs-dropdown-item>Item</cs-dropdown-item>`);
           expect(el.getAttribute('role')).to.equal('menuitem');

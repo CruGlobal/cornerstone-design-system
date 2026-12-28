@@ -20,7 +20,7 @@ The FOUCE style utility takes care of hiding custom elements until **both they a
 
 ## Cloaking
 
-In many cases, this is not enough, and you may wish to hide a broader wrapper element or even the entire page until all WA elements within it have loaded.
+In many cases, this is not enough, and you may wish to hide a broader wrapper element or even the entire page until all custom elements within it have loaded.
 To do that, you can add the `cs-cloak` class to any element on the page or even apply it to the whole page by placing the class on the `<html>` element:
 
 ```html
@@ -29,7 +29,9 @@ To do that, you can add the `cs-cloak` class to any element on the page or even 
 </html>
 ```
 
-As soon as all elements are registered _or_ after two seconds have elapsed, the autoloader will show the page. The two-second timeout prevents blank screens from persisting on slow networks and pages that have errors.
+If you use `cornerstone.loader.js` (or `cornerstone.ssr-loader.js`, which runs it too), it removes the class and shows the page once the `cs-*` elements that were on the page when it started have finished loading _or_ two seconds have passed. The loader does not wait for elements added later, so those can still flash. Without the loader, the class stays on, but the page still shows once every custom element is defined _or_ two seconds have passed. The two-second timeout prevents blank screens from persisting on slow networks and pages that have errors.
+
+The cloak also hides server-rendered components until they are defined or two seconds have passed, so do not put `cs-cloak` around server-rendered parts of the page. [The `did-ssr` attribute](/ssr#the-did-ssr-attribute) shows a rule that hides only the components that were not server-rendered.
 
 ## Turbo (Hotwire) Users
 
@@ -38,10 +40,14 @@ If you're using [Turbo](https://turbo.hotwired.dev/) to serve a multi-page appli
 The following function acts as a middleware to ensure components are registered _before_ the page shows, eliminating FOUCE for page-to-page navigation with Turbo.
 
 ```js
-import { preventTurboFouce } from '/dist/cornerstone.js';
+import { preventTurboFouce } from '@cruglobal/cornerstone-components/cornerstone.js';
 
 preventTurboFouce();
 ```
+
+The package path above is for projects with a bundler. Without one, copy the bundled build to your own server and import from that folder instead, such as `/cornerstone/cornerstone.js`. That includes apps that use an import map, because the package path loads files that import other packages by name.
+
+`preventTurboFouce()` fetches missing components at runtime, the same way the autoloader does. A production bundle does not contain those files, so behind a bundler, import every component your pages use up front instead of relying on this function to load them.
 
 :::warning
 **`cs-cloak` on `<html>` or `<body>` can blank the whole page long after it has loaded.** The cloak is a CSS rule,
