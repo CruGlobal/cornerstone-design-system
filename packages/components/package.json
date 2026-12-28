@@ -142,7 +142,6 @@
     "custom-element-vs-code-integration": "^1.5.0",
     "custom-element-vuejs-integration": "^1.4.0",
     "del": "^9.0.1",
-    "download": "^8.0.0",
     "esbuild": "0.28.2",
     "eslint": "^10.16.0",
     "eslint-plugin-import-x": "^4.18.1",
