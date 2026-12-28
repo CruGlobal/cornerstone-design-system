@@ -2,6 +2,8 @@
 
 *.hbs
 *.md
+# Except the design skill's source: hand-written, and copied into the published package
+!scripts/design-skill/**/*.md
 **/.cache
 .github
 cspell.json

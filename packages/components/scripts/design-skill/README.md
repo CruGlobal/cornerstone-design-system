@@ -34,7 +34,13 @@ dist/bundled/skills/cornerstone-design/     ← GENERATED, do not edit
 ## To make a change
 
 1. Edit the relevant Markdown file in this directory. No placeholders to manage.
-2. Re-copy into dist:
+2. Run Prettier before the copy, so source and dist stay byte-identical and formatted:
+
+   ```bash
+   npx prettier --write 'scripts/design-skill/**/*.md'
+   ```
+
+3. Re-copy into dist:
 
    ```bash
    # Just the design skill (fast):
@@ -42,12 +48,6 @@ dist/bundled/skills/cornerstone-design/     ← GENERATED, do not edit
 
    # …or as part of a full build:
    npm run build
-   ```
-
-3. Run Prettier so source and dist stay byte-identical and formatted:
-
-   ```bash
-   npx prettier --write 'scripts/design-skill/**/*.md'
    ```
 
 4. Run the skill verifier (catches drift between hand-authored content and the actual library):
