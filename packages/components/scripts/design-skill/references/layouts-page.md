@@ -495,23 +495,23 @@ fixed `--cs-page-menu-width` must fit both parts.
 
 ## Anti-patterns
 
-| ❌ Don't                                                                                                         | ✅ Do                                                                                                                                                                               |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Forget the `html, body` reset → gaps appear                                                                      | Always add the reset (or use native styles)                                                                                                                                         |
-| Expect `<cs-page>` to emit `<main>`/`<header>`                                                                   | Slot in your own semantic elements                                                                                                                                                  |
-| Put nav in `menu` and wonder why it won't collapse                                                               | Use `navigation` (+ `navigation-header`/`-footer`) for mobile collapse                                                                                                              |
+| ❌ Don't                                                                                                                                                           | ✅ Do                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Forget the `html, body` reset → gaps appear                                                                                                                        | Always add the reset (or use native styles)                                                                                                                                                                        |
+| Expect `<cs-page>` to emit `<main>`/`<header>`                                                                                                                     | Slot in your own semantic elements                                                                                                                                                                                 |
+| Put nav in `menu` and wonder why it won't collapse                                                                                                                 | Use `navigation` (+ `navigation-header`/`-footer`) for mobile collapse                                                                                                                                             |
 | Author a second nav copy in `header` while also using `slot="navigation"`, without hiding one per view → links show in **both** the header and the desktop sidebar | Write nav **once** in `slot="navigation"` (it moves between views automatically). For header nav on desktop + a mobile drawer, use the header-on-desktop / drawer-on-mobile recipe and `view`-scope-hide each copy |
-| Hand-roll your own `<cs-drawer>` + toggle button for the mobile menu                                             | Put nav in `slot="navigation"`; `<cs-page>` provides the drawer and hamburger automatically                                                                                         |
-| Write media queries to show/hide the nav, sidebar, or hamburger                                                  | Don't — the component switches via its own `view` state. Media queries are for page content, not the nav machinery                                                                  |
-| Pair `data-toggle-nav` with your own `<cs-drawer>` (it toggles the `navigation` drawer, not yours → dead button) | Use the `navigation` slot's built-in drawer; `data-toggle-nav` only ever controls that one                                                                                          |
-| Set `--cs-page-menu-width: 16rem` and leave it on mobile                                                                 | Reset widths to `auto` under `cs-page[view='mobile']`                                                                                                                               |
-| Nav links that leave the drawer open after a tap                                                                 | Add `data-drawer="close"` to navigation links                                                                                                                                       |
-| Expect `aside` to disappear on mobile on its own                                                                 | `aside` has no drawer; hide it (`.cs-desktop-only` or `display: none`)                                                                                                              |
-| Try to set `view="mobile"` yourself                                                                              | `view` is read-only; the component sets it. Only read it in CSS                                                                                                                     |
-| Hand-roll a `display: grid` page shell                                                                           | Use `<cs-page>`; it already is the grid                                                                                                                                             |
-| Nest `<cs-page>` inside a section or another page                                                                | One `<cs-page>` per page, at the top level                                                                                                                                          |
-| Hardcode header colors with hex                                                                                  | Use `--cs-color-surface-*` / semantic tokens                                                                                                                                        |
-| `<cs-button />` (self-closing)                                                                                   | `<cs-button></cs-button>`                                                                                                                                                           |
+| Hand-roll your own `<cs-drawer>` + toggle button for the mobile menu                                                                                               | Put nav in `slot="navigation"`; `<cs-page>` provides the drawer and hamburger automatically                                                                                                                        |
+| Write media queries to show/hide the nav, sidebar, or hamburger                                                                                                    | Don't — the component switches via its own `view` state. Media queries are for page content, not the nav machinery                                                                                                 |
+| Pair `data-toggle-nav` with your own `<cs-drawer>` (it toggles the `navigation` drawer, not yours → dead button)                                                   | Use the `navigation` slot's built-in drawer; `data-toggle-nav` only ever controls that one                                                                                                                         |
+| Set `--cs-page-menu-width: 16rem` and leave it on mobile                                                                                                           | Reset widths to `auto` under `cs-page[view='mobile']`                                                                                                                                                              |
+| Nav links that leave the drawer open after a tap                                                                                                                   | Add `data-drawer="close"` to navigation links                                                                                                                                                                      |
+| Expect `aside` to disappear on mobile on its own                                                                                                                   | `aside` has no drawer; hide it (`.cs-desktop-only` or `display: none`)                                                                                                                                             |
+| Try to set `view="mobile"` yourself                                                                                                                                | `view` is read-only; the component sets it. Only read it in CSS                                                                                                                                                    |
+| Hand-roll a `display: grid` page shell                                                                                                                             | Use `<cs-page>`; it already is the grid                                                                                                                                                                            |
+| Nest `<cs-page>` inside a section or another page                                                                                                                  | One `<cs-page>` per page, at the top level                                                                                                                                                                         |
+| Hardcode header colors with hex                                                                                                                                    | Use `--cs-color-surface-*` / semantic tokens                                                                                                                                                                       |
+| `<cs-button />` (self-closing)                                                                                                                                     | `<cs-button></cs-button>`                                                                                                                                                                                          |
 
 ## `<cs-page>` checklist
 
@@ -597,42 +597,42 @@ or the `cornerstone` skill. This is a working summary.
 
 ### Slots
 
-| Slot                     | Purpose                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| _(default)_              | The page's main content.                                                                 |
-| `banner`                 | Above the header. Hidden when empty.                                                     |
-| `header`                 | Top of the page. Sticky.                                                                 |
-| `subheader`              | Below the header (e.g. breadcrumbs). Sticky.                                             |
-| `menu`                   | Left column. _Overrides_ `navigation` and makes you handle mobile yourself. Rarely used. |
-| `navigation`             | Left sidebar content. Collapses into a drawer on mobile. Use this for nav.               |
-| `navigation-header`      | Header of the navigation area (drawer header on mobile).                                 |
-| `navigation-footer`      | Footer of the navigation area (drawer footer on mobile).                                 |
-| `navigation-toggle`      | Your own button to toggle the nav drawer.                                                |
-| `navigation-toggle-icon` | Your own icon for the toggle button.                                                     |
-| `main-header`            | Inline header above the main content.                                                    |
-| `main-footer`            | Inline footer below the main content.                                                    |
+| Slot                     | Purpose                                                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _(default)_              | The page's main content.                                                                                                                                                    |
+| `banner`                 | Above the header. Hidden when empty.                                                                                                                                        |
+| `header`                 | Top of the page. Sticky.                                                                                                                                                    |
+| `subheader`              | Below the header (e.g. breadcrumbs). Sticky.                                                                                                                                |
+| `menu`                   | Left column. _Overrides_ `navigation` and makes you handle mobile yourself. Rarely used.                                                                                    |
+| `navigation`             | Left sidebar content. Collapses into a drawer on mobile. Use this for nav.                                                                                                  |
+| `navigation-header`      | Header of the navigation area (drawer header on mobile).                                                                                                                    |
+| `navigation-footer`      | Footer of the navigation area (drawer footer on mobile).                                                                                                                    |
+| `navigation-toggle`      | Your own button to toggle the nav drawer.                                                                                                                                   |
+| `navigation-toggle-icon` | Your own icon for the toggle button.                                                                                                                                        |
+| `main-header`            | Inline header above the main content.                                                                                                                                       |
+| `main-footer`            | Inline footer below the main content.                                                                                                                                       |
 | `aside`                  | Right sidebar (e.g. table of contents). Sticky. **No auto-drawer — hide it on mobile yourself** (`cs-page[view='mobile'] [slot='aside'] { display: none }`) or it overlaps. |
-| `skip-to-content`        | Custom text for the "skip to content" link.                                              |
-| `footer`                 | Page footer. Always below the fold.                                                      |
+| `skip-to-content`        | Custom text for the "skip to content" link.                                                                                                                                 |
+| `footer`                 | Page footer. Always below the fold.                                                                                                                                         |
 
 ### Attributes
 
-| Attribute                   | Type                    | Default     | Purpose                                                           |
-| --------------------------- | ----------------------- | ----------- | ----------------------------------------------------------------- |
-| `view`                      | `'mobile' \| 'desktop'` | `'desktop'` | Reflects the current view. Set automatically; you read it in CSS. |
-| `nav-open`                  | `boolean`               | `false`     | Whether the mobile nav drawer is open.                            |
-| `mobile-breakpoint`         | `string`                | `'768px'`   | Width at which navigation collapses. Accepts px or CSS lengths.   |
+| Attribute                   | Type                    | Default     | Purpose                                                                           |
+| --------------------------- | ----------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `view`                      | `'mobile' \| 'desktop'` | `'desktop'` | Reflects the current view. Set automatically; you read it in CSS.                 |
+| `nav-open`                  | `boolean`               | `false`     | Whether the mobile nav drawer is open.                                            |
+| `mobile-breakpoint`         | `string`                | `'768px'`   | Width at which navigation collapses. Accepts px or CSS lengths.                   |
 | `navigation-placement`      | `'start' \| 'end'`      | `'start'`   | Which side the mobile drawer opens from. Use `end` for RTL or right-handed reach. |
-| `disable-navigation-toggle` | `boolean`               | `false`     | Hide the default hamburger button.                                |
-| `disable-sticky`            | `string`                | —           | Space-delimited list of sections to make non-sticky.              |
+| `disable-navigation-toggle` | `boolean`               | `false`     | Hide the default hamburger button.                                                |
+| `disable-sticky`            | `string`                | —           | Space-delimited list of sections to make non-sticky.                              |
 
 ### CSS custom properties
 
-| Property             | Default | Purpose                                                                                                                                                  |
-| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--cs-page-menu-width`       | `auto`  | Width of the left (menu) column.                                                                                                                          |
-| `--cs-page-main-width`       | `1fr`   | Width of the main content column.                                                                                                                         |
-| `--cs-page-aside-width`      | `auto`  | Width of the right (aside) column.                                                                                                                        |
+| Property                     | Default | Purpose                                                                                                                                                  |
+| ---------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--cs-page-menu-width`       | `auto`  | Width of the left (menu) column.                                                                                                                         |
+| `--cs-page-main-width`       | `1fr`   | Width of the main content column.                                                                                                                        |
+| `--cs-page-aside-width`      | `auto`  | Width of the right (aside) column.                                                                                                                       |
 | `--cs-page-banner-height`    | `0px`   | Measured automatically once rendered. Set it to the known height to prevent layout shift before JS runs — useful for SSR. Used to offset sticky regions. |
 | `--cs-page-header-height`    | `0px`   | Measured automatically once rendered. Set it to the known height to prevent layout shift before JS runs — useful for SSR. Used to offset sticky regions. |
 | `--cs-page-subheader-height` | `0px`   | Measured automatically once rendered. Set it to the known height to prevent layout shift before JS runs — useful for SSR. Used to offset sticky regions. |
@@ -643,22 +643,22 @@ Style internal regions with `::part()` from outside the component (e.g. `cs-page
 
 | Part                     | What it is                                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `base`                   | The outermost wrapper.                                                                                        |
-| `banner`                 | The banner region above the header.                                                                           |
-| `header`                 | The header region.                                                                                            |
-| `subheader`              | The subheader region.                                                                                         |
-| `body`                   | The wrapper around `menu`, `main`, and `aside`.                                                               |
-| `menu`                   | The sticky left column wrapper.                                                                               |
+| `base`                   | The outermost wrapper.                                                                                       |
+| `banner`                 | The banner region above the header.                                                                          |
+| `header`                 | The header region.                                                                                           |
+| `subheader`              | The subheader region.                                                                                        |
+| `body`                   | The wrapper around `menu`, `main`, and `aside`.                                                              |
+| `menu`                   | The sticky left column wrapper.                                                                              |
 | `navigation`             | **The desktop sidebar `<nav>` only** — _not_ the mobile drawer. This is what the header/drawer recipe hides. |
 | `navigation-header`      | The navigation area's header.                                                                                |
 | `navigation-footer`      | The navigation area's footer.                                                                                |
-| `navigation-toggle`      | The default hamburger `<cs-button>`.                                                                          |
-| `navigation-toggle-icon` | The default hamburger `<cs-icon>`.                                                                            |
+| `navigation-toggle`      | The default hamburger `<cs-button>`.                                                                         |
+| `navigation-toggle-icon` | The default hamburger `<cs-icon>`.                                                                           |
 | `main-header`            | The inline header above main content.                                                                        |
 | `main-content`           | The main content region.                                                                                     |
 | `main-footer`            | The inline footer below main content.                                                                        |
-| `aside`                  | The sticky right column.                                                                                      |
-| `footer`                 | The page footer.                                                                                              |
+| `aside`                  | The sticky right column.                                                                                     |
+| `footer`                 | The page footer.                                                                                             |
 | `drawer`                 | The mobile navigation `<cs-drawer>`. (Drawer internals are also exposed via `drawer__*` parts.)              |
 
 (Also exposed: `skip-to-content`, the visually hidden skip link.)
