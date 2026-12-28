@@ -816,24 +816,29 @@ const SKILL_PAGES = [
 
 /**
  * A `SKILL_PAGES` row for every guide in `frameworks/`, sorted so the order is the same on every machine. Drafts
- * and names starting with `_` are left out because the docs site does not publish them either. Anything that would
- * drop a published guide from the skill without a word throws instead.
+ * and files starting with `_` are left out because the docs site does not publish them either. Hidden names are
+ * left out because they are system and editor files, not guides. Anything else that would drop a published guide
+ * from the skill without a word throws instead.
  */
 function getFrameworkPages(contentDir) {
   const dir = path.join(contentDir, 'frameworks');
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => !entry.name.startsWith('.'));
 
-  const unsupported = entries.find((entry) => entry.isDirectory() || entry.name.endsWith('.mdx'));
-  if (unsupported) {
-    throw new Error(
-      `The agent skill cannot copy frameworks/${unsupported.name}. Write each guide as an .md file directly in ${dir}.`,
-    );
+  // Checked before the `_` names are dropped: the site publishes the pages inside a `_` folder.
+  const subfolder = entries.find((entry) => entry.isDirectory());
+  if (subfolder) {
+    throw new Error(`Subfolders are not allowed in ${dir}, whatever they hold. Move or remove ${subfolder.name}/.`);
   }
 
   const names = entries
     .map((entry) => entry.name)
-    .filter((name) => name.endsWith('.md') && name !== 'index.md' && !name.startsWith('_'))
+    .filter((name) => /\.mdx?$/.test(name) && name !== 'index.md' && !name.startsWith('_'))
     .filter((name) => matter(fs.readFileSync(path.join(dir, name), 'utf-8')).data.draft !== true);
+
+  const unsupported = names.find((name) => name.endsWith('.mdx'));
+  if (unsupported) {
+    throw new Error(`The agent skill cannot copy frameworks/${unsupported}. Write each guide as an .md file.`);
+  }
   if (names.length === 0) {
     throw new Error(`No framework guides found in ${dir}; the agent skill would ship without any.`);
   }

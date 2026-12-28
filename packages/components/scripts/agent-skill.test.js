@@ -71,12 +71,19 @@ describe('the framework guides in the agent skill', () => {
   });
 
   it('leaves out a draft guide', async () => {
-    const built = await buildSkill({ 'react.md': react, 'vue.md': '---\ntitle: Vue\ndraft: true\n---\n' });
+    const draft = '---\ntitle: Vue\ndraft: true\n---\n';
+    const built = await buildSkill({ 'react.md': react, 'vue.md': draft, 'svelte.mdx': draft });
     assert.deepEqual(readdirSync(built), ['react.md']);
   });
 
   it('leaves out a file whose name starts with an underscore', async () => {
-    const built = await buildSkill({ 'react.md': react, '_notes.md': '---\ntitle: Notes\n---\n' });
+    const notes = '---\ntitle: Notes\n---\n';
+    const built = await buildSkill({ 'react.md': react, '_notes.md': notes, '_notes.mdx': notes });
+    assert.deepEqual(readdirSync(built), ['react.md']);
+  });
+
+  it('leaves out a hidden file', async () => {
+    const built = await buildSkill({ 'react.md': react, '._react.md': 'Not a guide.' });
     assert.deepEqual(readdirSync(built), ['react.md']);
   });
 
@@ -92,7 +99,9 @@ describe('the framework guides in the agent skill', () => {
     await assert.rejects(buildSkill({ 'react.md': react, 'vue.mdx': react }), /cannot copy frameworks\/vue\.mdx/);
   });
 
-  it('fails on a subfolder, which the skill cannot copy', async () => {
-    await assert.rejects(buildSkill({ 'react.md': react, 'js/vue.md': react }), /cannot copy frameworks\/js\./);
+  it('fails on a subfolder, whatever it holds or is called', async () => {
+    const error = /Subfolders are not allowed in .*frameworks, whatever they hold/;
+    await assert.rejects(buildSkill({ 'react.md': react, 'images/logo.svg': '<svg></svg>' }), error);
+    await assert.rejects(buildSkill({ 'react.md': react, '_js/vue.md': react }), error);
   });
 });
