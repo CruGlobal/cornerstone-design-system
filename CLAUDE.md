@@ -14,7 +14,7 @@ Paths in this file are relative to `packages/tokens` unless stated otherwise.
 ```sh
 # whole workspace
 npm run build          # build every package (slow — includes the component library)
-npm run verify         # every package's own gate; the component suite is ~35 minutes
+npm run verify         # every package's own gate; the component suite is the slow part
 npx changeset          # interactively add a changeset before merging a PR
 npx changeset status   # preview what the next version bump would be
 
@@ -68,7 +68,7 @@ the moved-range rule. Whether the bump level and the package are the right ones 
 **Keep the description to the change, not the reasoning behind it.** A changeset body is copied verbatim
 into `CHANGELOG.md`, which npm, GitHub and the docs changelog all render, so an essay here is an essay on
 three surfaces. A line or two, or a short bullet list; the rationale belongs in the PR description, which
-every changelog entry links to. The first four entries reached 74-519 words each and had to be rewritten.
+every changelog entry links to.
 
 **The pull request description carries the reasoning, and enough of it to stand alone.** A reviewer should
 be able to judge the change without opening the diff: what moved, what was considered and rejected, and what
@@ -128,8 +128,9 @@ Paths in this section are relative to the repo root, not `packages/tokens`.
 
 ### Issue tracker
 
-Issues live in this repo's GitHub Issues, reached through the `gh` CLI — including wayfinder maps and their
-child tickets. See `docs/agents/issue-tracker.md`.
+Decisions and work live in Flightdeck's UI/UX project (`UIUX`), reached through the Flightdeck MCP tools, including
+wayfinder maps and their child tickets. GitHub issues only take reports from outside. See
+`docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -137,8 +138,8 @@ The five canonical triage roles, each label string equal to its own name. See `d
 
 ### Domain docs
 
-Multi-context: a root `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per package. Decisions are resolved issues,
-and the rule each one sets lives in `docs/standards/` with a link back. See `docs/agents/domain.md`.
+Multi-context: a root `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per package. Decisions live in
+Flightdeck, and the rule each one sets lives in `docs/standards/` with a link back. See `docs/agents/domain.md`.
 
 ### Code review
 
@@ -151,13 +152,14 @@ what they catch to them.
 
 Paths in this section are relative to the repo root. A maintainer is anyone with write access.
 
-Who did the work decides who approves the pull request. Each work item in Jira (`UIUX`) carries one tier label,
-set by a person during planning: `agent-alone` (an agent runs it end to end), `agent-builds` (an agent builds it
-while a named person shapes it) or `human-leads` (only a person takes it). An agent opens pull requests under the
-GitHub account of the person running it, so GitHub cannot tell an agent's pull request from that person's own; the
-`needs-human-approval` label is the marker. agent-review's approve action (`approval.cjs` in
-CruGlobal/agent-review, called by `.github/workflows/agent-review-approve.yml`) will not approve while a person's
-copy of that label is on the pull request, and never removes it.
+Who did the work decides who approves the pull request. Each work item in Flightdeck (`UIUX`) carries one tier
+label, set by a person during planning: `agent-alone` (an agent runs it end to end), `agent-builds` (an agent
+builds it while a named person shapes it) or `human-leads` (only a person takes it). `agent-paired` counts as
+`agent-builds`. An agent opens pull requests under the GitHub account of the person running it, so GitHub cannot
+tell an agent's pull request from that person's own; the `needs-human-approval` label is the marker.
+agent-review's approve action (`approval.cjs` in CruGlobal/agent-review, called by
+`.github/workflows/agent-review-approve.yml`) will not approve while a person's copy of that label is on the
+pull request, and never removes it.
 
 - **An agent's pull request**, for `agent-alone` or `agent-builds` work: the agent runs `/agent-review:review`
   and posts the report. Once `CI gate` has passed (`gh pr checks <n> --watch`), the report is clean and the bot

@@ -58,7 +58,7 @@ Applies to every diff.
 
 `@open-wc/testing` on `web-test-runner`, driving Chromium, Firefox and WebKit through Playwright, in two
 render modes: client-rendered and server-rendered-then-hydrated. One component:
-`npm run test:component -- --watch --group <name>` (the name without `cs-`). The suite:
+`npx --no -- web-test-runner --group <name>` from `packages/components` (the name without `cs-`). The suite:
 `npm test --workspace @cruglobal/cornerstone-components`. The whole gate: `npm run verify`.
 
 **Build before you test.** `web-test-runner.config.js` imports every component from `dist/`, so a component
