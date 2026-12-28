@@ -32,6 +32,8 @@ A grid places its children in evenly-sized columns that shrink, grow, and reflow
 
 Set `--cs-grid-min-column-size` to change the threshold at which items start to wrap, pair `cs-grid` with a [`cs-gap-*`](/utilities/gap) class to adjust the spacing between cells, or add `cs-span-grid` to an individual item to make it span every column.
 
+This utility sets the margins of its direct children to zero and spaces them with its `gap` instead. Add a [`cs-gap-*`](/utilities/gap) class to change that spacing.
+
 ```html {.example}
 <div class="cs-grid">
   <div></div>
