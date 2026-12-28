@@ -17,7 +17,8 @@
  * class in another folder is not seen, so a `@slot` tag for one would be reported as never rendered.
  *
  * A slot that only the component itself fills is listed in `DEFAULT_INTERNAL_SLOTS` and stays out of
- * the docs. An entry there that is documented, or that nothing renders, fails the check.
+ * the docs. An entry there that is documented, or that nothing renders, fails the check. The second
+ * half is skipped for a component with an unresolved name, since its rendered slots are not all known.
  */
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -37,12 +38,13 @@ const SLOT_OPEN = /<slot(?=[\s/>])/g;
 const PLACEHOLDER = /\uE000(\d+)\uE000/g;
 // Any `name=` on a tag. The lookbehind rejects `data-name=` and the like.
 const HAS_NAME = /(?<![\w-])name=/;
-// A `name` attribute this script can read: quoted, or one whole expression.
-const NAME_ATTR = /(?<![\w-])name=(?:"([^"]*)"|'([^']*)'|(\uE000\d+\uE000))/;
+// A `name` attribute this script can read: quoted, or an unquoted value up to the next space or `>`.
+const NAME_ATTR = /(?<![\w-])name=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/;
 // One string literal and nothing else.
 const WHOLE_LITERAL = /^(['"])([^'"]*)\1$/;
-// `condition ? 'a' : 'b'`: both branches are literals. The condition is never read for names.
-const LITERAL_TERNARY = /^[^?]+\?\s*(['"])([^'"]*)\1\s*:\s*(['"])([^'"]*)\3$/;
+// `condition ? 'a' : 'b'`: both branches are literals. The condition is never read for names. It may
+// use `?.` and `??`, but not another ternary.
+const LITERAL_TERNARY = /^(?:[^?]|\?\.|\?\?)+\?\s*(['"])([^'"]*)\1\s*:\s*(['"])([^'"]*)\3$/;
 // Just a local name, e.g. `INTERNAL_TOOLTIP_SLOT`.
 const BARE_IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 // `@slot name - description` at the start of a JSDoc line. Prose that mentions `@slot` mid-line, and
@@ -120,8 +122,9 @@ function namesOf(expression, source) {
 
   // `name="${INTERNAL_TOOLTIP_SLOT}"` is only as opaque as its declaration. Follow it only when the
   // binding is unambiguous: one `const`, and no parameter or destructured name that shadows it.
-  const declared = [...source.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${expression}\\s*=\\s*([^;\\n]+)`, 'g'))];
-  const constants = [...source.matchAll(new RegExp(`\\bconst\\s+${expression}\\s*=\\s*([^;\\n]+)`, 'g'))];
+  const declared = [...source.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${expression}\\s*=\\s*([^;]+)`, 'g'))];
+  // Up to the semicolon, so a ternary that wraps onto more lines is read whole.
+  const constants = [...source.matchAll(new RegExp(`\\bconst\\s+${expression}\\s*=\\s*([^;]+)`, 'g'))];
   const rebound = new RegExp(`\\b(?:const|let|var)\\s*[{[][^}\\]]*\\b${expression}\\b|\\b${expression}\\s*:`).test(
     source,
   );
@@ -149,13 +152,14 @@ export function analyzeRendered(source) {
     }
 
     const name = tag.match(NAME_ATTR);
-    // A `name=` this script can't parse (an unquoted plain value, say) is not the default slot.
+    // A `name=` with nothing this script can read after it is not the default slot.
     if (!name) {
       unresolved = true;
       continue;
     }
 
-    const value = (name[1] ?? name[2] ?? name[3]).trim();
+    // An unquoted value on a self-closing tag ends before the `/`.
+    const value = (name[1] ?? name[2] ?? name[3].replace(/\/$/, '')).trim();
     const placeholders = [...value.matchAll(PLACEHOLDER)];
     if (placeholders.length === 0) {
       // `name=""` is the default slot, the same as leaving the attribute off.
@@ -185,7 +189,7 @@ export function analyzeRendered(source) {
 // Rendered but left out of the docs on purpose, per component. A documented slot is a promise that
 // a consumer can fill it, and these are filled only by the component itself.
 //   copy-button: `cs-internal-tooltip` holds the tooltip the component creates for its own button.
-const DEFAULT_INTERNAL_SLOTS = {
+export const DEFAULT_INTERNAL_SLOTS = {
   'copy-button': ['cs-internal-tooltip'],
 };
 
@@ -199,13 +203,15 @@ async function readComponentSource(dir) {
   const files = await globby('**/*.ts', { cwd: dir, absolute: true });
   const relevant = files.filter((f) => !/\.(test|styles)\.ts$/.test(f));
   const contents = await Promise.all(relevant.sort().map((f) => readFile(f, 'utf8')));
-  return contents.join('\n');
+  return { source: contents.join('\n'), files: relevant.length };
 }
 
 /**
  * Compares rendered slots with documented slots for every component under `rootDir`.
- * Returns one entry per component: its name, its problems (empty when it passes), and whether any
- * of its slot names was left unresolved.
+ * Returns one entry per component folder: its `name`, its `problems` (empty when it passes),
+ * `unresolved` (whether any of its slot names could not be read), `declared` (how many `@slot` tags
+ * it has) and `found: true`. A name in the internal list with no folder also gets an entry, with a
+ * problem and `found: false`.
  */
 export async function analyze(options = {}) {
   const rootDir = options.rootDir || root;
@@ -215,7 +221,7 @@ export async function analyze(options = {}) {
 
   for (const dir of dirs.sort()) {
     const name = basename(dir);
-    const source = await readComponentSource(dir);
+    const { source, files } = await readComponentSource(dir);
     const { rendered, unresolved } = analyzeRendered(source);
     const declared = collectDeclared(source);
 
@@ -227,6 +233,10 @@ export async function analyze(options = {}) {
     const stale = [...internal].filter((slot) => declared.has(slot) || (!unresolved && !rendered.has(slot))).sort();
 
     const problems = [];
+    // A folder with nothing to read would otherwise get a check mark for nothing.
+    if (files === 0) {
+      problems.push('no source files were read');
+    }
     if (undocumented.length > 0) {
       problems.push(`undocumented slot(s): ${undocumented.map(describe).join(', ')}`);
     }
@@ -249,6 +259,7 @@ export async function analyze(options = {}) {
         problems: ['listed in the internal slots, but there is no component folder by that name'],
         unresolved: false,
         declared: 0,
+        found: false,
       });
     }
   }
@@ -285,7 +296,8 @@ export async function check(options = {}) {
     const summary = unverifiable.map((entry) => `${entry.name} (${entry.declared})`).join(', ');
     console.log(`ℹ️  ${unverifiable.length} component(s) build slot names dynamically, so ${total} documented`);
     console.log(`    slot(s) can't be verified as rendered: ${summary}`);
-    console.log('    A slot with a dynamic name is not checked for a missing `@slot` tag either.');
+    console.log('    A slot with a dynamic name is not checked for a missing `@slot` tag either, and an');
+    console.log('    internal slot entry for one of these components is not checked as rendered.');
     console.log('');
   }
 

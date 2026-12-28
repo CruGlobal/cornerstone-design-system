@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { analyze, analyzeRendered } from './check-slots.js';
+import { analyze, analyzeRendered, DEFAULT_INTERNAL_SLOTS } from './check-slots.js';
 
 const script = fileURLToPath(new URL('./check-slots.js', import.meta.url));
 
@@ -103,7 +103,9 @@ describe('check-slots', () => {
       `const slotName = 'a';\nconst item = (slotName: string) => html\`<slot name=\${slotName}></slot>\`;`,
     ],
     ['a name declared twice', `const slotName = 'a';\nlet slotName = 'b';\nhtml\`<slot name=\${slotName}></slot>\`;`],
-    ['a name= it cannot parse', `html\`<slot name=plain></slot>\`;`],
+    ['an unquoted name with text glued to an expression', `html\`<slot name=\${side}-icon></slot>\`;`],
+    ['a name= with no value', `html\`<slot name= ></slot>\`;`],
+    ['a single let binding', `let slotName = 'a';\nhtml\`<slot name=\${slotName}></slot>\`;`],
   ]) {
     it(`leaves ${what} unresolved`, () => {
       const { rendered, unresolved } = analyzeRendered(source);
@@ -112,6 +114,39 @@ describe('check-slots', () => {
       assert.deepEqual([...rendered], []);
     });
   }
+
+  for (const [what, source, expected] of [
+    ['a plain unquoted name', `html\`<slot name=footer></slot><slot name=header/>\`;`, ['footer', 'header']],
+    [
+      'a ternary whose condition uses ?. and ??',
+      `html\`<slot name=\${this.item?.open ?? fallback ? 'open' : 'closed'}></slot>\`;`,
+      ['closed', 'open'],
+    ],
+    ['a const marked "as const"', `const INNER = 'inner' as const;\nhtml\`<slot name=\${INNER}></slot>\`;`, ['inner']],
+    [
+      'a const bound to a ternary',
+      `const side = rtl ? 'end' : 'start';\nhtml\`<slot name=\${side}></slot>\`;`,
+      ['end', 'start'],
+    ],
+    [
+      'a const ternary that wraps onto more lines',
+      `const side = isRightToLeft\n  ? 'end'\n  : 'start';\nhtml\`<slot name=\${side}></slot>\`;`,
+      ['end', 'start'],
+    ],
+  ]) {
+    it(`reads ${what}`, () => {
+      const { rendered, unresolved } = analyzeRendered(source);
+
+      assert.equal(unresolved, false);
+      assert.deepEqual([...rendered].sort(), expected);
+    });
+  }
+
+  it('reports a component folder with no source files', async () => {
+    component('card', `html\`<slot name="fixture"></slot>\`;`, 'card.test.ts');
+
+    assert.deepEqual(await problemsOf('card'), ['no source files were read']);
+  });
 
   it('reads name= on the tag only, past expressions with nested braces', () => {
     const { rendered, unresolved } = analyzeRendered(
@@ -150,11 +185,11 @@ describe('check-slots', () => {
   it('exits 1 and names the component and slot when a slot is undocumented', () => {
     component('card', `/** @slot - The content. */ html\`<slot></slot><slot name="footer"></slot>\`;`);
 
-    // The command line uses the real internal list, so the fixture needs the component it names.
-    component(
-      'copy-button',
-      `/** @slot - The trigger. */ html\`<slot></slot><slot name="cs-internal-tooltip"></slot>\`;`,
-    );
+    // The command line uses the real internal list, so the fixture needs every component it names.
+    for (const [name, slots] of Object.entries(DEFAULT_INTERNAL_SLOTS)) {
+      const internal = slots.map((slot) => `<slot name="${slot}"></slot>`).join('');
+      component(name, `/** @slot - The content. */ html\`<slot></slot>${internal}\`;`);
+    }
 
     const result = spawnSync(process.execPath, [script, rootDir], { encoding: 'utf8' });
 
