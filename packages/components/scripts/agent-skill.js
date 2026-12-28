@@ -162,7 +162,7 @@ For detailed installation options, see [Installation Guide](references/installat
 Cornerstone components are custom HTML elements. They work like native elements but with enhanced functionality.
 
 - **Attributes & Properties**: Configure components via HTML attributes or JavaScript properties
-- **Events**: Listen to custom events prefixed with \`cs-\` (e.g., \`cs-change\`, \`cs-input\`)
+- **Events**: Listen to custom events prefixed with \`cs-\` (e.g., \`cs-show\`, \`cs-clear\`). Form controls send the native \`input\` and \`change\` events. \`cs-show\`, \`cs-after-show\`, \`cs-hide\` and \`cs-after-hide\` bubble out of nested components, so check \`event.target\` (see the [Usage Guide](references/usage.md))
 - **Methods**: Call methods programmatically (e.g., \`element.focus()\`)
 - **Slots**: Insert content into named slots (e.g., \`<cs-icon slot="start">\`)
 - **CSS Parts**: Style internal elements using \`::part()\` selectors
@@ -627,10 +627,6 @@ function copyDirSync(src, dest) {
 }
 
 /**
- * Generates the Agent Skill (standalone function for use after Eleventy builds).
- * This should be called after the _site directory has been generated.
- */
-/**
  * Turns an Astro content page into the skill's markdown.
  *
  * This replaced an HTML round-trip: the generator used to render the Eleventy site, scrape
@@ -796,6 +792,7 @@ const SKILL_PAGES = [
   ['customizing.md', '', 'customizing.md'],
   ['localization.md', '', 'localization.md'],
   ['theming-overview.md', '', 'theming-overview.md'],
+  ['frameworks/go.md', 'frameworks', 'go.md'],
   ['frameworks/react.md', 'frameworks', 'react.md'],
   ['frameworks/rails.md', 'frameworks', 'rails.md'],
   ['frameworks/tailwind.md', 'frameworks', 'tailwind.md'],

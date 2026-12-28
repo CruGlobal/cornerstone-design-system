@@ -1,7 +1,20 @@
 import { aTimeout, expect, nextFrame, waitUntil } from '@open-wc/testing';
+import { a11ySnapshot, findAccessibilityNode } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { fixtures } from '../../internal/test/fixture.js';
 import type CsPage from './page.js';
+
+interface AccessibilityNode {
+  role: string;
+  name?: string;
+  children: AccessibilityNode[];
+}
+
+/** The default menu button's node in the page's accessibility tree, or null when it is not exposed. */
+async function menuButtonNode() {
+  const tree = (await a11ySnapshot({})) as unknown as AccessibilityNode;
+  return findAccessibilityNode(tree, (node) => node.role === 'button' && node.name === 'Toggle navigation drawer');
+}
 
 function measuredHeight(el: CsPage, slot: 'banner' | 'header' | 'subheader') {
   return getComputedStyle(el).getPropertyValue(`--cs-page-${slot}-height`).trim();
@@ -188,6 +201,233 @@ describe('<cs-page>', () => {
           await waitUntil(() => el.view === 'desktop');
           await el.updateComplete;
           expect(getAssignedContainer()).to.equal('desktop-navigation');
+        });
+
+        // The desktop-only slots are always rendered in the sidebar, so unlike the shared slots their content does
+        // not leave it on mobile. The sidebar itself has to be hidden there.
+        it('should hide desktop-navigation-* content on mobile', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page mobile-breakpoint="768" style="width: 1200px;">
+              <div slot="desktop-navigation-header">Desktop header</div>
+              <nav slot="desktop-navigation">Desktop navigation</nav>
+              <div slot="desktop-navigation-footer">Desktop footer</div>
+              <main>Main content</main>
+            </cs-page>
+          `);
+
+          const desktopContent = [...el.querySelectorAll<HTMLElement>('[slot^="desktop-navigation"]')];
+          const renderedCount = () => desktopContent.filter((item) => item.getClientRects().length > 0).length;
+
+          await waitUntil(() => el.view === 'desktop');
+          await el.updateComplete;
+          expect(renderedCount()).to.equal(3);
+
+          el.style.width = '400px';
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
+          expect(renderedCount()).to.equal(0);
+
+          el.style.width = '1200px';
+          await waitUntil(() => el.view === 'desktop');
+          await el.updateComplete;
+          expect(renderedCount()).to.equal(3);
+        });
+      });
+
+      describe('navigation wrapper layout', () => {
+        // The wrapper layout is a flex column. A slot that is not a wrapper keeps the browser's defaults: its own
+        // display, flex-direction "row" and no padding. The toggle slots are checked on mobile, where the toggle shows.
+        const layoutOf = (el: CsPage, slot: string) => {
+          const content = el.querySelector<HTMLElement>(`[slot="${slot}"]`)!;
+          expect(content.assignedSlot, `${slot} should be assigned`).to.exist;
+          const { backgroundColor, display, flexDirection, paddingTop } = getComputedStyle(content);
+          return { backgroundColor, display, flexDirection, paddingTop };
+        };
+
+        // The shared slots sit in the sidebar on desktop and in the drawer on mobile, so they are checked in both.
+        for (const [prefix, width] of [
+          ['', '1200px'],
+          ['', '400px'],
+          ['desktop-', '1200px'],
+          ['mobile-', '400px'],
+        ]) {
+          it(`should lay out the ${prefix}navigation wrappers as a flex column at ${width}`, async () => {
+            const el = await fixture<CsPage>(html`
+              <cs-page mobile-breakpoint="768" style="width: ${width};">
+                <div slot="${prefix}navigation-header">Header</div>
+                <nav slot="${prefix}navigation">Navigation</nav>
+                <div slot="${prefix}navigation-footer">Footer</div>
+                <main>Main content</main>
+              </cs-page>
+            `);
+            await waitUntil(() => el.view === (width === '400px' ? 'mobile' : 'desktop'));
+            await el.updateComplete;
+
+            for (const suffix of ['navigation-header', 'navigation', 'navigation-footer']) {
+              const layout = layoutOf(el, `${prefix}${suffix}`);
+              expect(layout.display, `${prefix}${suffix} display`).to.equal('flex');
+              expect(layout.flexDirection, `${prefix}${suffix} flex-direction`).to.equal('column');
+              expect(layout.paddingTop, `${prefix}${suffix} padding`).to.not.equal('0px');
+            }
+          });
+        }
+
+        it('should not give navigation-toggle-icon content the wrapper layout', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page mobile-breakpoint="768" style="width: 400px;">
+              <span slot="navigation-toggle-icon">Menu</span>
+              <nav slot="navigation">Navigation</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
+
+          expect(layoutOf(el, 'navigation-toggle-icon')).to.deep.equal({
+            backgroundColor: 'rgba(0, 0, 0, 0)',
+            display: 'inline',
+            flexDirection: 'row',
+            paddingTop: '0px',
+          });
+        });
+
+        it('should not give navigation-toggle content the wrapper layout', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page mobile-breakpoint="768" style="width: 400px;">
+              <span slot="navigation-toggle">Menu</span>
+              <nav slot="navigation">Navigation</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
+
+          const layout = layoutOf(el, 'navigation-toggle');
+          expect(layout.flexDirection).to.equal('row');
+          expect(layout.paddingTop).to.equal('0px');
+        });
+      });
+
+      describe('menu button', () => {
+        // The menu button opens the drawer, so it shows when a slot the drawer renders has content.
+        for (const slot of ['mobile-navigation', 'mobile-navigation-header', 'mobile-navigation-footer']) {
+          it(`should enable the menu button when only ${slot} has content`, async () => {
+            const el = await fixture<CsPage>(html`
+              <cs-page>
+                <div slot=${slot}>Drawer content</div>
+                <main>Main content</main>
+              </cs-page>
+            `);
+            await el.updateComplete;
+
+            expect(el.disableNavigationToggle).to.be.false;
+            expect(el.hasAttribute('disable-navigation-toggle')).to.be.false;
+          });
+        }
+
+        it('should keep the menu button off when only a desktop-navigation slot has content', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <nav slot="desktop-navigation">Sidebar only</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await el.updateComplete;
+
+          expect(el.disableNavigationToggle).to.be.true;
+        });
+
+        it('should enable the menu button when mobile-navigation content is added later', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await el.updateComplete;
+          expect(el.disableNavigationToggle).to.be.true;
+
+          const nav = document.createElement('nav');
+          nav.slot = 'mobile-navigation';
+          nav.textContent = 'Drawer content';
+          el.append(nav);
+
+          await waitUntil(() => !el.disableNavigationToggle);
+
+          nav.remove();
+          await waitUntil(() => el.disableNavigationToggle);
+        });
+
+        it('should ignore a slot attribute on an element that is not a child of the page', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <main><span slot="mobile-navigation">Not slotted</span></main>
+            </cs-page>
+          `);
+          await el.updateComplete;
+
+          expect(el.disableNavigationToggle).to.be.true;
+        });
+
+        it('should expose a named menu button on mobile when only mobile-navigation has content', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page mobile-breakpoint="5000">
+              <nav slot="mobile-navigation">Drawer content</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
+
+          expect(await menuButtonNode()).to.include({ role: 'button', name: 'Toggle navigation drawer' });
+        });
+
+        it('should not expose the menu button on mobile when only desktop-navigation has content', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page mobile-breakpoint="5000">
+              <nav slot="desktop-navigation">Sidebar only</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await waitUntil(() => el.view === 'mobile');
+          await el.updateComplete;
+
+          expect(await menuButtonNode()).to.be.null;
+        });
+
+        it('should keep a value set from code when a slot other than navigation changes', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <nav slot="mobile-navigation">Drawer content</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await el.updateComplete;
+
+          el.disableNavigationToggle = true;
+          await el.updateComplete;
+
+          const header = document.createElement('div');
+          header.slot = 'header';
+          header.textContent = 'Header';
+          el.append(header);
+          await waitUntil(() => header.assignedSlot !== null);
+          await settle();
+
+          expect(el.disableNavigationToggle).to.be.true;
+          expect(el.hasAttribute('disable-navigation-toggle')).to.be.true;
+        });
+
+        it('should still hide the menu button for a custom toggle when a mobile-navigation slot has content', async () => {
+          const el = await fixture<CsPage>(html`
+            <cs-page>
+              <button slot="header" data-toggle-nav>Menu</button>
+              <nav slot="mobile-navigation">Drawer content</nav>
+              <main>Main content</main>
+            </cs-page>
+          `);
+          await el.updateComplete;
+
+          expect(el.disableNavigationToggle).to.be.true;
         });
       });
 

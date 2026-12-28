@@ -1,14 +1,49 @@
-import { aTimeout, expect, nextFrame, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
-import { fixtures } from '../../internal/test/fixture.js';
-import { moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import { clientFixture, fixtures } from '../../internal/test/fixture.js';
+import { isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import type CsButton from '../button/button.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
+
+let lateTriggerCount = 0;
+
+/**
+ * A `cs-*` trigger nothing has defined yet, so a dropdown that finds it waits for its definition. Unique, since a
+ * retried test runs in the same registry. `define()` gives it an ARIA contract that records the states it is given.
+ */
+function lateTrigger() {
+  lateTriggerCount++;
+  const tagName = `cs-dropdown-late-trigger-${lateTriggerCount}`;
+  const element = document.createElement(tagName) as HTMLElement & { states?: Map<string, string | null> };
+  element.slot = 'trigger';
+  element.textContent = 'Later';
+
+  return {
+    element,
+    define(withContract: boolean) {
+      customElements.define(
+        tagName,
+        withContract
+          ? class extends HTMLElement {
+              states = new Map<string, string | null>();
+              addAriaRelation() {}
+              removeAriaRelation() {}
+              setAriaState(state: string, value: string | null) {
+                this.states.set(state, value);
+              }
+            }
+          : class extends HTMLElement {},
+      );
+    },
+  };
+}
 
 describe('<cs-dropdown>', () => {
   for (const fixture of fixtures) {
@@ -60,6 +95,197 @@ describe('<cs-dropdown>', () => {
           const nativeButton = trigger.shadowRoot!.querySelector('[part~="button"]')!;
 
           expect(nativeButton.getAttribute('aria-expanded')).to.equal('true');
+        });
+
+        it('should put its state on a cs-button trigger, open and closed, and write nothing on the trigger host', async () => {
+          const el = await fixture<CsDropdown>(html`
+            <cs-dropdown>
+              <cs-button slot="trigger" id="trigger">Dropdown</cs-button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+          `);
+          const trigger = el.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('#trigger')!;
+          const hostAria = () => [...trigger.attributes].filter((attribute) => attribute.name.startsWith('aria-'));
+          await trigger.updateComplete;
+
+          let node = await axNodeInTree('#trigger [part~="button"]');
+          const roleElement = trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          expect(node).to.include({ role: 'button', name: 'Dropdown', haspopup: 'menu' });
+          expect(roleElement.getAttribute('aria-expanded')).to.equal('false');
+          expect(hostAria()).to.be.empty;
+
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await shown;
+
+          node = await axNodeInTree('#trigger [part~="button"]');
+          // WebKit's snapshot never reports `expanded`, so there the attribute alone is checked.
+          if (!isWebkit) {
+            expect(node.expanded).to.be.true;
+          }
+          expect(roleElement.getAttribute('aria-expanded')).to.equal('true');
+          expect(hostAria()).to.be.empty;
+        });
+
+        it('should take its popup state back from a cs-button that leaves the trigger slot', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          el.append(trigger);
+          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+
+          // A later render must not put them back.
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().hasAttribute('aria-haspopup')).to.be.false;
+          expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+          expect(await axNodeInTree('#trigger [part~="button"]')).to.not.have.property('haspopup');
+        });
+
+        it('should take its popup state back when it leaves the page, and give it again when it returns', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          dropdown.remove();
+          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().hasAttribute('aria-haspopup')).to.be.false;
+          expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+
+          el.append(dropdown);
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+        });
+
+        it('should not give popup state to a trigger that left the slot while it was being defined', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const late = lateTrigger();
+
+          // The dropdown finds the trigger and waits for its definition, which arrives after it has left.
+          dropdown.prepend(late.element);
+          await nextFrame();
+          el.append(late.element);
+          await nextFrame();
+          late.define(true);
+          await nextFrame();
+          await nextFrame();
+
+          expect([...late.element.states!.entries()]).to.be.empty;
+          expect(late.element.hasAttribute('aria-haspopup')).to.be.false;
+        });
+
+        it('should leave popup state on a cs-button that moved to another dropdown', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown id="first">
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+              <cs-dropdown id="second">
+                <cs-dropdown-item>Two</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const first = el.querySelector<CsDropdown>('#first')!;
+          const second = el.querySelector<CsDropdown>('#second')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          // The first dropdown is still waiting on its next trigger's definition when the button moves on. A dropdown
+          // that took its state back from the button only after that wait would clear what the second one gave it.
+          const late = lateTrigger();
+          first.prepend(late.element);
+          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+          second.prepend(trigger);
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+          late.define(false);
+          await waitUntil(() => late.element.getAttribute('aria-haspopup') === 'menu');
+
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
+          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+          expect(await axNodeInTree('#trigger [part~="button"]')).to.include({ haspopup: 'menu' });
+        });
+
+        it('should take its popup state back from a cs-button replaced by a trigger that is never defined', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            </div>
+          `);
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          // A dropdown that waited for the new trigger's definition before releasing the button would wait forever.
+          dropdown.prepend(lateTrigger().element);
+          el.append(trigger);
+          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+          expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+        });
+
+        it('should leave the trigger of a nested dropdown to that dropdown', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown id="outer">
+                <cs-dropdown id="inner">
+                  <cs-button slot="trigger" id="trigger">Actions</cs-button>
+                  <cs-dropdown-item>One</cs-dropdown-item>
+                </cs-dropdown>
+              </cs-dropdown>
+            </div>
+          `);
+          const outer = el.querySelector<CsDropdown>('#outer')!;
+          const inner = el.querySelector<CsDropdown>('#inner')!;
+          const trigger = el.querySelector<CsButton>('#trigger')!;
+          const roleElement = () => trigger.shadowRoot!.querySelector('[part~="button"]')!;
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+
+          // An outer dropdown that had taken the inner trigger for its own would clear it on leaving the page. The inner
+          // dropdown finishes giving the trigger its state back after its own move first, so that clear would stick.
+          el.append(inner);
+          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+          await nextFrame();
+          await nextFrame();
+          outer.remove();
+          await nextFrame();
+          trigger.requestUpdate();
+          await trigger.updateComplete;
+          expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
+          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
         });
 
         it('should have role="menu" on the menu container', async () => {
@@ -361,6 +587,37 @@ describe('<cs-dropdown>', () => {
         });
       });
 
+      describe('rapid toggling', () => {
+        it('should keep its document listeners when reopened during the hide animation', async () => {
+          const el = await fixture<CsDropdown>(html`
+            <cs-dropdown>
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+          `);
+          const afterHideSpy = sinon.spy();
+          el.open = true;
+          await el.updateComplete;
+          await settleAnimations(el);
+          el.addEventListener('cs-after-hide', afterHideSpy);
+
+          // Start closing, then reopen before the hide animation ends.
+          el.open = false;
+          await el.updateComplete;
+          const afterShow = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await afterShow;
+
+          expect(el.open).to.be.true;
+          expect(afterHideSpy.callCount).to.equal(0);
+
+          // Escape only closes the menu through the document listener the reopen has to put back.
+          await sendKeys({ press: 'Escape' });
+          await el.updateComplete;
+          expect(el.open).to.be.false;
+        });
+      });
+
       describe('slots', () => {
         it('should accept items in the default slot', async () => {
           const el = await fixture<CsDropdown>(html`
@@ -605,6 +862,180 @@ describe('<cs-dropdown>', () => {
     });
   }
 
+  // Client-only: these tests pause the show animation a click starts and watch where focus lands while it runs.
+  // Hydration plays no part in that.
+  describe('opening focus (client-only)', () => {
+    async function createDropdown() {
+      return clientFixture<HTMLDivElement>(html`
+        <div>
+          <cs-dropdown style="--cs-show-duration: 1s">
+            <button slot="trigger">Menu</button>
+            <cs-dropdown-item value="one">One</cs-dropdown-item>
+            <cs-dropdown-item value="two">Two</cs-dropdown-item>
+            <cs-dropdown-item value="three">Three</cs-dropdown-item>
+            <input aria-label="Search" />
+          </cs-dropdown>
+          <button id="outside">Outside</button>
+        </div>
+      `);
+    }
+
+    // Opens the dropdown with its show animation paused, so the test controls when "shown" happens
+    async function startOpening(dropdown: CsDropdown, focusTarget?: HTMLElement) {
+      const menu = dropdown.shadowRoot!.querySelector<HTMLElement>('[part="menu"]')!;
+      menu.style.animationPlayState = 'paused';
+      dropdown.querySelector<HTMLButtonElement>('[slot="trigger"]')!.click();
+      await dropdown.updateComplete;
+      await dropdown.shadowRoot!.querySelector('cs-popup')!.updateComplete;
+      focusTarget?.focus();
+      await nextFrame();
+      const animation = menu.getAnimations().find((candidate) => candidate instanceof CSSAnimation)!;
+      expect(animation).to.exist;
+      await animation.ready;
+      return animation;
+    }
+
+    it('should preserve keyboard navigation made before the opening animation finishes', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const items = dropdown.querySelectorAll('cs-dropdown-item');
+      const animation = await startOpening(dropdown);
+      try {
+        expect(document.activeElement === items[0]).to.be.true;
+        await sendKeys({ press: 'ArrowDown' });
+        expect(document.activeElement === items[1]).to.be.true;
+        const shown = oneEvent(dropdown, 'cs-after-show');
+        animation.finish();
+        await shown;
+        expect(document.activeElement === items[1]).to.be.true;
+        const selected = oneEvent(dropdown, 'cs-select');
+        await sendKeys({ press: 'Enter' });
+        expect((await selected).detail.item === items[1]).to.be.true;
+      } finally {
+        animation.cancel();
+      }
+    });
+
+    for (const target of ['cs-dropdown-item[value="two"]', 'input', '#outside']) {
+      it(`should preserve focus on ${target} when the opening animation finishes`, async () => {
+        const host = await createDropdown();
+        const dropdown = host.querySelector('cs-dropdown')!;
+        const focused = host.querySelector<HTMLElement>(target)!;
+        if (target === '#outside') {
+          dropdown.addEventListener('cs-show', () => focused.focus(), { once: true });
+        }
+        const animation = await startOpening(dropdown, target === '#outside' ? undefined : focused);
+        try {
+          expect(document.activeElement === focused).to.be.true;
+          const shown = oneEvent(dropdown, 'cs-after-show');
+          animation.finish();
+          await shown;
+          expect(document.activeElement === focused).to.be.true;
+        } finally {
+          animation.cancel();
+        }
+      });
+    }
+
+    it('should keep the row active when a control inside it has focus', async () => {
+      const dropdown = await clientFixture<CsDropdown>(html`
+        <cs-dropdown style="--cs-show-duration: 1s">
+          <button slot="trigger">Menu</button>
+          <cs-dropdown-item>One</cs-dropdown-item>
+          <cs-dropdown-item>Two <input aria-label="Amount" /></cs-dropdown-item>
+        </cs-dropdown>
+      `);
+      const items = dropdown.querySelectorAll('cs-dropdown-item');
+      const input = dropdown.querySelector('input')!;
+      const animation = await startOpening(dropdown, input);
+      try {
+        expect(document.activeElement === input).to.be.true;
+        expect(items[0].active).to.be.false;
+        expect(items[1].active).to.be.true;
+      } finally {
+        animation.cancel();
+      }
+    });
+
+    it('should not fire cs-after-show or move focus when closed before it finishes opening', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const outside = host.querySelector<HTMLElement>('#outside')!;
+      const afterShow = sinon.spy();
+      dropdown.addEventListener('cs-after-show', afterShow);
+      outside.focus();
+      dropdown.querySelector<HTMLButtonElement>('[slot="trigger"]')!.click();
+      await dropdown.updateComplete;
+      dropdown.open = false;
+      await oneEvent(dropdown, 'cs-after-hide');
+      await nextFrame();
+      expect(afterShow.called).to.be.false;
+      expect(document.activeElement === outside).to.be.true;
+    });
+
+    it('should not keep a row active from the last open when focus moved outside', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const menu = dropdown.shadowRoot!.querySelector<HTMLElement>('[part="menu"]')!;
+      const items = dropdown.querySelectorAll('cs-dropdown-item');
+      const outside = host.querySelector<HTMLElement>('#outside')!;
+      let animation = await startOpening(dropdown);
+      await sendKeys({ press: 'ArrowDown' });
+      expect(items[1].active).to.be.true;
+      animation.finish();
+      await oneEvent(dropdown, 'cs-after-show');
+      menu.style.animationPlayState = '';
+      dropdown.open = false;
+      await oneEvent(dropdown, 'cs-after-hide');
+
+      dropdown.addEventListener('cs-show', () => outside.focus(), { once: true });
+      animation = await startOpening(dropdown);
+      try {
+        expect(document.activeElement === outside).to.be.true;
+        expect([...items].some((item) => item.active)).to.be.false;
+        await sendKeys({ press: 'ArrowDown' });
+        expect(document.activeElement === items[0]).to.be.true;
+      } finally {
+        animation.cancel();
+      }
+    });
+
+    it('should preserve native autofocus on an input in grouped content', async () => {
+      const dropdown = await clientFixture<CsDropdown>(html`
+        <cs-dropdown style="--cs-show-duration: 1s">
+          <button slot="trigger">Menu</button>
+          <cs-dropdown-item>One</cs-dropdown-item>
+          <div><input autofocus aria-label="Search" /></div>
+        </cs-dropdown>
+      `);
+      const animation = await startOpening(dropdown);
+      try {
+        const input = dropdown.querySelector('input')!;
+        expect(document.activeElement === input).to.be.true;
+        const shown = oneEvent(dropdown, 'cs-after-show');
+        animation.finish();
+        await shown;
+        expect(document.activeElement === input).to.be.true;
+      } finally {
+        animation.cancel();
+      }
+    });
+
+    it('should select the focused row instead of a previously active row', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const items = dropdown.querySelectorAll('cs-dropdown-item');
+      const animation = await startOpening(dropdown);
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      animation.finish();
+      await shown;
+      items[1].focus();
+      const selected = oneEvent(dropdown, 'cs-select');
+      await sendKeys({ press: 'Enter' });
+      expect((await selected).detail.item === items[1]).to.be.true;
+    });
+  });
+
   describe('trigger interaction', () => {
     it('should toggle open when the trigger is clicked', async () => {
       const el = await fixtures[0]<CsDropdown>(html`
@@ -738,6 +1169,45 @@ describe('<cs-dropdown>', () => {
       expect(hidePopover.callCount).to.equal(1);
       expect(submenu.hidden).to.be.true;
       expect(parent.submenuOpen).to.be.false;
+    });
+
+    // Client-only, as above. The close hid the submenu once its animation ended even when the submenu had reopened
+    // in the meantime, leaving `submenuOpen` true with nothing on screen.
+    it('should keep the submenu open when it is reopened during the close animation', async () => {
+      const el = await fixtures[0]<HTMLDivElement>(html`
+        <div style="padding: 50px; --cs-hide-duration: 60ms;">
+          <cs-dropdown id="dropdown">
+            <cs-button slot="trigger">Dropdown</cs-button>
+            <cs-dropdown-item id="parent">
+              Parent
+              <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+            </cs-dropdown-item>
+          </cs-dropdown>
+        </div>
+      `);
+      const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
+      const parent = el.querySelector<CsDropdownItem>('#parent')!;
+      dropdown.open = true;
+      await dropdown.updateComplete;
+      await settleAnimations(dropdown);
+
+      const submenu = parent.submenuElement;
+      const hidePopover = sinon.spy(submenu, 'hidePopover');
+
+      await parent.openSubmenu();
+      await nextFrame();
+
+      const closed = parent.closeSubmenu();
+      await expectAnimationDuration(submenu, '--cs-hide-duration');
+      const reopened = parent.openSubmenu();
+      await closed;
+      await reopened;
+
+      expect(parent.submenuOpen).to.be.true;
+      expect(submenu.hidden).to.be.false;
+      expect(submenu.hasAttribute('data-visible')).to.be.true;
+      expect(parent.getAttribute('aria-expanded')).to.equal('true');
+      expect(hidePopover.callCount).to.equal(0);
     });
 
     // Client-only, as above.

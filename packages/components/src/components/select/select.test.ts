@@ -1,15 +1,42 @@
 import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
-import { resetMouse, sendKeys } from '@web/test-runner-commands';
+import { a11ySnapshot, resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
-import { clickOnElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import { serialize } from '../../utilities/form.js';
+import type CsAvatar from '../avatar/avatar.js';
 import type CsOption from '../option/option.js';
+import type CsTag from '../tag/tag.js';
 import type CsTooltip from '../tooltip/tooltip.js';
 import type CsSelect from './select.js';
+
+/**
+ * Asserts the clear button spans the combobox's padding box, then clicks just inside the combobox's top
+ * border at the button's center. The click is measured from the field, not the button, so it misses a button
+ * that only runs through the middle of the field.
+ */
+async function clickInsideTopEdge(el: CsSelect) {
+  const combobox = el.shadowRoot!.querySelector<HTMLElement>('[part~="combobox"]')!;
+  const clearButton = el.shadowRoot!.querySelector<HTMLElement>('[part~="clear-button"]')!;
+  const box = combobox.getBoundingClientRect();
+  const button = clearButton.getBoundingClientRect();
+  const borderTop = combobox.clientTop;
+
+  // The button spans the field, so the whole column clears, not just a band through the middle
+  expect(button.top).to.be.at.most(box.top + borderTop + 1);
+  expect(button.bottom).to.be.at.least(box.bottom - borderTop - 1);
+
+  await sendMouse({
+    type: 'click',
+    position: [
+      Math.floor(button.left + window.pageXOffset + button.width / 2),
+      Math.floor(box.top + window.pageYOffset + borderTop + 1),
+    ],
+  });
+}
 
 describe('<cs-select>', () => {
   runFormControlBaseTests({
@@ -524,6 +551,34 @@ describe('<cs-select>', () => {
           });
         });
 
+        it('should clear from a click near the top edge of the field', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select value="option-1" with-clear>
+              <cs-option value="option-1">Option 1</cs-option>
+              <cs-option value="option-2">Option 2</cs-option>
+            </cs-select>
+          `);
+
+          await expectEvent(el, 'cs-clear', async () => {
+            await clickInsideTopEdge(el);
+            await el.updateComplete;
+          });
+        });
+
+        it('should clear from a click near the top edge of the field when tags are shown', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple with-clear>
+              <cs-option value="option-1" selected>Option 1</cs-option>
+              <cs-option value="option-2">Option 2</cs-option>
+            </cs-select>
+          `);
+
+          await expectEvent(el, 'cs-clear', async () => {
+            await clickInsideTopEdge(el);
+            await el.updateComplete;
+          });
+        });
+
         it('should emit change and input when a tag is removed', async () => {
           const el = await fixture<CsSelect>(html`
             <cs-select multiple>
@@ -614,6 +669,312 @@ describe('<cs-select>', () => {
            *
            * @ts-expect-error - private property */
           el.handleDocumentKeyDown(event);
+        });
+      });
+
+      describe('tags', () => {
+        it("should show a copy of each option's start content in its tag", async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+              <cs-option value="cy">Cy Reed</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const tag = el.shadowRoot!.querySelector('[part~="tag"]')!;
+          const copy = tag.querySelector('cs-avatar');
+
+          expect(copy, 'a copy in the tag').to.exist;
+          expect(copy === el.querySelector('cs-avatar'), 'the original moved into the tag').to.be.false;
+          expect(copy!.getAttribute('initials')).to.equal('AB');
+          expect(copy!.assignedSlot?.name).to.equal('start');
+          expect(tag.textContent?.trim()).to.equal('Ana Bell');
+        });
+
+        // The tag's text is the option's label, which already names it, so the copy is display only.
+        it("should make the copy of an option's start content inert", async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" multiple>
+              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+
+          expect(el.shadowRoot!.querySelector<HTMLElement>('[part~="tag"] cs-avatar')?.inert, 'inert').to.be.true;
+          await expect(el).to.be.accessible();
+        });
+
+        // The copy has none of the original's listeners, so focus on it would lead nowhere.
+        it('should keep a copy of focusable start content out of focus', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" multiple>
+              <cs-option value="ana" selected><button slot="start" type="button">i</button>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const copy = el.shadowRoot!.querySelector<HTMLElement>('[part~="tag"] button')!;
+
+          copy.focus();
+
+          expect(el.shadowRoot!.activeElement === copy, 'the copy took focus').to.be.false;
+          await expect(el).to.be.accessible();
+        });
+
+        it('should show start content added to a picked option', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="apple" selected>Apple</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const icon = document.createElement('cs-icon');
+          icon.slot = 'start';
+          icon.library = 'system';
+          icon.name = 'check';
+
+          el.querySelector('cs-option')!.prepend(icon);
+
+          await waitUntil(
+            () => el.shadowRoot!.querySelector('[part~="tag"] cs-icon') !== null,
+            'the tag shows the new icon',
+          );
+        });
+
+        // Lit, React and Vue can set a property without writing its attribute, and the copy has to carry it.
+        it('should copy start content set through properties', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="ana" selected><cs-avatar slot="start"></cs-avatar>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          el.querySelector<CsAvatar>('cs-avatar')!.initials = 'AB';
+
+          el.requestUpdate();
+          await el.updateComplete;
+
+          expect(el.shadowRoot!.querySelector<CsAvatar>('[part~="tag"] cs-avatar')?.initials).to.equal('AB');
+        });
+
+        // A copy's id would shadow the select's own: its tags come before the hint the field is described by.
+        it('should keep the ids of start content out of the shadow root', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" hint="Pick everyone who works on it" multiple>
+              <cs-option value="ana" selected><span slot="start" id="hint">A</span>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const hint = el.shadowRoot!.querySelector('[part~="hint"]');
+
+          expect(el.shadowRoot!.getElementById('hint') === hint, 'hint resolves to the hint').to.be.true;
+        });
+
+        // A per-person avatar colour and a label's colour dot are both set inline, and the copy has to keep them.
+        it('should keep inline colours on the copies', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="ana" selected
+                ><cs-avatar
+                  slot="start"
+                  initials="AB"
+                  style="background-color: rgb(46, 107, 168); color: rgb(255, 255, 255)"
+                ></cs-avatar
+                >Ana Bell</cs-option
+              >
+              <cs-option value="bug" selected
+                ><span
+                  slot="start"
+                  style="display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: rgb(229, 72, 77)"
+                ></span
+                >Bug</cs-option
+              >
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const [avatar, dot] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="tags"] [slot="start"]')];
+
+          expect(getComputedStyle(avatar).backgroundColor).to.equal('rgb(46, 107, 168)');
+          expect(getComputedStyle(avatar).color).to.equal('rgb(255, 255, 255)');
+          expect(getComputedStyle(dot).backgroundColor).to.equal('rgb(229, 72, 77)');
+          expect(getComputedStyle(dot).borderTopLeftRadius).to.equal('50%');
+          expect(dot.getBoundingClientRect().width).to.be.above(0);
+        });
+
+        it('should truncate a long label to the same width with or without start content', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="jw" selected
+                ><cs-avatar slot="start" initials="JW"></cs-avatar>Jonah Whitfield-Abernathy</cs-option
+              >
+              <cs-option value="jx" selected>Jonah Whitfield-Abernathy</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const [withStart, without] = [...el.shadowRoot!.querySelectorAll('[part~="tags"] cs-tag')].map((tag) =>
+            tag.shadowRoot!.querySelector<HTMLElement>('[part~="content"]')!,
+          );
+
+          expect(withStart.scrollWidth > withStart.clientWidth, 'the label is truncated').to.be.true;
+          expect(withStart.getBoundingClientRect().width).to.be.closeTo(without.getBoundingClientRect().width, 0.5);
+        });
+
+        // What a screen reader gets from a tag: its text, then one button named Remove. The inert copy adds neither.
+        // Checked in the DOM they come from: Playwright's accessibility snapshot of a tag is empty on Linux WebKit, and
+        // shows an inert avatar's initials on macOS WebKit.
+        it("should leave a tag's text and remove button as they were", async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" multiple>
+              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const tag = el.shadowRoot!.querySelector<HTMLElement>('[part~="tag"]')! as CsTag;
+          await tag.updateComplete;
+          const copy = tag.querySelector<HTMLElement>('cs-avatar')!;
+          const text = [...tag.childNodes]
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => node.textContent);
+          const buttons = [...tag.shadowRoot!.querySelectorAll('cs-button')];
+
+          expect(copy.inert, 'the copy is inert').to.be.true;
+          expect(text.join('').trim()).to.equal('Ana Bell');
+          expect(buttons.map((button) => button.querySelector('cs-icon')?.label)).to.deep.equal(['Remove']);
+        });
+
+        // The same, read from the accessibility tree. Playwright's snapshot of a tag is empty on Linux WebKit and shows an
+        // inert avatar's initials on macOS WebKit, so this runs where the tree is complete.
+        (isWebkit ? it.skip : it)("should leave a tag's accessible text and remove button as they were", async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" multiple>
+              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          type AccessibilityNode = { role: string; name?: string; children?: AccessibilityNode[] };
+          const nodes: AccessibilityNode[] = [];
+          const walk = (node: AccessibilityNode) => {
+            nodes.push(node);
+            node.children?.forEach(walk);
+          };
+
+          walk((await a11ySnapshot({})) as unknown as AccessibilityNode);
+
+          expect(
+            nodes.some((node) => node.name === 'Ana Bell'),
+            'Ana Bell',
+          ).to.be.true;
+          expect(nodes.filter((node) => node.role === 'button').map((node) => node.name)).to.deep.equal(['Remove']);
+          expect(nodes.filter((node) => node.name === 'AB').length, 'AB nodes').to.equal(0);
+        });
+
+        // A select lists an option among its tags without marking it selected when defaultValue names a disabled one.
+        it('should show start content added to a tag whose option is not marked selected', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="ana" disabled>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          const option = el.querySelector('cs-option')!;
+          el.defaultValue = ['ana'];
+          el.selectionChanged();
+          await waitUntil(() => el.shadowRoot!.querySelector('[part~="tag"]'), 'a tag for the option');
+          expect(option.selected, 'marked selected').to.be.false;
+
+          option.prepend(
+            Object.assign(document.createElement('cs-icon'), { slot: 'start', library: 'system', name: 'check' }),
+          );
+
+          await waitUntil(() => el.shadowRoot!.querySelector('[part~="tag"] cs-icon'), 'the tag shows the new icon');
+        });
+
+        // A copy made fresh each render would fetch a broken image again every time, and its error would leave the
+        // control as if the page's own avatar had failed again.
+        it("should keep a failed image's copy, and its error, inside the tag as the control renders", async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" multiple>
+              <cs-option value="ana" selected
+                ><cs-avatar slot="start" initials="AB" image="/no-such-image.png"></cs-avatar>Ana Bell</cs-option
+              >
+            </cs-select>
+          `);
+          const original = el.querySelector('cs-avatar')!;
+          const errors: EventTarget[] = [];
+          el.addEventListener('cs-error', (event) => errors.push(event.target!));
+          await el.updateComplete;
+          const copy = el.shadowRoot!.querySelector<HTMLElement>('[part~="tag"]')!.querySelector('cs-avatar')!;
+          await waitUntil(() => copy.shadowRoot?.querySelector('.initials'), 'the copy falls back to its initials');
+
+          await el.show();
+          el.requestUpdate();
+          await el.updateComplete;
+
+          expect(
+            el.shadowRoot!.querySelector<HTMLElement>('[part~="tag"]')!.querySelector('cs-avatar') === copy,
+            'the same copy',
+          ).to.be.true;
+          expect(errors.filter((target) => target !== original).length, 'errors from the copy').to.equal(0);
+        });
+
+        it('should leave start content out of the tag that counts the rest', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select label="People" multiple max-options-visible="1">
+              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+              <cs-option value="cy" selected><cs-avatar slot="start" initials="CR"></cs-avatar>Cy Reed</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+          const tags = [...el.shadowRoot!.querySelector<HTMLElement>('[part~="tags"]')!.querySelectorAll('cs-tag')];
+
+          expect(tags.map((tag) => tag.textContent?.trim())).to.deep.equal(['Ana Bell', '+1']);
+          expect(tags[1].querySelector('[slot="start"]')).to.be.null;
+        });
+
+        // Turbo's morph can re-create the option elements after a save. The tags have to come back whole.
+        it('should show the start content of re-created options', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+            </cs-select>
+          `);
+          await el.updateComplete;
+
+          el.querySelector('cs-option')!.replaceWith(
+            Object.assign(document.createElement('div'), {
+              innerHTML:
+                '<cs-option value="ana" selected><cs-avatar slot="start" initials="AC"></cs-avatar>Ana Bell</cs-option>',
+            }).firstElementChild!,
+          );
+
+          await waitUntil(
+            () => el.shadowRoot!.querySelector('[part~="tag"] cs-avatar')?.getAttribute('initials') === 'AC',
+            'the tag shows the new option',
+          );
+          expect(el.value).to.deep.equal(['ana']);
+        });
+
+        it('should remove a custom tag through its data-value', async () => {
+          const el = await fixture<CsSelect>(html`
+            <cs-select multiple>
+              <cs-option value="apple" selected>Apple</cs-option>
+              <cs-option value="banana" selected>Banana</cs-option>
+            </cs-select>
+          `);
+          el.getTag = (option) => {
+            const tag = document.createElement('cs-tag');
+            tag.withRemove = true;
+            tag.dataset.value = option.value;
+            tag.append(option.label);
+            return tag;
+          };
+          el.requestUpdate();
+          await el.updateComplete;
+          const tag = el.shadowRoot!.querySelector<CsTag>('cs-tag[data-value="apple"]')!;
+          await tag.updateComplete;
+
+          await expectEvent(el, ['input', 'change'], async () => {
+            await clickOnElement(tag.shadowRoot!.querySelector('[part~="remove-button"]')!, 'center', 1, 1);
+            await el.updateComplete;
+          });
+          expect(el.value).to.deep.equal(['banana']);
         });
       });
 
@@ -1349,8 +1710,12 @@ describe('<cs-select>', () => {
         iconCenterFromRight(input, '[part~="clear-button"]') - iconCenterFromRight(select, '[part~="clear-button"]'),
       );
 
+      // The clear buttons share a right edge, but <cs-input>'s is a square focus-ring target
+      // (aspect-ratio: 1 against its 1.5em height), so it pads the icon by 2px on each side and
+      // its center sits 2px inboard of the select's. That offset is intentional; anything beyond
+      // it means the shared trailing edge itself has drifted.
       expect(trailingDelta, 'input end-slot icon is off the select trailing axis').to.be.lessThan(2);
-      expect(clearDelta, 'input clear button is off the select clear axis').to.be.lessThan(2);
+      expect(clearDelta, 'input clear button is off the select clear axis').to.be.at.most(2);
     });
   });
 });

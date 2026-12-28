@@ -2,6 +2,7 @@ import type { PropertyValues } from 'lit';
 import { html } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { animateWithClass } from '../../internal/animate.js';
+import { type AriaContract, AriaContractController, type AriaState } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { HasSlotController } from '../../internal/slot.js';
@@ -38,10 +39,14 @@ import styles from './dropdown-item.styles.js';
  * @cssproperty [--cs-hide-duration=var(--cs-transition-fast)] - The duration of the submenu's hide animation.
  */
 @customElement('cs-dropdown-item')
-export default class CsDropdownItem extends CornerstoneElement {
+export default class CsDropdownItem extends CornerstoneElement implements Pick<AriaContract, 'setAriaState'> {
   static css = styles;
 
   private readonly hasSlotController = new HasSlotController(this, '[default]', 'start', 'end');
+  // The host owns the menu item role today, so ARIA relationships land on it like on any element, and a tooltip takes
+  // the plain `aria-describedby` path. Only the states its dropdown sets go through the contract, so a link item (#179)
+  // can move them to an inner `<a>`.
+  private readonly ariaContract = new AriaContractController(this, () => this);
 
   // The submenu's show or hide in progress, so `openSubmenu()` and `closeSubmenu()` can resolve once it settles.
   private submenuTransition: Promise<void> = Promise.resolve();
@@ -171,6 +176,11 @@ export default class CsDropdownItem extends CornerstoneElement {
     this.customStates.set('has-submenu', this.hasSubmenu);
   }
 
+  /** @internal Part of `AriaContract`, for other Cornerstone components. */
+  setAriaState(state: AriaState, value: string | null) {
+    this.ariaContract.setState(state, value);
+  }
+
   /** Opens the submenu, resolving once it has shown. */
   async openSubmenu() {
     if (!this.hasSubmenu || !this.submenuElement || !this.isConnected) {
@@ -255,6 +265,12 @@ export default class CsDropdownItem extends CornerstoneElement {
 
     if (!submenu.hidden) {
       await animateWithClass(submenu, 'hide');
+
+      // Reopened during the hide animation: the show owns the final state.
+      if (this.submenuOpen) {
+        return;
+      }
+
       if (submenu.isConnected) {
         submenu.hidden = true;
         submenu.removeAttribute('data-visible');

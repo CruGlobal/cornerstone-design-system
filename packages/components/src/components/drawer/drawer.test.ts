@@ -1,12 +1,38 @@
 import { expect, nextFrame, waitUntil } from '@open-wc/testing';
-import { emulateMedia, sendKeys } from '@web/test-runner-commands';
+import { a11ySnapshot, emulateMedia, readFile, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
+import sinon from 'sinon';
+// @ts-expect-error Isn't written in TS.
+import { getAllComponents } from '../../../scripts/shared.js';
+import {
+  descendantAnimationStops,
+  frames,
+  startDescendantAnimation,
+} from '../../internal/test/descendant-animation.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { clickOnElement } from '../../internal/test/pointer-utilities.js';
 import type CsDrawer from './drawer.js';
+
+interface AccessibilityNode {
+  role: string;
+  name?: string;
+}
+
+/** The accessibility tree node of the inner `<dialog>`, where the name has to land. */
+async function dialogNode() {
+  return (await a11ySnapshot({ selector: 'cs-drawer dialog' })) as unknown as AccessibilityNode;
+}
+
+/**
+ * Chromium and Firefox report no name. WebKit names a dialog from its content, so the zero-width space the header
+ * holds to keep from collapsing comes back as the name; a screen reader reads it as nothing.
+ */
+function expectNoName(node: AccessibilityNode) {
+  expect((node.name ?? '').replace(/\u200b/g, '').trim()).to.equal('');
+}
 
 describe('<cs-drawer>', () => {
   for (const fixture of fixtures) {
@@ -39,6 +65,83 @@ describe('<cs-drawer>', () => {
           await nextFrame();
 
           expect(document.activeElement).to.equal(input);
+        });
+
+        it('should name the drawer from its label', async () => {
+          const el = await fixture<CsDrawer>(html`<cs-drawer label="Settings" open>Content</cs-drawer>`);
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+          const title = el.shadowRoot!.getElementById('title')!;
+
+          expect(drawer.getAttribute('aria-labelledby')).to.equal(title.id);
+          expect(title.textContent.trim()).to.equal('Settings');
+          expect(await dialogNode()).to.include({ role: 'dialog', name: 'Settings' });
+        });
+
+        it('should name the drawer from a slotted label', async () => {
+          const el = await fixture<CsDrawer>(
+            html`<cs-drawer open><span slot="label">Settings</span>Content</cs-drawer>`,
+          );
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+
+          expect(drawer.getAttribute('aria-labelledby')).to.equal('title');
+          expect(await dialogNode()).to.include({ role: 'dialog', name: 'Settings' });
+        });
+
+        it('should name the drawer from a slotted label before hydration when ssr-label is set', async () => {
+          const el = await fixture<CsDrawer>(
+            html`<cs-drawer open ssr-label><span slot="label">Settings</span>Content</cs-drawer>`,
+          );
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+
+          expect(drawer.getAttribute('aria-labelledby')).to.equal('title');
+        });
+
+        it('should leave the drawer unnamed when it has no label', async () => {
+          const el = await fixture<CsDrawer>(html`<cs-drawer open>Content</cs-drawer>`);
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+
+          expect(drawer.hasAttribute('aria-labelledby')).to.be.false;
+          expect(drawer.hasAttribute('aria-label')).to.be.false;
+          expectNoName(await dialogNode());
+        });
+
+        it('should name the drawer from its label when the header is hidden', async () => {
+          const el = await fixture<CsDrawer>(html`<cs-drawer label="Settings" without-header open>Content</cs-drawer>`);
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+
+          expect(drawer.getAttribute('aria-label')).to.equal('Settings');
+          expect(drawer.hasAttribute('aria-labelledby')).to.be.false;
+          expect(await dialogNode()).to.include({ role: 'dialog', name: 'Settings' });
+        });
+
+        it('should stay unnamed, not throw, when a framework sets the label to undefined with the header hidden', async () => {
+          const el = await fixture<CsDrawer>(html`<cs-drawer without-header open>Content</cs-drawer>`);
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+
+          // A binding such as `.label=${maybeUndefined}` lands here; the type says string, the runtime does not.
+          Object.assign(el, { label: undefined });
+          await el.updateComplete;
+
+          expect(drawer.hasAttribute('aria-label')).to.be.false;
+          expect(drawer.hasAttribute('aria-labelledby')).to.be.false;
+        });
+
+        it('should name and unname the drawer as a slotted label is added and removed', async () => {
+          const el = await fixture<CsDrawer>(html`<cs-drawer open>Content</cs-drawer>`);
+          const drawer = el.shadowRoot!.querySelector('[part~="dialog"]')!;
+          expect(drawer.hasAttribute('aria-labelledby')).to.be.false;
+
+          const label = document.createElement('span');
+          label.slot = 'label';
+          label.textContent = 'Settings';
+          el.append(label);
+          // slotchange fires on its own microtask, so wait for the re-render rather than for updateComplete.
+          await waitUntil(() => drawer.getAttribute('aria-labelledby') === 'title');
+          expect(await dialogNode()).to.include({ role: 'dialog', name: 'Settings' });
+
+          label.remove();
+          await waitUntil(() => !drawer.hasAttribute('aria-labelledby'));
+          expectNoName(await dialogNode());
         });
       });
 
@@ -135,6 +238,60 @@ describe('<cs-drawer>', () => {
             await settleAnimations(el);
           } finally {
             await emulateMedia({ reducedMotion: 'no-preference' });
+          }
+        });
+
+        // Animation events bubble. A loading placeholder that stopped pulsing mid-slide used to end the drawer's own
+        // animation, snapping the panel into place and firing the after event early.
+        describe('when slotted content stops animating first', () => {
+          for (const { name, animation, stop } of descendantAnimationStops) {
+            it(`should wait for its own show animation when a child's animation ${name}`, async () => {
+              const el = await fixture<CsDrawer>(
+                html`<cs-drawer style="--cs-show-duration: 60s"><div class="child">Loading</div></cs-drawer>`,
+              );
+              const panel = el.shadowRoot!.querySelector('.drawer')!;
+              const child = el.querySelector<HTMLElement>('.child')!;
+              const afterShow = sinon.spy();
+              el.addEventListener('cs-after-show', afterShow);
+
+              el.open = true;
+              await el.updateComplete;
+              await startDescendantAnimation(child, animation);
+              stop(child);
+              await frames(2);
+
+              expect(afterShow.called, 'cs-after-show fired before the drawer finished showing').to.be.false;
+              expect(panel.classList.contains('show')).to.be.true;
+
+              await settleAnimations(el);
+
+              expect(afterShow.calledOnce).to.be.true;
+              expect(panel.classList.contains('show')).to.be.false;
+            });
+
+            it(`should wait for its own hide animation when a child's animation ${name}`, async () => {
+              const el = await fixture<CsDrawer>(
+                html`<cs-drawer open style="--cs-hide-duration: 60s"><div class="child">Loading</div></cs-drawer>`,
+              );
+              const panel = el.shadowRoot!.querySelector('.drawer')!;
+              const child = el.querySelector<HTMLElement>('.child')!;
+              const afterHide = sinon.spy();
+              el.addEventListener('cs-after-hide', afterHide);
+
+              el.open = false;
+              await el.updateComplete;
+              await startDescendantAnimation(child, animation);
+              stop(child);
+              await frames(2);
+
+              expect(afterHide.called, 'cs-after-hide fired before the drawer finished hiding').to.be.false;
+              expect(panel.classList.contains('hide')).to.be.true;
+
+              await settleAnimations(el);
+
+              expect(afterHide.calledOnce).to.be.true;
+              expect(el.open).to.be.false;
+            });
           }
         });
       });
@@ -394,4 +551,63 @@ describe('<cs-drawer>', () => {
       });
     });
   }
+
+  // Outside the fixtures loop: the built manifest is the same in both render modes.
+  describe('the Custom Elements Manifest (client-only)', () => {
+    it('lists no public field the element does not have', async function () {
+      // The wait below can take up to 4 seconds, and the manifest read comes after it.
+      this.timeout(10000);
+
+      // Run on its own, this test can start before the component bundle has registered the element.
+      await waitUntil(
+        () => customElements.get('cs-drawer'),
+        'cs-drawer was never defined. Did the component bundle load?',
+        { timeout: 4000 },
+      );
+
+      interface Member {
+        kind: string;
+        name: string;
+        privacy?: string;
+        static?: boolean;
+      }
+
+      const manifest = JSON.parse(
+        (await readFile({ path: '../../../dist/unbundled/custom-elements.json' })) as string,
+      ) as Record<string, unknown>;
+      const components = getAllComponents(manifest) as { tagName?: string; members?: Member[] }[];
+      const declaration = components.find((component) => component.tagName === 'cs-drawer');
+      const fields = (declaration?.members ?? []).filter(
+        (member) =>
+          member.kind === 'field' && !member.static && member.privacy !== 'private' && member.privacy !== 'protected',
+      );
+
+      const names = fields.map((field) => field.name);
+
+      // Guards the filter: an empty list would pass the check below while checking nothing.
+      expect(names).to.include('open');
+
+      const el = document.createElement('cs-drawer');
+
+      // `name in el` would also pass for names every HTMLElement has, such as `title`, so look only at the element
+      // and the classes between it and HTMLElement.
+      const isDefined = (name: string) => {
+        for (
+          let target: object | null = el;
+          target && target !== HTMLElement.prototype;
+          target = Object.getPrototypeOf(target) as object | null
+        ) {
+          if (Object.hasOwn(target, name)) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      expect(
+        names.filter((name) => !isDefined(name)),
+        'the manifest lists a field a new cs-drawer does not have. Remove a stale JSDoc tag, or give a public field a starting value',
+      ).to.deep.equal([]);
+    });
+  });
 });

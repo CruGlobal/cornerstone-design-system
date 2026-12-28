@@ -1,10 +1,14 @@
-import { aTimeout, expect, waitUntil } from '@open-wc/testing';
-import { a11ySnapshot } from '@web/test-runner-commands';
+import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
+import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
+import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
+import type CsDropdown from '../dropdown/dropdown.js';
+import type CsTooltip from '../tooltip/tooltip.js';
 import type CsButton from './button.js';
 
 const variants = ['brand', 'highlight', 'information', 'success', 'neutral', 'warning', 'danger'];
@@ -116,6 +120,35 @@ describe('<cs-button>', () => {
           const el = await fixture<CsButton>(html` <cs-button disabled>Button Label</cs-button> `);
           await expect(el).to.be.accessible();
         });
+
+        it('should be accessible when loading', async () => {
+          const el = await fixture<CsButton>(html` <cs-button loading><span>Button Label</span></cs-button> `);
+          await expect(el).to.be.accessible();
+        });
+
+        it('should keep the label in the accessibility tree when loading', async () => {
+          const el = await fixture<CsButton>(html` <cs-button loading><span>Button Label</span></cs-button> `);
+          const label = el.querySelector('span')!;
+          expect(getComputedStyle(label).visibility).to.not.equal('hidden');
+        });
+
+        it('should not let clicks reach the hidden label when loading', async () => {
+          const el = await fixture<CsButton>(html` <cs-button loading><span>Button Label</span></cs-button> `);
+          const label = el.querySelector('span')!;
+          const labelHandler = sinon.spy();
+          label.addEventListener('click', labelHandler);
+
+          // Away from the centre, where the spinner sits
+          await clickOnElement(label, 'left');
+
+          expect(labelHandler).not.to.have.been.called;
+        });
+
+        it('should set aria-busy when loading', async () => {
+          const el = await fixture<CsButton>(html` <cs-button loading>Button Label</cs-button> `);
+          const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
+          expect(button.getAttribute('aria-busy')).to.equal('true');
+        });
       });
 
       describe('properties', () => {
@@ -189,6 +222,50 @@ describe('<cs-button>', () => {
           `);
           const link = el.shadowRoot!.querySelector('a')!;
           expect(link?.getAttribute('rel')).to.equal('1');
+        });
+
+        it('should keep the ARIA other components give it on whichever element it renders as href toggles', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown>
+                <cs-button slot="trigger" id="actions">Actions</cs-button>
+                <cs-dropdown-item>Archive</cs-dropdown-item>
+              </cs-dropdown>
+              <cs-tooltip for="actions">More actions</cs-tooltip>
+            </div>
+          `);
+          const button = el.querySelector<CsButton>('cs-button')!;
+          const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+
+          /** The tooltip, the dropdown's state and nothing on the host, on the element `selector` finds. */
+          const expectWired = async (selector: string, role: string, expanded: string) => {
+            await button.updateComplete;
+            const roleElement = button.shadowRoot!.querySelector<HTMLElement>(selector)!;
+            const node = await axNodeInTree(`#actions ${selector}`);
+
+            expect(node).to.include({ role, name: 'Actions' });
+            if (!isWebkit) {
+              expect(node.description).to.equal('More actions');
+            }
+            expect(roleElement.ariaDescribedByElements ?? []).to.have.members([tooltip]);
+            expect(roleElement.getAttribute('aria-haspopup')).to.equal('menu');
+            expect(roleElement.getAttribute('aria-expanded')).to.equal(expanded);
+            expect([...button.attributes].filter((attribute) => attribute.name.startsWith('aria-'))).to.be.empty;
+          };
+
+          await expectWired('button', 'button', 'false');
+
+          button.href = '#archive';
+          await expectWired('a', 'link', 'false');
+
+          const shown = oneEvent(dropdown, 'cs-after-show');
+          dropdown.open = true;
+          await shown;
+          await expectWired('a', 'link', 'true');
+
+          button.removeAttribute('href');
+          await expectWired('button', 'button', 'true');
         });
       });
 
@@ -465,7 +542,9 @@ describe('<cs-button>', () => {
           `);
           const button = partOf(el, 'button');
 
-          el.focus();
+          // Focus from the keyboard: after a pointer click earlier in the run, a programmatic focus() no longer
+          // counts as keyboard focus, and the ring only shows for :focus-visible.
+          await sendKeys({ press: 'Tab' });
           await waitUntil(() => button.matches(':focus-visible'), 'the button never showed its focus ring');
           const style = getComputedStyle(button);
 
@@ -770,7 +849,6 @@ describe('<cs-button>', () => {
           await expect(el).to.be.accessible();
 
           const button = (await a11ySnapshot({ selector: 'cs-button button' })) as unknown as AccessibilityNode;
-          // In end, WebKit keeps the space it drops for a badge in the default slot (see resources/accessibility.md).
           expect(button).to.include({ role: 'button', name: 'Notifications 3' });
         });
 
