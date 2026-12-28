@@ -1414,14 +1414,14 @@ cs-page[view='mobile'] .site-logo {
 }
 
 /*
- * The two trackers above the roadmap, each carrying its platform's logo.
+ * The two trackers above the roadmap, each with a mark.
  *
- * The logos do the work the deleted preamble used to: one sentence each, and the mark says which platform
- * it is about without the sentence having to. Only the GitHub one links — Jira is Cru's internal instance,
- * and a public page that links it sends a reader to a login wall.
+ * One sentence each: GitHub's logo for open questions, a board icon for the work in Flightdeck. Only the
+ * GitHub one links. Flightdeck is internal to Cru, and a public page that links it sends a reader to a
+ * login wall.
  *
  * `cs-grid` rather than a cluster, so the two sit in columns while there is room and stack when there is
- * not, instead of one sentence wrapping under the other's logo.
+ * not, instead of one sentence wrapping under the other's mark.
  */
 .roadmap-trackers {
   --cs-grid-min-column-size: calc(var(--cs-space-4xl) * 4);
@@ -1438,11 +1438,8 @@ cs-page[view='mobile'] .site-logo {
 }
 
 /*
- * One size for both marks, whether it arrives as `cs-icon` or as an inline `<svg>`.
- *
- * The two are not interchangeable by default: `cs-icon` applies `--cs-icon-scale` to cancel Material Symbols'
- * padding, and a Simple Icons SVG has no such padding to cancel. Sized here from the same declaration so
- * the two logos read as one pair rather than as one logo and one imported graphic.
+ * One size for both marks. `cs-icon` applies `--cs-icon-scale` to cancel Material Symbols' padding, and a
+ * brand logo has no such padding to cancel, so the logo alone resets it.
  */
 .roadmap-mark {
   flex: none;
@@ -1453,7 +1450,7 @@ cs-page[view='mobile'] .site-logo {
   color: var(--cs-color-text-normal);
 }
 
-cs-icon.roadmap-mark {
+cs-icon.roadmap-mark[library='brands'] {
   --cs-icon-scale: 1;
 }
 

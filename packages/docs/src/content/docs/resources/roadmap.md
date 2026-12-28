@@ -9,15 +9,8 @@ description: The releases Cornerstone is working towards, what each one is for, 
     <span>Open questions about what gets built are decided in <a href="https://github.com/CruGlobal/cornerstone-design-system/issues">GitHub Issues</a>. A release showing no open questions has not been scoped yet.</span>
   </p>
   <p class="roadmap-tracker cs-flank">
-    <!--
-      The Jira mark, inlined. `cs-icon`'s `brands` library has no `jira`, and adding one there would ship a
-      new asset out of the components package for a single docs-site sentence — so it lives here until
-      something else needs it. Simple Icons v16.28.0, the same source and version `library.brands.ts` cites,
-      published under CC0-1.0; its `<title>` and `role="img"` are dropped because the paragraph beside it is
-      the accessible name and a second one would double it up.
-    -->
-    <svg class="roadmap-mark" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z"/></svg>
-    <span>The work that follows a decision is tracked in Jira, on Cru's own instance rather than anywhere you can reach from here.</span>
+    <cs-icon class="roadmap-mark" name="view_kanban" aria-hidden="true"></cs-icon>
+    <span>The work that follows a decision is tracked in Flightdeck, Cru's internal project tool, which you can't reach from here.</span>
   </p>
 </div>
 
