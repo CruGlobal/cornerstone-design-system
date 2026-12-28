@@ -182,7 +182,7 @@ Install the `cornerstone-dev` tier (see [Claude Code plugins](#claude-code-plugi
 
 Two steps stay yours after the install:
 
-1. Authenticate with your Figma account when prompted
+1. Authenticate with your Figma account when prompted (only design-to-code work needs it)
 2. Restart Claude Code
 
 ### Commands

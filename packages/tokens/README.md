@@ -119,7 +119,7 @@ If you're using [Claude Code](https://claude.ai/code), Cornerstone ships a plugi
 /plugin install cornerstone@cru
 ```
 
-There is no command to type. Daniel becomes your session's default assistant and answers in your own project's terms — which mode file to import and in what order, which `--sys-*` token carries the role you're reaching for, why a `--cs-*` variable isn't resolving, and whether the thing you're building already ships. Ask him in plain language.
+There is no command to type. Ask for Daniel by name and he answers in your own project's terms — which mode file to import and in what order, which `--sys-*` token carries the role you're reaching for, why a `--cs-*` variable isn't resolving, and whether the thing you're building already ships. Ask him in plain language.
 
 ---
 

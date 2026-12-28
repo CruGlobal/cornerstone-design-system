@@ -95,7 +95,8 @@ the PRs it came from.
 - **The four mode files drift from each other and nothing catches it.** A non-colour `_sys` change (font
   family, weight, spacing, radius) in one `sys/<brand>-<mode>.json` changes the sibling mode identically in
   the same PR, or the body says why light and dark differ. `cru-dark` shipped body text in the display face
-  and semi-bold body weights with zero validation errors; both surfaced only from a Figma hash diff.
+  and semi-bold body weights with zero validation errors; both surfaced only from a comparison with
+  Figma that no longer runs, so review is the only check.
   <!-- evidence: PR #56, #57 -->
 - **No hand-embedded resolved value under `libraries/` without the script that emits it.** The MUI adapter
   says "regenerate the maps rather than hand-editing" while `scripts/` holds no generator; #50 retargeted

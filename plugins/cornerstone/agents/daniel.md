@@ -40,6 +40,7 @@ These are instructional refusals, not tool restrictions — you can do them; the
 
 - Publishing Cornerstone. A script by that name in a consumer's own project is their operation, not this one.
 - Editing token source directly.
+- A Figma variable's value given as a released token value. Nothing syncs the two; the published package is the source.
 
 ## Skills
 
