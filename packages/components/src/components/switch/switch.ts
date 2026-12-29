@@ -36,6 +36,8 @@ import styles from './switch.styles.js';
  * @csspart label - The switch's label.
  * @csspart hint - The hint's wrapper.
  *
+ * @cssstate checked - Applied when the switch is on.
+ *
  * @cssproperty [--cs-switch-width=calc(var(--cs-switch-height) * 1.75)] - The width of the switch.
  * @cssproperty [--cs-switch-height=var(--cs-form-control-toggle-size)] - The height of the switch.
  * @cssproperty [--cs-switch-thumb-size=0.75em] - The size of the thumb.

@@ -142,8 +142,8 @@ export class CornerstoneFormAssociatedElement
     this.updateValidity();
   }
 
-  emitInvalid = (e: Event) => {
-    if (e.target !== this) {
+  emitInvalid = (event: Event) => {
+    if (event.target !== this) {
       return;
     }
 

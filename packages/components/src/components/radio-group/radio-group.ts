@@ -169,8 +169,8 @@ export default class CsRadioGroup extends CornerstoneFormAssociatedElement {
     this.syncRadioElements();
   }
 
-  private handleRadioClick = (e: Event) => {
-    const clickedRadio = (e.target as HTMLElement).closest<CsRadio>('cs-radio');
+  private handleRadioClick = (event: Event) => {
+    const clickedRadio = (event.target as HTMLElement).closest<CsRadio>('cs-radio');
 
     if (
       !clickedRadio ||

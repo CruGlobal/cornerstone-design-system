@@ -1,0 +1,9 @@
+id: event-parameter-naming
+valid:
+  - 'class A { private handleClick(event: MouseEvent) {} }'
+  - 'try { a(); } catch (e) { b(e); }'
+  - 'items.filter((e: Element) => e.id);'
+invalid:
+  - 'class A { private handleClick(e: MouseEvent) {} }'
+  - 'class A { private handleClick = (evt: Event) => {}; }'
+  - 'function handle(e: CustomEvent<string>) {}'

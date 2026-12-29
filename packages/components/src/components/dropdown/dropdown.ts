@@ -49,6 +49,8 @@ const openDropdowns = new Set<CsDropdown>();
  *
  * @csspart menu - The dropdown menu container.
  *
+ * @cssstate open - Applied when the dropdown is open.
+ *
  * @cssproperty [--cs-show-duration=var(--cs-transition-fast)] - The duration of the show animation, for the menu and its
  *  submenus.
  * @cssproperty [--cs-hide-duration=var(--cs-transition-fast)] - The duration of the hide animation.

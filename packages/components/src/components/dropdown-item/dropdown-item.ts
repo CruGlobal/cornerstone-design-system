@@ -35,6 +35,12 @@ import styles from './dropdown-item.styles.js';
  * @csspart submenu-icon__svg - The submenu icon's `svg` part.
  * @csspart submenu - The submenu container.
  *
+ * @cssstate active - Applied when the item is the one the keyboard or pointer is on.
+ * @cssstate checked - Applied when a checkbox item is checked.
+ * @cssstate disabled - Applied when the item is disabled.
+ * @cssstate has-submenu - Applied when the item has a submenu.
+ * @cssstate submenu-open - Applied when the item's submenu is open.
+ *
  * @cssproperty [--cs-show-duration=var(--cs-transition-fast)] - The duration of the submenu's show animation.
  * @cssproperty [--cs-hide-duration=var(--cs-transition-fast)] - The duration of the submenu's hide animation.
  */

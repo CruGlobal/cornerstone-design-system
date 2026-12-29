@@ -1,0 +1,16 @@
+id: no-hue-in-component-styles
+language: Css
+severity: error
+message: A component stylesheet reads a colour role, not a step of a named hue.
+note: >-
+  A brand points its roles at different hues, so `--cs-color-blue-50` is brand-coloured in one theme and not in
+  the next. Read the role (`var(--cs-color-fill-quiet, var(--cs-color-neutral-fill-quiet))`). A hue that is right
+  in every brand takes a comment saying why, then `/* ast-grep-ignore: no-hue-in-component-styles */` on the line
+  above it. See docs/standards/tokens-and-theming.md.
+files:
+  - 'src/components/**/*.styles.ts'
+rule:
+  kind: call_expression
+  regex: '^var\(\s*--cs-color-[a-z-]+-\d+\b'
+  not:
+    regex: '^var\(\s*--cs-color-(neutral|brand|success|warning|danger|information|highlight)-\d+\b'

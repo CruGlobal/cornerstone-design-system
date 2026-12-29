@@ -1,0 +1,19 @@
+id: event-parameter-naming
+language: TypeScript
+severity: error
+message: An event handler's parameter is named `event`, not `e`.
+note: House convention from packages/components/CLAUDE.md. Read from it directly, as in `event.target`.
+files:
+  - 'src/**/*.ts'
+ignores:
+  - 'src/**/*.test.ts'
+  - 'src/internal/test/**'
+rule:
+  kind: required_parameter
+  all:
+    - has:
+        field: pattern
+        regex: '^(e|ev|evt)$'
+    - has:
+        field: type
+        regex: 'Event\b'

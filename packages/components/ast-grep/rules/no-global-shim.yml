@@ -1,0 +1,20 @@
+id: no-global-shim
+language: TypeScript
+severity: error
+message: Never shim a browser API on `globalThis`. Guard the code that uses it with `isServer`.
+note: >-
+  A shim makes the server look like a browser to every other library in the process, so code that checks for
+  `document` before using it stops being safe. See docs/standards/architecture.md.
+files:
+  - 'src/**/*.ts'
+ignores:
+  - 'src/**/*.test.ts'
+  - 'src/internal/test/**'
+rule:
+  any:
+    - pattern: globalThis.$NAME = $VALUE
+    - pattern: globalThis.$NAME ??= $VALUE
+    - pattern: (globalThis as $TYPE).$NAME = $VALUE
+    - pattern: (globalThis as $TYPE).$NAME ??= $VALUE
+    - pattern: Object.defineProperty(globalThis, $$$ARGS)
+    - pattern: Object.assign(globalThis, $$$ARGS)

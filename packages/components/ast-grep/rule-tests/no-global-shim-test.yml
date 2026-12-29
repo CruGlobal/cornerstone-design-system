@@ -1,0 +1,8 @@
+id: no-global-shim
+valid:
+  - 'const observer = isServer ? undefined : new ResizeObserver(() => {});'
+  - 'const doc = globalThis.document;'
+invalid:
+  - 'globalThis.document = {};'
+  - '(globalThis as any).ResizeObserver ??= class {};'
+  - 'Object.defineProperty(globalThis, "window", { value: {} });'

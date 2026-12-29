@@ -87,7 +87,9 @@ Every component class **must** have these JSDoc tags — they drive Custom Eleme
 @cssproperty   — Each CSS custom property exposed
 ```
 
-Missing tags will cause missing documentation and incomplete CEM output.
+Missing tags will cause missing documentation and incomplete CEM output. `npm run test:conventions` fails on a missing
+`@summary`, `@documentation`, `@status`, `@since`, `@event`, `@cssstate` or `@dependency`; `test:parts`, `test:slots` and
+`test:properties` cover the rest.
 
 ## Testing
 
