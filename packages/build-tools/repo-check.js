@@ -14,12 +14,11 @@
  *
  *   node packages/build-tools/repo-check.js
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { repoDir } from "./workspace.js";
+import { repoDir, repoFiles } from "./workspace.js";
 
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 
@@ -348,14 +347,7 @@ export const repoProblems = (files, read) => [
 
 /** Checks the repo's own files. */
 export function checkRepo() {
-  const files = execFileSync("git", ["ls-files", "-z"], {
-    cwd: repoDir(),
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  })
-    .split("\0")
-    .filter(Boolean);
-  return repoProblems(files, (path) =>
+  return repoProblems(repoFiles(), (path) =>
     readFileSync(join(repoDir(), path), "utf8")
   );
 }
