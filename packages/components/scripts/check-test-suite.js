@@ -29,7 +29,6 @@ export const DEFAULT_KNOWN = {
   conditions: {
     'src/components/breadcrumb/breadcrumb.test.ts': 2,
     'src/components/breadcrumb-item/breadcrumb-item.test.ts': 2,
-    'src/components/button-group/button-group.test.ts': 1,
     'src/components/card/card.test.ts': 1,
     'src/components/input/input.test.ts': 2,
     'src/components/number-input/number-input.test.ts': 4,

@@ -11,23 +11,6 @@ export default css`
     isolation: isolate;
     flex-wrap: var(--_button-group-flex-wrap, wrap);
 
-    @media (hover: hover) {
-      > :hover,
-      &::slotted(:hover) {
-        z-index: 1;
-      }
-    }
-
-    /* Focus and checked are always on top */
-    > :focus,
-    &::slotted(:focus),
-    > [aria-checked='true'],
-    &::slotted([aria-checked='true']),
-    > [checked],
-    &::slotted([checked]) {
-      z-index: 2 !important;
-    }
-
     :host([orientation='horizontal']) & {
       flex-direction: row;
     }
@@ -35,6 +18,19 @@ export default css`
     :host([orientation='vertical']) & {
       flex-direction: column;
     }
+  }
+
+  @media (hover: hover) {
+    ::slotted(:hover) {
+      z-index: 1;
+    }
+  }
+
+  /* Focus and checked are always on top */
+  ::slotted(:focus),
+  ::slotted([aria-checked='true']),
+  ::slotted([checked]) {
+    z-index: 2 !important;
   }
 
   /* Set custom properties to be inherited by slotted buttons */
