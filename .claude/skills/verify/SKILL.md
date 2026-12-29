@@ -29,7 +29,7 @@ If the page has no example that shows the change, add one when readers would wan
 ## 2. Use it
 
 Drive it with Playwright, which is already installed. Keep the script outside the repo and run it from the repo root. In a
-new cloud machine, run `npx --no -- playwright install --with-deps chromium` first.
+new cloud machine, run `npx --no -- playwright install --with-deps chromium webkit` first.
 
 ```js
 import { createRequire } from 'node:module';
@@ -50,6 +50,9 @@ await page.waitForFunction(() => customElements.get('cs-dialog'));
 - **Try something that should fail or do nothing**: a disabled control, an empty required field, Escape halfway through,
   a double click, very long text.
 - **Look at the parts next to it.** A change to a shared component shows up in the ones that use it.
+- **Use Safari's engine too, and a zoomed page.** Run the same script with `webkit` in place of `chromium`, and once more
+  with `document.body.style.zoom = 0.9`. A progress ring that was right in Chromium drew the wrong amount there
+  (UIUX-501).
 - **Look at the screenshots you take.** Compare Cru and FamilyLife, each in light and dark, and 375px wide when layout
   could change. The docs site's header menu switches the brand and scheme, and so does the bar on a preview page.
 
@@ -81,5 +84,5 @@ Keep the body and the page outside the repo.
 ## 5. Say what you saw
 
 Stop the docs site. Report, in the pull request's Evidence and in your reply: what you did, what happened, what you
-tried that should fail, the link, and what you did not check. This does not cover a screen reader or a real phone, so never
-say it did.
+tried that should fail, the link, and what you did not check. This does not cover a screen reader, a real phone or real
+Safari, so never say it did.
