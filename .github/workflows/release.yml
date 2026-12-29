@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run validate
       - run: npm run build
+      # A build can exit 0 with part of the agent skill missing. Stop before anything publishes.
+      - run: npm run verify:skills --workspace @cruglobal/cornerstone-components
       - uses: changesets/action@v1
         with:
           publish: npm run release

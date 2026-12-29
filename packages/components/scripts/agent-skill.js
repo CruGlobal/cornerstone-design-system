@@ -786,7 +786,7 @@ function generateLayoutUtilitiesDocFromMarkdown(contentDir, destDir, baseUrl) {
  * site each, so adding or moving a page is one line and the set is readable at a glance. Component pages and
  * framework guides are not listed: they are read from their folders.
  */
-const SKILL_PAGES = [
+export const SKILL_PAGES = [
   ['index.md', '', 'installation.md'],
   ['usage.md', '', 'usage.md'],
   ['form-controls.md', '', 'form-controls.md'],
@@ -816,7 +816,7 @@ const SKILL_PAGES = [
  * left out because they are system and editor files, not guides. Anything else that would drop a published guide
  * from the skill without a word throws instead.
  */
-function getFrameworkPages(contentDir) {
+export function getFrameworkPages(contentDir) {
   const dir = path.join(contentDir, 'frameworks');
   const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => !entry.name.startsWith('.'));
 
