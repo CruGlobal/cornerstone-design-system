@@ -10,8 +10,6 @@ export default css`
     height: var(--cs-avatar-size, 3rem);
     color: var(--cs-color-neutral-on-normal);
     font: inherit;
-    /* Load-bearing: cs-tag pins this 0.4 to size a slotted avatar (tag.styles.ts). */
-    font-size: calc(var(--cs-avatar-size, 3rem) * 0.4);
     vertical-align: middle;
     background-color: var(--cs-color-neutral-fill-normal);
     border-radius: var(--cs-border-radius-circle);
@@ -25,6 +23,15 @@ export default css`
 
   :host([shape='rounded']) {
     border-radius: var(--cs-border-radius-m);
+  }
+
+  /*
+   * Not on :host, where an em in --cs-avatar-size would be measured against this smaller text instead of the text
+   * around the avatar.
+   */
+  .icon,
+  .initials {
+    font-size: calc(var(--cs-avatar-size, 3rem) * 0.4);
   }
 
   .icon {
