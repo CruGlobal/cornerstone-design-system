@@ -35,7 +35,8 @@ older version that ignores the components package's settings and reformats its f
 
 ## Always
 
-These hold everywhere. Hooks back some of them up in a local session, but a cloud thread runs no hooks.
+These hold everywhere. Hooks and deny rules back some of them up on a person's machine, and in a cloud session with one
+repo. A cloud thread in a Claude Code Project runs neither, so there these sentences are all there is.
 
 - Write a persona's plain name (Esther, Joseph, Sarah, Anna, Daniel) in pull requests, issues, comments and commit
   messages, never with an `@`: strangers own those handles, and a mention notifies them for good.
