@@ -126,7 +126,7 @@
         },
         "on-pressed": {
           "$type": "color",
-          "$value": "{_ref.color.fl.dark-green.100}"
+          "$value": "{_ref.color.fl.dark-green.900}"
         },
         "focus": {
           "$type": "color",
@@ -164,7 +164,7 @@
         },
         "on-pressed": {
           "$type": "color",
-          "$value": "{_ref.color.fl.orange.100}"
+          "$value": "{_ref.color.fl.contrast.black}"
         },
         "focus": {
           "$type": "color",
@@ -958,7 +958,7 @@
             },
             "line-height": {
               "$type": "number",
-              "$value": "{_ref.number.line-height.175}"
+              "$value": "{_ref.number.line-height.140}"
             },
             "letter-spacing": {
               "$type": "number",
@@ -976,7 +976,7 @@
             },
             "line-height": {
               "$type": "number",
-              "$value": "{_ref.number.line-height.175}"
+              "$value": "{_ref.number.line-height.140}"
             },
             "letter-spacing": {
               "$type": "number",
@@ -994,7 +994,7 @@
             },
             "line-height": {
               "$type": "number",
-              "$value": "{_ref.number.line-height.175}"
+              "$value": "{_ref.number.line-height.140}"
             },
             "letter-spacing": {
               "$type": "number",

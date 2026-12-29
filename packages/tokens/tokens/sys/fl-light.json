@@ -126,7 +126,7 @@
         },
         "on-pressed": {
           "$type": "color",
-          "$value": "{_ref.color.fl.dark-green.700}"
+          "$value": "{_ref.color.fl.dark-green.50}"
         },
         "focus": {
           "$type": "color",
@@ -164,7 +164,7 @@
         },
         "on-pressed": {
           "$type": "color",
-          "$value": "{_ref.color.fl.orange.700}"
+          "$value": "{_ref.color.fl.contrast.white}"
         },
         "focus": {
           "$type": "color",
