@@ -1,5 +1,6 @@
 import { elementUpdated, expect, waitUntil } from '@open-wc/testing';
 import { html } from 'lit';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
 import type CsButtonGroup from './button-group.js';
@@ -21,30 +22,33 @@ describe('<cs-button-group>', () => {
             </cs-button-group>
           `);
 
-          if (fixture.type === 'client-only') {
-            await expect(el).to.be.accessible();
-          }
+          await expect(el).to.be.accessible();
         });
 
-        it('should have role="group" on the group slot by default', async () => {
-          const el = await fixture<CsButtonGroup>(html`
-            <cs-button-group label="Actions">
-              <cs-button>Button 1</cs-button>
+        it('should name a role="group" element from the label property in the accessibility tree', async () => {
+          await fixture<CsButtonGroup>(html`
+            <cs-button-group id="named" label="Text alignment">
+              <cs-button>Left</cs-button>
+              <cs-button>Right</cs-button>
             </cs-button-group>
           `);
-          const base = el.shadowRoot!.querySelector('slot')!;
-          expect(base.getAttribute('role')).to.equal('group');
+
+          const node = await axNodeInTree('#named .button-group');
+          expect(node.role).to.equal('group');
+          expect(node.name).to.equal('Text alignment');
         });
 
-        it('should set aria-label from the label property', async () => {
-          const el = await fixture<CsButtonGroup>(html`
-            <cs-button-group label="My Group">
-              <cs-button>Button 1</cs-button>
-            </cs-button-group>
-          `);
-          const base = el.shadowRoot!.querySelector('slot')!;
-          expect(base.getAttribute('aria-label')).to.equal('My Group');
-        });
+        for (const orientation of ['horizontal', 'vertical'] as const) {
+          it(`should not set aria-orientation on a ${orientation} group`, async () => {
+            const el = await fixture<CsButtonGroup>(html`
+              <cs-button-group label="Actions" orientation=${orientation}>
+                <cs-button>Button 1</cs-button>
+              </cs-button-group>
+            `);
+            expect(el.hasAttribute('aria-orientation')).to.be.false;
+            expect(el.shadowRoot!.querySelector('[aria-orientation]')).to.be.null;
+          });
+        }
       });
 
       describe('properties', () => {
@@ -75,19 +79,6 @@ describe('<cs-button-group>', () => {
           `);
           expect(el.orientation).to.equal('vertical');
           expect(el.getAttribute('orientation')).to.equal('vertical');
-        });
-
-        it('should set aria-orientation when orientation changes', async () => {
-          const el = await fixture<CsButtonGroup>(html`
-            <cs-button-group>
-              <cs-button>Button 1</cs-button>
-            </cs-button-group>
-          `);
-          expect(el.getAttribute('aria-orientation')).to.equal('horizontal');
-
-          el.orientation = 'vertical';
-          await elementUpdated(el);
-          expect(el.getAttribute('aria-orientation')).to.equal('vertical');
         });
       });
 

@@ -1,5 +1,4 @@
 import { html } from 'lit';
-import type { PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
@@ -34,14 +33,6 @@ export default class CsButtonGroup extends CornerstoneElement {
   /** The button group's orientation. */
   @property({ reflect: true }) orientation: 'horizontal' | 'vertical' = 'horizontal';
 
-  updated(changedProperties: PropertyValues<this>) {
-    super.updated(changedProperties);
-
-    if (changedProperties.has('orientation')) {
-      this.setAttribute('aria-orientation', this.orientation);
-    }
-  }
-
   private handleFocus(event: Event) {
     const button = findButton(event.target as HTMLElement);
     button?.classList.add('button-focus');
@@ -63,23 +54,22 @@ export default class CsButtonGroup extends CornerstoneElement {
   }
 
   render() {
+    // The role and name go on a div, not the slot: Chromium and Firefox give a named slot an empty name
     return html`
-      <slot
-        class="button-group"
-        role="${this.disableRole ? 'presentation' : 'group'}"
-        aria-label=${this.label}
-        aria-orientation=${this.orientation}
-        @focusout=${this.handleBlur}
-        @focusin=${this.handleFocus}
-        @mouseover=${this.handleMouseOver}
-        @mouseout=${this.handleMouseOut}
-      ></slot>
+      <div class="button-group" role="${this.disableRole ? 'presentation' : 'group'}" aria-label=${this.label}>
+        <slot
+          @focusout=${this.handleBlur}
+          @focusin=${this.handleFocus}
+          @mouseover=${this.handleMouseOver}
+          @mouseout=${this.handleMouseOut}
+        ></slot>
+      </div>
     `;
   }
 }
 
 function findButton(el: HTMLElement) {
-  const selector = 'cs-button, cs-radio-button';
+  const selector = 'cs-button';
 
   // The button could be the target element or a child of it (e.g. a dropdown or tooltip anchor)
   return (el.closest(selector) ?? el.querySelector(selector)) as CsButton;
