@@ -1,0 +1,7 @@
+id: no-hue-in-component-styles
+valid:
+  - 'a { color: var(--cs-color-on-quiet, var(--cs-color-neutral-on-quiet)); }'
+  - 'a { color: var(--cs-font-size-3xs); }'
+invalid:
+  - 'a { color: var(--cs-color-blue-50); }'
+  - 'a { color: var(--cs-badge-color, var(--cs-color-dark-green-05)); }'

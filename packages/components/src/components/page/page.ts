@@ -83,6 +83,10 @@ function toLength(px: number | string): string {
  * @status stable
  * @since 0.1
  *
+ * @dependency cs-button
+ * @dependency cs-drawer
+ * @dependency cs-icon
+ *
  * @slot - The page's main content.
  * @slot banner - The banner that gets display above the header. The banner will not be shown if no content is provided.
  * @slot header - The header to display at the top of the page. If a banner is present, the header will appear below the banner. The header will not be shown if there is no content.
@@ -182,7 +186,7 @@ export default class CsPage extends CornerstoneElement {
     }
   }
 
-  private handleNavigationToggle = (e: Event) => {
+  private handleNavigationToggle = (event: Event) => {
     // Don't toggle the nav when we're in desktop mode
     if (this.view === 'desktop') {
       // Just in case, try to hide the navigation.
@@ -190,7 +194,7 @@ export default class CsPage extends CornerstoneElement {
       return;
     }
 
-    const path = e.composedPath();
+    const path = event.composedPath();
 
     const navigationToggleSlot = this.navigationToggleSlot;
 
@@ -203,7 +207,7 @@ export default class CsPage extends CornerstoneElement {
         );
       })
     ) {
-      e.preventDefault();
+      event.preventDefault();
       this.toggleNavigation();
     }
   };

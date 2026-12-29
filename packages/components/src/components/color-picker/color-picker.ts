@@ -56,6 +56,7 @@ declare const EyeDropper: EyeDropperConstructor;
  *
  * @dependency cs-button
  * @dependency cs-button-group
+ * @dependency cs-icon
  * @dependency cs-input
  * @dependency cs-popup
  * @dependency cs-visually-hidden

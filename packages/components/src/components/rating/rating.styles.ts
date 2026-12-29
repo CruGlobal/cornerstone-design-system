@@ -38,6 +38,8 @@ export default css`
 
   .symbol-active,
   .partial-filled {
+    /* A star is yellow whatever the brand, so this reads the hue and not a role. */
+    /* ast-grep-ignore: no-hue-in-component-styles */
     color: var(--cs-rating-symbol-color-active, var(--cs-color-yellow-70));
   }
 

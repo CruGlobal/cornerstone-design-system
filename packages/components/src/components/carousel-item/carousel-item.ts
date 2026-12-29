@@ -5,6 +5,7 @@ import styles from './carousel-item.styles.js';
 
 /**
  * @summary Carousel items represent individual slides within a carousel.
+ * @documentation https://cruglobal.github.io/cornerstone-design-system/components/carousel-item
  *
  * @since 0.1
  * @status experimental

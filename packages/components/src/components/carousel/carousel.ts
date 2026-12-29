@@ -23,6 +23,7 @@ import styles from './carousel.styles.js';
 /**
  * @summary Carousels display a series of content slides along a horizontal or vertical axis, one or more at a time.
  *  Users can navigate between slides with controls, pagination, or autoplay.
+ * @documentation https://cruglobal.github.io/cornerstone-design-system/components/carousel
  *
  * @since 0.1
  * @status experimental
