@@ -56,7 +56,7 @@ A rule stated in one persona and not its siblings, or a persona contradicting `C
 `changeset add --empty`" while `CLAUDE.md` permitted it), is fixed at the rule's home in the same diff. A
 refusal names the exact artifact ("findings", not "output") so it cannot contradict a duty elsewhere in the
 file. `plugins/*/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` duplicate descriptions;
-a change to one changes the other.
+a change to one changes the other, and `packages/build-tools/repo-check.js` fails when they differ.
 
 **A hook is a prompt that runs code** (`plugins/*/hooks/`)
 

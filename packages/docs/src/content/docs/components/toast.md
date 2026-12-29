@@ -54,13 +54,13 @@ Set the `variant` option to `neutral`, `brand`, `highlight`, `information`, `suc
 ```html {.example}
 <div id="toast-variant">
   <div class="cs-cluster cs-gap-xs">
-    <cs-button appearance="filled" data-variant="neutral" data-icon="gear">Neutral</cs-button>
-    <cs-button appearance="filled" data-variant="brand" data-icon="circle-info">Brand</cs-button>
+    <cs-button appearance="filled" data-variant="neutral" data-icon="settings">Neutral</cs-button>
+    <cs-button appearance="filled" data-variant="brand" data-icon="campaign">Brand</cs-button>
     <cs-button appearance="filled" data-variant="highlight" data-icon="star">Highlight</cs-button>
     <cs-button appearance="filled" data-variant="information" data-icon="info">Information</cs-button>
     <cs-button appearance="filled" data-variant="success" data-icon="check">Success</cs-button>
-    <cs-button appearance="filled" data-variant="warning" data-icon="circle-exclamation">Warning</cs-button>
-    <cs-button appearance="filled" data-variant="danger" data-icon="triangle-exclamation">Danger</cs-button>
+    <cs-button appearance="filled" data-variant="warning" data-icon="warning">Warning</cs-button>
+    <cs-button appearance="filled" data-variant="danger" data-icon="error">Danger</cs-button>
   </div>
   <cs-toast></cs-toast>
 </div>
@@ -91,11 +91,11 @@ Set the `size` option to `xs`, `s`, `m`, `l`, or `xl` to change the size of the 
 ```html {.example}
 <div id="toast-size">
   <div class="cs-cluster cs-gap-xs">
-    <cs-button appearance="filled" data-size="xs" data-icon="shrimp">Extra Small</cs-button>
-    <cs-button appearance="filled" data-size="s" data-icon="mouse-field">Small</cs-button>
-    <cs-button appearance="filled" data-size="m" data-icon="horse">Medium</cs-button>
-    <cs-button appearance="filled" data-size="l" data-icon="elephant">Large</cs-button>
-    <cs-button appearance="filled" data-size="xl" data-icon="whale">Extra Large</cs-button>
+    <cs-button appearance="filled" data-size="xs" data-icon="pedal_bike">Extra Small</cs-button>
+    <cs-button appearance="filled" data-size="s" data-icon="two_wheeler">Small</cs-button>
+    <cs-button appearance="filled" data-size="m" data-icon="directions_car">Medium</cs-button>
+    <cs-button appearance="filled" data-size="l" data-icon="local_shipping">Large</cs-button>
+    <cs-button appearance="filled" data-size="xl" data-icon="flight">Extra Large</cs-button>
   </div>
   <cs-toast></cs-toast>
 </div>

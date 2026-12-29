@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "cornerstone-dev",
   "displayName": "Cornerstone Design System — Contributors",
-  "description": "The contributor tier of the Cornerstone Design System. Installs Cornerstone's front door plus the engineering skills and Figma tooling its contributor personas rely on. Install this if you work on Cornerstone itself; install `cornerstone` alone if you only consume the tokens.",
+  "description": "The contributor tier of the Cornerstone Design System: Cornerstone's front door plus the specialists, engineering skills and Figma tooling its contributors rely on. Install this if you work on Cornerstone itself; install `cornerstone` alone if you use Cornerstone in a product.",
   "author": {
     "name": "Cru Global",
     "url": "https://github.com/CruGlobal"

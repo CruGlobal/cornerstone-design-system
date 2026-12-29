@@ -54,6 +54,10 @@ jobs:
       # and workflow settings runs here, on everything.
       - name: Check release and workflow settings
         run: node --test packages/build-tools/release-check.test.js && node packages/build-tools/release-check.js
+      # Rules that span packages, so no one package's gate owns them. A plugin change opens only the components
+      # gate and a docs change only the docs gate; this runs on everything.
+      - name: Check rules that span packages
+        run: node --test packages/build-tools/repo-check.test.js && node packages/build-tools/repo-check.js
       # If git cannot produce the diff, this opens every gate instead of failing.
       - name: Decide which gates this change reaches
         id: affected

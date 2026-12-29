@@ -22,9 +22,9 @@ the stylesheets and colour maths `check:contrast` reads (`packages/components/sr
 Navigation is built from front matter. Every component's API reference is rendered from the Custom
 Elements Manifest by `remark-component-api.js`. Released changelog entries render from `CHANGELOG.md`
 through `::changelog`; only the 0.1.0 fork entry is hand-written. Section indexes list their own
-directories. Look for: a hand-written API table on a component page; a hand-edited "Unreleased" changelog
-section; a list a plugin could have generated. A hand-maintained list is accepted only with the sentence
-that says why generation was impossible.
+directories. `packages/build-tools/repo-check.js` fails on an API table or heading written by hand on a
+component page. Look for: a hand-edited "Unreleased" changelog section; a list a plugin could have generated.
+A hand-maintained list is accepted only with the sentence that says why generation was impossible.
 
 **Which pages ship**
 
@@ -205,7 +205,9 @@ the PRs it came from.
 - **No Web Awesome or Font Awesome leftovers.** Flag upstream theme and palette names (Awesome, Shoelace,
   Base, Bright), Font Awesome icon names in `{.example}` fences (they draw nothing; Cornerstone uses Material
   Symbols names such as `lightbulb`), asset paths to files removed at the fork, and CSS scoped to selectors
-  no built page has.
+  no built page has. `repo-check.js` fails on `wa-` and `sl-` tags, on a theme or palette the library does not
+  ship, and on an icon name with a hyphen or on its list of common Font Awesome names. Other wrong icon names
+  and dead selectors still need a look.
   <!-- evidence: PR #247, #251, #262, #274 -->
 - **An unknown name fails the build.** A remark directive, generator or data table keyed by a theme, palette
   or file name throws on an unknown or missing name instead of falling back to Cru. A wrong name that
