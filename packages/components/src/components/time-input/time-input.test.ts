@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import sinon from 'sinon';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
@@ -1040,6 +1040,32 @@ describe('<cs-time-input>', () => {
   //
   for (const fixture of fixtures) {
     describe(`SSR + hydration (${fixture.type})`, () => {
+      // The default theme's offset token is 1px. The second case moves it, so a typed-in 2px cannot pass.
+      for (const { title, style, offset } of [
+        { title: 'sit 2px off in the default theme', style: '', offset: '2px' },
+        { title: 'follow the focus offset token', style: '--cs-focus-ring-offset: 3px', offset: '6px' },
+      ]) {
+        it(`draws the column and Now button focus rings so they ${title}`, async () => {
+          const el = await fixture<CsTimeInput>(
+            html`<cs-time-input lang="en-GB" with-now style=${style}></cs-time-input>`,
+          );
+          await el.updateComplete;
+          getSegment(el, 'hour').focus();
+          const shown = waitForEvent(el, 'cs-after-show');
+          await sendKeys({ press: 'Alt+ArrowDown' });
+          await shown;
+
+          const column = el.shadowRoot!.querySelector<HTMLElement>('.column')!;
+          await waitUntil(() => column.matches(':focus-visible'), 'the column never showed its focus ring');
+          expect(getComputedStyle(column).outlineOffset).to.equal(offset);
+
+          const nowButton = el.shadowRoot!.querySelector<HTMLElement>('.now-button')!;
+          nowButton.focus();
+          await waitUntil(() => nowButton.matches(':focus-visible'), 'the Now button never showed its focus ring');
+          expect(getComputedStyle(nowButton).outlineOffset).to.equal(offset);
+        });
+      }
+
       it('renders 2 segments (hour, minute) in a 24-hour locale', async () => {
         const el = await fixture<CsTimeInput>(html`<cs-time-input lang="en-GB"></cs-time-input>`);
         await el.updateComplete;

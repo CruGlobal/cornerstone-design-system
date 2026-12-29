@@ -510,6 +510,29 @@ describe('<cs-button>', () => {
         });
       });
 
+      describe('icon button focus ring', () => {
+        // The default theme's offset token is 1px. The second case moves it, so a typed-in 2px cannot pass.
+        for (const { title, style, offset } of [
+          { title: 'should sit 2px off the button in the default theme', style: '', offset: '2px' },
+          { title: 'should follow the focus offset token', style: '--cs-focus-ring-offset: 3px', offset: '6px' },
+        ]) {
+          it(title, async () => {
+            const el = await fixture<CsButton>(html`
+              <cs-button style=${style}>
+                <cs-icon library="system" name="settings" label="Settings"></cs-icon>
+              </cs-button>
+            `);
+            await waitUntil(() => partOf(el, 'button').classList.contains('is-icon-button'));
+            const button = partOf(el, 'button');
+
+            await sendKeys({ press: 'Tab' });
+            await waitUntil(() => button.matches(':focus-visible'), 'the button never showed its focus ring');
+
+            expect(getComputedStyle(button).outlineOffset).to.equal(offset);
+          });
+        }
+      });
+
       describe('orientation', () => {
         it('should default to horizontal and reflect a change', async () => {
           const el = await fixture<CsButton>(html`<cs-button>Settings</cs-button>`);

@@ -55,7 +55,7 @@ export default css`
 
   .column:focus-visible {
     outline: var(--cs-focus-ring-style) var(--cs-focus-ring-width) var(--cs-color-focus);
-    outline-offset: 2px;
+    outline-offset: calc(var(--cs-focus-ring-offset) * 2);
   }
 
   .column-item {
@@ -121,7 +121,7 @@ export default css`
 
   .now-button:focus-visible {
     outline: var(--cs-focus-ring-style) var(--cs-focus-ring-width) var(--cs-color-focus);
-    outline-offset: 2px;
+    outline-offset: calc(var(--cs-focus-ring-offset) * 2);
   }
 
   /* Trailing buttons (.clear-button, .expand-button), the .expand-icon box, and the start/end
