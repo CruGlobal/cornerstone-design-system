@@ -143,6 +143,8 @@ the PRs it came from.
   source imports appears in that package's own `package.json`; "it ran locally" is not evidence, because
   npm hoisting decides which copy resolves. `packages/docs` resolved the root's Prettier 2 in CI after never
   declaring Prettier, and read the component manifest with no declared dependency on the library.
+  `packages/build-tools/repo-check.js` fails on an undeclared import or script tool, and on a `devDependencies`
+  import in source that ships. It cannot see a package named in a config string.
   <!-- evidence: PR #94, #98 -->
 
 - **A change to a shared control checks every component that embeds it.** A change to `cs-button`'s base
@@ -154,4 +156,6 @@ the PRs it came from.
 - **Tests and fixtures stay out of shipped directories.** `scripts/build.js` copies
   `packages/components/src/styles/**` into `dist/` whole, and `packages/docs/public/**` is served as is. CSS
   utility tests go in `src/internal/`, and docs check fixtures in `packages/docs/scripts/fixtures/`.
+  `repo-check.js` fails on a file named like a test or fixture there; a test page with an ordinary name is
+  still yours to catch.
   <!-- evidence: PR #256, #257 -->

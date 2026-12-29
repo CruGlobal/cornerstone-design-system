@@ -1,8 +1,7 @@
-import { html, nothing, type PropertyValues } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import type { TemplateResult } from 'lit-html';
 import '../../components/popup/popup.js';
 import type CsPopup from '../../components/popup/popup.js';
 import { CsAfterHideEvent } from '../../events/after-hide.js';
