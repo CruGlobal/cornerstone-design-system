@@ -201,6 +201,13 @@ describe('expectAnimationDuration (client-only)', () => {
       expect(await check).to.include('should not move, but expect-duration-fade runs 120ms');
     });
 
+    it('should fail when a parent hides the element, rather than pass on nothing', async () => {
+      const el = await createHost();
+      el.style.display = 'none';
+      el.box.classList.add('show');
+      expect(await failureOf(expectNoMotion(el.box, 'show'))).to.include('should be displayed with .show');
+    });
+
     it('should fail when the element is never displayed, rather than pass on nothing', async () => {
       const el = await createHost();
       el.box.style.display = 'none';

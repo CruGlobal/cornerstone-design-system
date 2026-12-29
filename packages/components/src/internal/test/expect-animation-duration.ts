@@ -80,9 +80,10 @@ export async function expectAnimationDuration(el: Element, property: string, { n
  * straight after the change that adds the class, as with `expectAnimationDuration`.
  */
 export async function expectNoMotion(el: Element, className: string) {
-  // Read first on every turn: it applies pending styles, so a show class just removed is gone before the hide class
-  // arrives. The two share keyframes, and swapped in one go they would read as one animation that already finished.
-  const isDisplayed = () => getComputedStyle(el).display !== 'none';
+  // Read first on every turn: the computed style applies pending styles, so a show class just removed is gone before the
+  // hide class arrives. The two share keyframes, and swapped in one go they would read as one animation that already
+  // finished. `checkVisibility()` adds the case where a parent is what hides the element.
+  const isDisplayed = () => getComputedStyle(el).display !== 'none' && el.checkVisibility();
   for (let turn = 0; turn < 50 && !(isDisplayed() && el.classList.contains(className)); turn++) {
     await Promise.resolve();
   }

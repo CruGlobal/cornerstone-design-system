@@ -139,6 +139,11 @@ describe('<cs-popover>', () => {
       });
 
       describe('animation', () => {
+        // Here rather than in the test, so one that times out cannot leave the next in reduced motion.
+        afterEach(async () => {
+          await emulateMedia({ reducedMotion: 'no-preference' });
+        });
+
         it('should run the show and hide animations for --cs-transition-fast', async () => {
           const el = await fixture<HTMLDivElement>(html`
             <div>
@@ -170,19 +175,15 @@ describe('<cs-popover>', () => {
           const panel = popover.popup.popup;
 
           await emulateMedia({ reducedMotion: 'reduce' });
-          try {
-            const shown = oneEvent(popover, 'cs-after-show');
-            popover.open = true;
-            await expectNoMotion(panel, 'show-with-scale');
-            await shown;
+          const shown = oneEvent(popover, 'cs-after-show');
+          popover.open = true;
+          await expectNoMotion(panel, 'show-with-scale');
+          await shown;
 
-            const hidden = oneEvent(popover, 'cs-after-hide');
-            popover.open = false;
-            await expectNoMotion(panel, 'hide-with-scale');
-            await hidden;
-          } finally {
-            await emulateMedia({ reducedMotion: 'no-preference' });
-          }
+          const hidden = oneEvent(popover, 'cs-after-hide');
+          popover.open = false;
+          await expectNoMotion(panel, 'hide-with-scale');
+          await hidden;
         });
 
         // Animation events bubble. Slotted content that stopped animating mid-show used to end the popover's own

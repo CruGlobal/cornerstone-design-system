@@ -83,6 +83,11 @@ describe('<cs-color-picker>', () => {
       });
 
       describe('animation', () => {
+        // Here rather than in the test, so one that times out cannot leave the next in reduced motion.
+        afterEach(async () => {
+          await emulateMedia({ reducedMotion: 'no-preference' });
+        });
+
         it('should run the show and hide animations for --cs-transition-fast', async () => {
           const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
           const panel = el.popup.popup;
@@ -104,19 +109,15 @@ describe('<cs-color-picker>', () => {
           const panel = el.popup.popup;
 
           await emulateMedia({ reducedMotion: 'reduce' });
-          try {
-            const shown = oneEvent(el, 'cs-after-show');
-            el.open = true;
-            await expectNoMotion(panel, 'show-with-scale');
-            await shown;
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await expectNoMotion(panel, 'show-with-scale');
+          await shown;
 
-            const hidden = oneEvent(el, 'cs-after-hide');
-            el.open = false;
-            await expectNoMotion(panel, 'hide-with-scale');
-            await hidden;
-          } finally {
-            await emulateMedia({ reducedMotion: 'no-preference' });
-          }
+          const hidden = oneEvent(el, 'cs-after-hide');
+          el.open = false;
+          await expectNoMotion(panel, 'hide-with-scale');
+          await hidden;
         });
       });
 
