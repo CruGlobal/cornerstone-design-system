@@ -23,7 +23,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { checkDocsLinks } from './agent-skill-links.js';
+import { builtAgentFiles, checkDocsLinksIn } from './agent-skill-links.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
@@ -479,22 +479,16 @@ for (const [file, generated] of [...filesToScan.map((f) => [f, false]), ...built
   });
 }
 
-// `llms.txt` is generated too and is not Markdown by extension, so it is added by name. When it is missing after a
-// build, the required-file check above says so.
-const LLMS_TXT = path.join(BUILT_DIR, 'llms.txt');
-const docsLinkFiles = [
-  ...filesToScan.map((f) => [f, false]),
-  ...[...builtFilesToScan, ...(fs.existsSync(LLMS_TXT) ? [LLMS_TXT] : [])].map((f) => [f, true]),
-];
-let docsLinksChecked = 0;
+const builtLinkFiles = builtAgentFiles(BUILT_DIR);
+const docsLinkFiles = [...filesToScan, ...builtLinkFiles];
+const docsLinks = checkDocsLinksIn(docsLinkFiles);
 
-for (const [file, generated] of docsLinkFiles) {
-  const { checked, broken } = checkDocsLinks(fs.readFileSync(file, 'utf-8'));
-  docsLinksChecked += checked;
-  for (const { line, url } of broken) {
-    const label = generated ? '[generated] ' : '';
-    errors.push(`${label}${path.relative(PACKAGE_ROOT, file)}:${line}: '${url}' names no page on the docs site`);
-  }
+for (const { file, line, url } of docsLinks.broken) {
+  const generated = builtLinkFiles.includes(file);
+  errors.push(
+    `${generated ? '[generated] ' : ''}${path.relative(PACKAGE_ROOT, file)}:${line}: '${url}' names no page on the ` +
+      `docs site${generated ? '. Fix what it was built from, then rebuild' : ''}`,
+  );
 }
 
 // --- Prose claims ---
@@ -568,7 +562,7 @@ console.log(
   `  ${filesToScan.length} skill source(s) and ${builtFilesToScan.length} generated file(s) scanned for broken relative links`,
 );
 console.log(
-  `  ${docsLinksChecked} absolute docs link(s) in ${docsLinkFiles.length} source and generated file(s) checked against the docs site's pages`,
+  `  ${docsLinks.checked} absolute docs link(s) in ${docsLinkFiles.length} source and generated file(s) checked against the docs site's pages`,
 );
 console.log(
   `  ${attrValuesChecked} closed-set attribute value(s) checked against the CEM across ${attrCheckFiles} skill source(s)`,

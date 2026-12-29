@@ -1,5 +1,6 @@
 /**
- * Finds absolute documentation links that name no page, for `verify-skills.js`.
+ * The absolute documentation links `verify-skills.js` checks: which built files carry them, and which ones name no
+ * page.
  *
  * A link is resolved against the docs source rather than fetched, so the check stays offline. A route is a page
  * when the content collection holds `<route>.md` or `<route>/index.md`, or an asset when `public/` holds that
@@ -10,14 +11,34 @@ import fs from 'fs';
 import path from 'path';
 import { DOCS_URL } from '@cruglobal/cornerstone-build-tools/site-url.js';
 import { docsDir } from '@cruglobal/cornerstone-build-tools/workspace.js';
+import { globbySync } from 'globby';
 
 const PAGE_EXTENSIONS = ['.md', '.mdx', '/index.md', '/index.mdx'];
-const docsUrlRegex = new RegExp(`${DOCS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\s)>\`"']*`, 'g');
+const docsUrlRegex = new RegExp(`${DOCS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\s)<>\\]}|\\\\\`"']*`, 'g');
+const filesByRoot = new Map();
+
+/** Every file the build generates for agents under `buildDir`: the skills' Markdown, and `llms.txt`. */
+export function builtAgentFiles(buildDir) {
+  return globbySync(['skills/**/*.md', 'llms.txt'], { cwd: buildDir, absolute: true }).sort();
+}
+
+/**
+ * The docs site's files, by their exact names. Asking the disk about one name at a time would accept the wrong case
+ * on macOS. `public/dist/` is left out because it is a git-ignored copy of this package, absent in CI.
+ */
+function docsFiles(root) {
+  if (!filesByRoot.has(root)) {
+    filesByRoot.set(root, {
+      pages: new Set(globbySync('**/*.{md,mdx}', { cwd: path.join(root, 'src', 'content', 'docs') })),
+      assets: new Set(globbySync(['**/*', '!dist/**'], { cwd: path.join(root, 'public') })),
+    });
+  }
+  return filesByRoot.get(root);
+}
 
 /** Reads every absolute docs link in `text`: how many there are, and each one that names no page or asset. */
 export function checkDocsLinks(text, root = docsDir()) {
-  const contentDir = path.join(root, 'src', 'content', 'docs');
-  const publicDir = path.join(root, 'public');
+  const { pages, assets } = docsFiles(root);
   const broken = [];
   let checked = 0;
 
@@ -26,14 +47,25 @@ export function checkDocsLinks(text, root = docsDir()) {
       checked += 1;
       const route = url
         .slice(DOCS_URL.length)
-        .split('#')[0]
-        .replace(/[.,;:]+$/, '')
+        .split(/[?#]/)[0]
+        .replace(/[.,;:*_!]+$/, '')
         .replace(/^\/+|\/+$/g, '');
-      const isPage = PAGE_EXTENSIONS.some((ext) => fs.existsSync(path.join(contentDir, (route || 'index') + ext)));
-      if (!isPage && !fs.statSync(path.join(publicDir, route), { throwIfNoEntry: false })?.isFile()) {
+      if (!assets.has(route) && !PAGE_EXTENSIONS.some((ext) => pages.has((route || 'index') + ext))) {
         broken.push({ line: index + 1, url });
       }
     }
+  });
+
+  return { checked, broken };
+}
+
+/** `checkDocsLinks` over `files`, with the file on each broken link. */
+export function checkDocsLinksIn(files, root = docsDir()) {
+  let checked = 0;
+  const broken = files.flatMap((file) => {
+    const result = checkDocsLinks(fs.readFileSync(file, 'utf-8'), root);
+    checked += result.checked;
+    return result.broken.map((link) => ({ file, ...link }));
   });
 
   return { checked, broken };
