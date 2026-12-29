@@ -303,6 +303,10 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 </div>
 ```
 
+With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button that sends a form becomes busy on its own, so a second click can't send the form again. It goes busy on `turbo:submit-start` and comes back on `turbo:submit-end`, whether the send worked or failed. If your code already set `loading`, the button leaves it alone.
+
+A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there.
+
 ### Disabled
 
 Use the `disabled` attribute to disable a button. It works on link buttons too.

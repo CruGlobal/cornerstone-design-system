@@ -13,6 +13,7 @@ import {
 } from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { followTurboSend } from '../../internal/turbo-send.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -109,7 +110,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   /** Disables the button. */
   @property({ type: Boolean }) disabled = false;
 
-  /** Draws the button in a loading state. */
+  /**
+   * Draws the button in a loading state. A `type="submit"` button also sets this by itself while Turbo sends its form.
+   */
   @property({ type: Boolean, reflect: true }) loading = false;
 
   /** Draws a pill-style button with rounded edges. */
@@ -224,6 +227,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
 
     const lightDOMButton = this.constructLightDOMButton();
+    followTurboSend(lightDOMButton, this);
 
     // form.append(lightDOMButton);
     this.parentElement?.append(lightDOMButton);

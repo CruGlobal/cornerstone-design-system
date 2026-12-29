@@ -401,6 +401,124 @@ describe('<cs-button>', () => {
           expect(handleSubmit).to.have.been.calledOnce;
         });
 
+        // Stands in for Turbo, which takes over the submit and later dispatches its events, on the document element
+        // when the form is gone.
+        const fakeTurbo = (form: HTMLFormElement) => {
+          const submitters: HTMLElement[] = [];
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitters.push(event.submitter!);
+          });
+          const dispatch = (name: string, send = 0, target: Element = form) =>
+            target.dispatchEvent(
+              new CustomEvent(name, {
+                bubbles: true,
+                composed: true,
+                detail: { formSubmission: { submitter: submitters[send] } },
+              }),
+            );
+          return { submitters, dispatch };
+        };
+
+        const turboForm = async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form>
+              <cs-button type="submit">Submit</cs-button>
+            </form>
+          `);
+          return { form, button: form.querySelector<CsButton>('cs-button')!, ...fakeTurbo(form) };
+        };
+
+        it('should not send again while Turbo is sending, and should come back after a failed send', async () => {
+          const { button, submitters, dispatch } = await turboForm();
+
+          button.click();
+          // Nothing says the form is being sent yet, and a cancelled submit never does.
+          expect(button.loading).to.equal(false);
+
+          dispatch('turbo:submit-start');
+          await button.updateComplete;
+          button.click();
+          expect(button.loading).to.equal(true);
+          expect(submitters.length).to.equal(1);
+
+          dispatch('turbo:submit-end');
+          await button.updateComplete;
+          button.click();
+          expect(submitters.length).to.equal(2);
+        });
+
+        it('should leave alone a loading value the app set as the send started', async () => {
+          const { form, button, dispatch } = await turboForm();
+          form.addEventListener('turbo:submit-start', () => (button.loading = true));
+
+          button.click();
+          dispatch('turbo:submit-start');
+          dispatch('turbo:submit-end');
+
+          expect(button.loading).to.equal(true);
+        });
+
+        it('should let an app keep the button loading after the send ends', async () => {
+          const { form, button, dispatch } = await turboForm();
+
+          button.click();
+          dispatch('turbo:submit-start');
+          expect(button.loading).to.equal(true);
+          form.addEventListener('turbo:submit-end', () => (button.loading = true));
+          dispatch('turbo:submit-end');
+
+          expect(button.loading).to.equal(true);
+        });
+
+        it('should stay loading when an older send ends after a newer one starts', async () => {
+          const { button, dispatch } = await turboForm();
+
+          // Two clicks before Turbo starts either send.
+          button.click();
+          button.click();
+          dispatch('turbo:submit-start', 0);
+          dispatch('turbo:submit-start', 1);
+          dispatch('turbo:submit-end', 0);
+          expect(button.loading).to.equal(true);
+
+          dispatch('turbo:submit-end', 1);
+          expect(button.loading).to.equal(false);
+        });
+
+        it('should not be loading in the copy Turbo keeps for the back button', async () => {
+          const { button, dispatch } = await turboForm();
+
+          button.click();
+          dispatch('turbo:submit-start');
+          await button.updateComplete;
+          expect(button.hasAttribute('loading')).to.equal(true);
+          dispatch('turbo:before-cache', 0, document.documentElement);
+          await button.updateComplete;
+
+          expect(button.hasAttribute('loading')).to.equal(false);
+        });
+
+        it('should come back when the form is removed during the send', async () => {
+          const container = await fixture<HTMLDivElement>(html`
+            <div>
+              <form id="removed-mid-send"></form>
+              <cs-button type="submit" form="removed-mid-send">Submit</cs-button>
+            </div>
+          `);
+          const form = container.querySelector('form')!;
+          const button = container.querySelector<CsButton>('cs-button')!;
+          const { dispatch } = fakeTurbo(form);
+
+          button.click();
+          dispatch('turbo:submit-start');
+          expect(button.loading).to.equal(true);
+          form.remove();
+          dispatch('turbo:submit-end', 0, document.documentElement);
+
+          expect(button.loading).to.equal(false);
+        });
+
         it('should submit when the button is outside the form and has a form attribute', async () => {
           const el = await fixture(html`
             <div>
