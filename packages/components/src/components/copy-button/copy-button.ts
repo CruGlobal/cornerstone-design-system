@@ -6,6 +6,7 @@ import { CsErrorEvent } from '../../events/error.js';
 import { animateWithClass } from '../../internal/animate.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { waitForEvent } from '../../internal/event.js';
 import { announce } from '../../internal/live-announcer.js';
 import { uniqueId } from '../../internal/math.js';
 import { watch } from '../../internal/watch.js';
@@ -329,13 +330,13 @@ export default class CsCopyButton extends CornerstoneElement {
     // Skipped entirely when the tooltip is disabled.
     await this.updateComplete;
     const tooltip = this.tooltip === 'none' ? null : this.activeTooltip;
-    let earlyClose: Promise<void> | null = null;
+    let tooltipDone: Promise<void> | null = null;
     if (tooltip) {
       tooltip.show();
 
       // If the user closes the tooltip themselves (e.g. by mousing away), cancel our pending hide
       // so it can't fire on top of a future hover-driven show.
-      earlyClose = new Promise<void>((resolve) => {
+      const afterHide = new Promise<void>((resolve) => {
         tooltip.addEventListener(
           'cs-after-hide',
           () => {
@@ -349,18 +350,23 @@ export default class CsCopyButton extends CornerstoneElement {
         );
       });
 
-      this.feedbackTimeout = window.setTimeout(async () => {
+      tooltipDone = afterHide;
+
+      this.feedbackTimeout = window.setTimeout(() => {
         this.feedbackTimeout = null;
-        await tooltip.hide();
+        // A tooltip that opens again while it hides, such as on hover, never fires cs-after-hide, so its cs-show ends
+        // the wait too. waitForEvent() gives up after a while, for a tooltip that fires neither.
+        tooltipDone = Promise.race([afterHide, waitForEvent(tooltip, 'cs-show')]);
+        void tooltip.hide();
       }, this.feedbackDuration);
     }
 
-    // Wait until the tooltip is fully hidden (or the cleanup duration elapses, whichever comes
+    // Wait until the tooltip is fully hidden or has opened again (or the cleanup duration elapses, whichever comes
     // last) before flipping the status back. This prevents the label from changing to "Copy" while
     // the tooltip's hide animation is still running.
     setTimeout(async () => {
-      if (earlyClose) {
-        await earlyClose;
+      if (tooltipDone) {
+        await tooltipDone;
       }
 
       if (this.copyIcon) {
