@@ -148,6 +148,37 @@ Icons are optional. Omit the `icon` slot for a text-only callout.
 <cs-callout variant="brand">All times are shown in your local timezone.</cs-callout>
 ```
 
+### Moving Focus to a Callout
+
+A callout never takes focus by itself. When your app needs to send people to one, such as a list of errors after a failed submit, add `tabindex="-1"` and call `focus()` on it. The callout shows the focus ring whenever the browser would show one, which is always the case for people using a keyboard.
+
+```html {.example}
+<div class="callout-focus">
+  <cs-callout variant="danger" tabindex="-1">
+    <cs-icon slot="icon" name="error" variant="fill"></cs-icon>
+    <strong>Your changes weren't saved</strong><br />
+    Enter an email address, then try again.
+  </cs-callout>
+  <br />
+  <cs-button>Save</cs-button>
+</div>
+
+<script type="module">
+  const container = document.querySelector('.callout-focus');
+  const callout = container.querySelector('cs-callout');
+
+  container.querySelector('cs-button').addEventListener('click', () => callout.focus());
+</script>
+```
+
+If your page has its own sticky header, set `--cs-callout-scroll-margin-block-start` to the header's height so it doesn't cover the callout. Inside [Page](/components/page), its headers are already cleared.
+
+```css
+cs-callout {
+  --cs-callout-scroll-margin-block-start: 4rem;
+}
+```
+
 ### Customizing
 
 Style a callout with regular CSS — `background`, `border`, `border-radius`, `color`, `padding`, and `margin` all work as expected.

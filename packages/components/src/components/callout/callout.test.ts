@@ -1,4 +1,5 @@
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { fixtures } from '../../internal/test/fixture.js';
 import type CsCallout from './callout.js';
@@ -135,6 +136,67 @@ describe('<cs-callout>', () => {
 
           // The gap belongs to the icon, so with nothing slotted the message starts where the container does.
           expect(container.getBoundingClientRect().right).to.equal(message.getBoundingClientRect().left);
+        });
+      });
+
+      describe('focus', () => {
+        it('should never take focus by default', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <input aria-label="Email" />
+              <cs-callout variant="danger" hidden>Enter an email address</cs-callout>
+            </div>
+          `);
+          const input = wrapper.querySelector('input')!;
+          const el = wrapper.querySelector<CsCallout>('cs-callout')!;
+          input.focus();
+          expect(document.activeElement).to.equal(input);
+
+          // The moments an app might expect it to: when it shows, when its content changes, and when asked to.
+          el.hidden = false;
+          await el.updateComplete;
+          expect(document.activeElement, 'after it shows').to.equal(input);
+
+          el.append(' and a name');
+          await el.updateComplete;
+          expect(document.activeElement, 'after its content changes').to.equal(input);
+
+          el.focus();
+          expect(document.activeElement, 'after focus()').to.equal(input);
+          expect(el.hasAttribute('tabindex')).to.be.false;
+        });
+
+        it('should show the focus ring when the app makes it focusable and moves focus to it', async () => {
+          const el = await fixture<CsCallout>(html`
+            <cs-callout tabindex="-1" style="--cs-focus-ring: solid 5px rgb(1, 2, 3); --cs-focus-ring-offset: 7px">
+              Enter an email address
+            </cs-callout>
+          `);
+          expect(getComputedStyle(el).outlineStyle).to.equal('none');
+
+          // A key press puts the page in keyboard mode so :focus-visible matches, whatever ran before.
+          await sendKeys({ press: 'Shift' });
+          el.focus();
+          await waitUntil(() => el.matches(':focus-visible'), 'the callout never matched :focus-visible');
+          const style = getComputedStyle(el);
+
+          expect(style.outlineStyle).to.equal('solid');
+          expect(style.outlineWidth).to.equal('5px');
+          expect(style.outlineColor).to.equal('rgb(1, 2, 3)');
+          expect(style.outlineOffset).to.equal('7px');
+        });
+
+        it('should take its scroll margin from --cs-callout-scroll-margin-block-start', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-callout>Default</cs-callout>
+              <div style="--cs-callout-scroll-margin-block-start: 48px"><cs-callout>Set</cs-callout></div>
+            </div>
+          `);
+          const [plain, set] = wrapper.querySelectorAll<CsCallout>('cs-callout');
+
+          expect(getComputedStyle(plain).scrollMarginBlockStart).to.equal('0px');
+          expect(getComputedStyle(set).scrollMarginBlockStart).to.equal('48px');
         });
       });
 

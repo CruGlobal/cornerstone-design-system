@@ -18,6 +18,10 @@ import styles from './callout.styles.js';
  *
  * @csspart icon - The container that wraps the optional icon.
  * @csspart message - The container that wraps the callout's main content.
+ *
+ * @cssproperty [--cs-callout-scroll-margin-block-start=0px] - The space kept above the callout when it is scrolled into
+ *  view, such as the height of your own sticky header. Inside `<cs-page>` the page's headers are already cleared, and
+ *  this has no effect.
  */
 @customElement('cs-callout')
 export default class CsCallout extends CornerstoneElement {
