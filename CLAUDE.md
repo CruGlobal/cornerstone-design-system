@@ -39,6 +39,8 @@ These hold everywhere. Hooks back some of them up in a local session, but a clou
 
 - Write a persona's plain name (Esther, Joseph, Sarah, Anna, Daniel) in pull requests, issues, comments and commit
   messages, never with an `@`: strangers own those handles, and a mention notifies them for good.
+- Before you call a change done, run the checks for what you changed, and say which ones you did not run. A local hook
+  runs the quick ones when you stop, but it is not the gate: CI is.
 - Commits carry no Claude attribution: no `Co-Authored-By: Claude` line.
 - Never push to a branch after its pull request merges: start a new one from `origin/main`.
 - Never throw away uncommitted work in bulk, since git cannot bring it back: no hard reset, no restoring or cleaning a
