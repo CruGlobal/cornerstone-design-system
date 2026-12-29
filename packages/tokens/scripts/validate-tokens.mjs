@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Token validator for Cornerstone Design System.
-// Rules: E1-E4 fail; W1-W2 warn. Exits 1 on any error.
-// Validates `tokens/`, or the folder given as the first argument, which is how its tests run it.
+// Rules: E1-E7 fail; W1-W2 warn. Exits 1 on any error.
+// Validates `tokens/` and the brand files in the component library's `tools/brands/`, or the two folders
+// given as arguments, which is how its tests run it.
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const TOKENS = process.argv[2] ?? join(ROOT, 'tokens');
+const BRANDS = process.argv[3] ?? join(ROOT, '../components/tools/brands');
 
 const HEX_RE = /^#[0-9a-fA-F]{3,8}$/;
 const RGB_RE = /^(rgb|rgba|hsl|hsla)\(/i;
@@ -146,14 +148,128 @@ for (const [path, leaf] of Object.entries(refMap)) {
   validateLeaf(join(TOKENS, 'ref.json'), path, leaf, '_ref', refMap);
 }
 
+/** The value at the end of an alias chain. */
+function resolveValue(value, map) {
+  const alias = resolveAlias(value);
+  return alias && alias in map
+    ? resolveValue(map[alias].$value, map)
+    : String(value).toLowerCase();
+}
+
+const COLOR = '_sys.color.';
+
+/** The surfaces a text, outline or icon colour is named for, so it must not look the same as them. */
+function surfacesFor(name) {
+  const onInverse = /-on-inverse$|^inverse-on-/.test(name);
+  const [, group, state] = name.match(/^(.+)\.on-(.+)$/) ?? [];
+  const [, surface] = name.match(/^on-(.+)$/) ?? [];
+  const [, outlined] = name.match(/^(.+)-outline$/) ?? [];
+  if (onInverse) {
+    return ['inverse-surface'];
+  }
+  if (group) {
+    return [`${group}.${state}`];
+  }
+  if (surface) {
+    const base = surface.replace(/-variant$/, '');
+    return [surface, `${base}.default`, `${base}-bright`, `${base}-dim`];
+  }
+  return outlined ? [`${outlined}-container`] : [];
+}
+
+// E5 — a colour that cannot be seen on the surface it is named for. Every alias can be legal and still end
+// at the same value, so this compares what they resolve to.
+function validatePairs(file, sysMap) {
+  const map = { ...refMap, ...sysMap };
+  for (const [path, leaf] of Object.entries(sysMap)) {
+    if (!path.startsWith(COLOR)) {
+      continue;
+    }
+    for (const surface of surfacesFor(path.slice(COLOR.length))) {
+      const under = sysMap[COLOR + surface];
+      const value = resolveValue(leaf.$value, map);
+      if (under && value === resolveValue(under.$value, map)) {
+        err(
+          file,
+          path,
+          `E5 same colour as the surface it sits on, \`${surface}\` (${value}), so it cannot be seen`
+        );
+      }
+    }
+  }
+}
+
+// E6 — light and dark of one brand may differ in colour only.
+function validateModes(sysMaps) {
+  for (const [file, dark] of sysMaps) {
+    if (!file.endsWith('-dark.json')) {
+      continue;
+    }
+    const lightFile = file.replace(/-dark\.json$/, '-light.json');
+    const light = sysMaps.get(lightFile) ?? {};
+    for (const path of new Set([...Object.keys(light), ...Object.keys(dark)])) {
+      const [there, here] = [light[path]?.$value, dark[path]?.$value];
+      const missing = there === undefined || here === undefined;
+      if (missing || (!path.startsWith(COLOR) && there !== here)) {
+        err(
+          file,
+          path,
+          `E6 light has \`${there ?? 'no such token'}\` and dark has \`${
+            here ?? 'no such token'
+          }\`. Only a colour may differ between them`
+        );
+      }
+    }
+  }
+}
+
+// E7 — a brand file's colours come from that brand's `_ref` palette, or name the brand they are borrowed from.
+function validateBrands() {
+  if (!existsSync(BRANDS)) {
+    return;
+  }
+  const palette = (brand) =>
+    Object.entries(refMap)
+      .filter(([path]) => path.startsWith(`_ref.color.${brand}.`))
+      .map(([, { $value }]) => String($value).toLowerCase());
+  for (const name of readdirSync(BRANDS).filter((f) => f.endsWith('.json'))) {
+    const file = join(BRANDS, name);
+    const {
+      brand,
+      hues = {},
+      neutralPoints = {},
+      borrowed = {},
+    } = readJSON(file);
+    const own = palette(brand);
+    for (const [hue, hex] of Object.entries({ ...neutralPoints, ...hues })) {
+      const from = borrowed[hue];
+      if (!(from ? palette(from) : own).includes(hex.toLowerCase())) {
+        err(
+          file,
+          `hues.${hue}`,
+          `E7 ${hex} is not in \`_ref.color.${
+            from ?? brand
+          }\`. Use a colour from that palette, or name the brand it comes from in \`borrowed\``
+        );
+      }
+    }
+  }
+}
+
 // 2) Validate each sys mode file with merged map (ref + this sys file + cmp)
+const sysMaps = new Map();
 for (const sysFile of sysFiles) {
   const sysMap = flatten(readJSON(sysFile));
   const merged = { ...refMap, ...sysMap, ...cmpMap };
   for (const [path, leaf] of Object.entries(sysMap)) {
     validateLeaf(sysFile, path, leaf, '_sys', merged);
   }
+  validatePairs(sysFile, sysMap);
+  sysMaps.set(sysFile, sysMap);
 }
+
+validateModes(sysMaps);
+validateBrands();
 
 // 3) Validate cmp files using ref + ALL sys merged (so any alias to _sys.* must exist in at least the union — same value across modes by convention).
 const allSys = {};

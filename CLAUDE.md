@@ -39,6 +39,7 @@ Tokens are organized in three layers with strict aliasing rules enforced by `npm
 - `_sys` tokens must alias `_ref` tokens only
 - `_cmp` tokens must alias `_sys` tokens only, never `_ref` or another `_cmp`
 - Raw color literals are only allowed in `_ref`
+- A color must not match the surface it is named for, and a brand's light and dark differ in color only
 
 All files use [W3C DTCG](https://design-tokens.github.io/community-group/format/) format (`$type` / `$value`).
 

@@ -20,8 +20,11 @@ carrying `_ref`, `_sys`, `_cmp`, `$value`, `--cs-color-`, `--cs-font-size`, `--c
 **The token package (`packages/tokens`)**
 
 - `npm run validate` enforces: `_sys` aliases `_ref` only; `_cmp` aliases `_sys` only; raw colour literals
-  only in `_ref`. Do not re-flag what it checks. Review what it cannot: *which* alias was chosen (does this `_cmp` describe what the component does, or what the brand
-  looks like), and whether the four `sys/<brand>-<mode>.json` files agree where they should.
+  only in `_ref`; no `on-<X>`, `<X>-outline` or `<X>-on-inverse` that resolves to its own surface; a brand's
+  light and dark agree on everything but colour; and every hex in `tools/brands/<brand>.json` is in that brand's
+  `_ref` palette, or in the one its `borrowed` entry names. Do not re-flag what it checks. Review what it
+  cannot: *which* alias was chosen (does this `_cmp` describe what the component does, or what the brand looks
+  like), and contrast. It fails a pair at 1.00:1 only, so one at 1.2:1 still passes.
 - Bump levels: removing or renaming a `_sys` or `_cmp` token is **major**; adding a token, mode or
   component is minor; retargeting an alias that keeps the name is patch. The package is 0.x and `CLAUDE.md`
   names no pre-1.0 exception.
@@ -85,17 +88,18 @@ the PRs it came from.
   PR lists every `_cmp` alias of the shared role to show why the global change was rejected; a diff that
   darkens `primary.default` to fix one component is blocked.
   <!-- evidence: PR #50, #54 -->
-- **Identical-pair aliases pass `validate` and render at 1.00:1.** In `sys/*.json`, reject any `on-<X>` or
+- **Identical-pair aliases are all legal and render at 1.00:1.** In `sys/*.json`, reject any `on-<X>` or
   `<X>-outline` token whose `$value` resolves to the same `_ref` as its paired `<X>` or `<X>-container`.
   #50 fixed eight `on-<status>-container` and eleven `<status>-outline` tokens that aliased their own
-  container; every alias was legal. Add the pair check to `scripts/validate-tokens.mjs` so a later
-  edit cannot reintroduce it.
+  container; every alias was legal. `validate` fails on one now (E5), so review the
+  pairs that are close but not identical.
   <!-- evidence: PR #50 -->
-- **The four mode files drift from each other and nothing catches it.** A non-colour `_sys` change (font
+- **The four mode files drift from each other.** A non-colour `_sys` change (font
   family, weight, spacing, radius) in one `sys/<brand>-<mode>.json` changes the sibling mode identically in
   the same PR, or the body says why light and dark differ. `cru-dark` shipped body text in the display face
   and semi-bold body weights with zero validation errors; both surfaced only from a comparison with
-  Figma that no longer runs, so review is the only check.
+  Figma that no longer runs. `validate` fails now when one brand's light and dark differ (E6). A drift both
+  modes of a brand share still needs review.
   <!-- evidence: PR #56, #57 -->
 - **No hand-embedded resolved value under `libraries/` without the script that emits it.** The MUI adapter
   says "regenerate the maps rather than hand-editing" while `scripts/` holds no generator; #50 retargeted
