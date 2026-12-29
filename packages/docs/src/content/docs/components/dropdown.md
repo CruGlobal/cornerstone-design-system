@@ -27,7 +27,7 @@ description: "Dropdowns display a list of options triggered by a button. They su
 
 A dropdown pairs a trigger with a panel: activating the trigger opens the panel, and interacting outside it closes the panel. Most dropdowns hold [dropdown items](/components/dropdown-item), but the API also gives you direct control over showing, hiding, and positioning the panel for lower-level uses.
 
-Make the trigger a `<cs-button>` or a `<button>`, so keyboard users can open the dropdown. To use something else, such as an avatar, put it inside a `<cs-button slot="trigger">`. Any other trigger logs a console warning.
+Make the trigger a `<cs-button>` or a `<button>`, so keyboard users can open the dropdown. To show something else, such as an avatar, put it inside a `<cs-button slot="trigger">`. Put only non-interactive content in there, never a link, a field or another button. Any other trigger logs a console warning.
 
 ## Examples
 

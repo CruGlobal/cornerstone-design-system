@@ -14,7 +14,8 @@ import type CsDropdown from './dropdown.js';
 
 /**
  * Holds back the next `whenDefined('cs-button')`, so a dropdown that finds a new `<cs-button>` trigger waits for it as
- * it would for one that is not defined yet. Every later call goes through. `define()` ends the wait.
+ * it would for one that is not defined yet. Every later call goes through. `define()` ends the wait, and `isHeld()`
+ * tells whether a wait has started, without which a test here would prove nothing.
  */
 function holdButtonDefinition() {
   const whenDefined = customElements.whenDefined.bind(customElements);
@@ -36,7 +37,7 @@ function holdButtonDefinition() {
   element.slot = 'trigger';
   element.textContent = 'Later';
 
-  return { element, define, restore: () => stub.restore() };
+  return { element, define, isHeld: () => !holding, restore: () => stub.restore() };
 }
 
 /** Runs `action` with `console.warn` stubbed and returns the trigger warnings it logged. */
@@ -199,6 +200,7 @@ describe('<cs-dropdown>', () => {
             // The dropdown finds the trigger and waits for its definition, which arrives after it has left.
             dropdown.prepend(late.element);
             await nextFrame();
+            expect(late.isHeld()).to.be.true;
             el.append(late.element);
             await nextFrame();
             late.define();
@@ -237,6 +239,7 @@ describe('<cs-dropdown>', () => {
           try {
             first.prepend(late.element);
             await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+            expect(late.isHeld()).to.be.true;
             second.prepend(trigger);
             await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
             late.define();
@@ -275,6 +278,7 @@ describe('<cs-dropdown>', () => {
             dropdown.prepend(late.element);
             el.append(trigger);
             await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+            expect(late.isHeld()).to.be.true;
             expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
           } finally {
             late.restore();
@@ -339,7 +343,10 @@ describe('<cs-dropdown>', () => {
           });
 
           expect(warnings.length).to.equal(1);
-          expect(warnings[0].args[0]).to.include('not a <cs-avatar>').and.include('<cs-button slot="trigger">');
+          expect(warnings[0].args[0])
+            .to.include('not a <cs-avatar>')
+            .and.include('Use a <cs-button slot="trigger"> as the trigger')
+            .and.include('only non-interactive content inside it');
           expect(warnings[0].args[1] === trigger).to.be.true;
           expect(warnings[0].args[2] === el).to.be.true;
           for (const attribute of ['aria-haspopup', 'aria-expanded', 'id']) {
@@ -363,6 +370,8 @@ describe('<cs-dropdown>', () => {
           const roleElement = trigger.shadowRoot!.querySelector('input')!;
 
           expect(warnings.length).to.equal(1);
+          // An input inside a button is invalid, so the advice must not be to wrap it.
+          expect(warnings[0].args[0]).to.include('not a <cs-input>').and.not.match(/wrap/i);
           expect(roleElement.hasAttribute('aria-haspopup')).to.be.false;
           expect(roleElement.hasAttribute('aria-expanded')).to.be.false;
         });
