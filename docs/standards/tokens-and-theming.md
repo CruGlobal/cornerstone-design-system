@@ -25,9 +25,8 @@ carrying `_ref`, `_sys`, `_cmp`, `$value`, `--cs-color-`, `--cs-font-size`, `--c
   `_ref` palette, or in the one its `borrowed` entry names. Do not re-flag what it checks. Review what it
   cannot: *which* alias was chosen (does this `_cmp` describe what the component does, or what the brand looks
   like), and contrast. It fails a pair at 1.00:1 only, so one at 1.2:1 still passes.
-- Bump levels: removing or renaming a `_sys` or `_cmp` token is **major**; adding a token, mode or
-  component is minor; retargeting an alias that keeps the name is patch. The package is 0.x and `CLAUDE.md`
-  names no pre-1.0 exception.
+- Bump levels: removing or renaming a `_sys` or `_cmp` token is a `Breaking:` **minor** before 1.0 and a major
+  after; adding a token, mode or component is minor; retargeting an alias that keeps the name is patch.
 - Cru and FamilyLife, light and dark, are peers. Nothing in `_sys` assumes one is normal and the others are
   variants.
 - `build.mjs` registers two transforms, `name/css/cornerstone` (strips the leading `_`) and
@@ -68,7 +67,7 @@ without the script that emits them is a hand-copy (see the mined rules).
 
 ### Tokens Checklist
 
-- Bump level matches (remove or rename `_sys`/`_cmp` → major): Yes/No/N/A
+- Bump level matches (remove or rename `_sys`/`_cmp` → `Breaking:` minor before 1.0, then major): Yes/No/N/A
 - The four `sys/*.json` modes agree on non-colour values, or the PR says why not: Yes/No/N/A
 - No generated file edited by hand; the knob changed and every brand regenerated: Yes/No/N/A
 - Components read a role, not a hue; dimensions in `em` and `rem`: Yes/No/N/A

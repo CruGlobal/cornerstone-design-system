@@ -1,178 +1,104 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. Paths are
+relative to the repo root. `packages/components` has its own `CLAUDE.md`; read it before working in there.
 
-## Layout
+## What the code does not say
 
-An npm workspace of four packages. Root scripts fan out across all of them; per-package scripts do
-one package's work.
-
-Paths in this file are relative to `packages/tokens` unless stated otherwise.
+- **The component themes are the source of truth for design values.** They come from
+  `packages/components/tools/brands/` and `packages/components/tools/palette.mjs`. `packages/tokens` is still kept by
+  hand and has drifted. It is to be generated from the themes (UIUX-497), so check a value against the themes, and do
+  not fix design problems in the token JSON.
+- **The two published packages share no variable names.** `@cruglobal/cornerstone-components` uses `--cs-*`.
+  `@cruglobal/cornerstone-design-system`, the token package, emits `--ref-*`, `--sys-*` and `--cmp-*`. Ask which one
+  someone installed before working out why a variable does not resolve.
+- **Real apps use the component library.** As of December 2026, Flightdeck runs it in production and smaller apps have
+  started. A breaking change reaches them, so its changeset says what to change.
+- **GitHub Pages is set up in Terraform** (`cru-terraform`, `github/CruGlobal/repos/cornerstone-design-system`), not in
+  this repo. It deploys from a workflow, because a branch source would run Jekyll and drop Astro's `_astro/` folder.
+- **Every documentation URL comes from the `homepage` in `packages/components/package.json`**, through
+  `packages/build-tools/site-url.js`. Change the address only there. `check-docs-url.js` catches some typed addresses,
+  not all.
 
 ## Commands
 
 ```sh
-# whole workspace
-npm run build          # build every package (slow — includes the component library)
-npm run verify         # every package's own gate; the component suite is the slow part
-npx changeset          # interactively add a changeset before merging a PR
-npx changeset status   # preview what the next version bump would be
-
-# one package
-npm run validate --workspace @cruglobal/cornerstone-design-system   # lint the token tree
-npm run build    --workspace @cruglobal/cornerstone-design-system   # tokens → build/ via Style Dictionary
-npm run verify   --workspace @cruglobal/cornerstone-components      # the library's full gate
-npm run build    --workspace cornerstone-docs-site                  # the documentation site
+npm run verify                                                      # every package's gate; component tests are the slow part
+npm run verify   --workspace @cruglobal/cornerstone-components      # one package's gate
+npm run verify   --workspace cornerstone-docs-site
+npm run validate --workspace @cruglobal/cornerstone-design-system   # the token tree, including its aliasing rules
+npx changeset                                                       # add a changeset
 ```
 
-`packages/tokens/build/`, `packages/components/dist/` and `packages/docs/dist/` are all gitignored.
-Built artifacts live only in the published packages and the deployed site.
+Run Prettier from inside the package you changed (`npx --no -- prettier --write <file>`). The copy at the root is an
+older version that ignores the components package's settings and reformats its files.
 
-`packages/components` has its own `CLAUDE.md`; read it before working in there.
+## Always
 
-## Token Architecture
+These hold everywhere. Hooks back some of them up in a local session, but a cloud thread runs no hooks.
 
-Tokens are organized in three layers with strict aliasing rules enforced by `npm run validate`:
-
-**Aliasing rules (validated, not just convention):**
-
-- `_sys` tokens must alias `_ref` tokens only
-- `_cmp` tokens must alias `_sys` tokens only, never `_ref` or another `_cmp`
-- Raw color literals are only allowed in `_ref`
-- A color must not match the surface it is named for, and a brand's light and dark differ in color only
-
-All files use [W3C DTCG](https://design-tokens.github.io/community-group/format/) format (`$type` / `$value`).
+- Write a persona's plain name (Esther, Joseph, Sarah, Anna, Daniel) in pull requests, issues, comments and commit
+  messages, never with an `@`: strangers own those handles, and a mention notifies them for good.
+- Commits carry no Claude attribution: no `Co-Authored-By: Claude` line.
+- Never push to a branch after its pull request merges: start a new one from `origin/main`.
+- Never edit a generated file by hand: `packages/components/src/react/`, a package's `CHANGELOG.md`, or the released
+  entries on the docs changelog page. Change what it is generated from.
+- Load the `figma:figma-use` skill before the first `use_figma` call.
+- Joseph, Anna, Esther and Sarah each change only what their persona in `plugins/cornerstone-dev/agents/` owns, and
+  hand the rest to its owner.
+- A pull request that changes how a component looks or behaves gives the reviewer something to try before it merges: a
+  Storybook story once Storybook exists, and until then a page built from the branch.
 
 ## Changeset Rules
 
-Every PR that touches the token API needs a changeset:
+Every pull request takes a changeset with a real bump and a real description, tooling changes included. Never use
+`--empty`. Only Dependabot and lockfile-only pull requests take none, unless one moves a published package's
+`dependencies` or `peerDependencies` range. CI checks this and the format, and says what to fix.
 
-- **major** — removing or renaming a `_sys` or `_cmp` token
-- **minor** — adding a new token, mode, or component
-- **patch** — changing a value (color tweak, alias retarget that keeps the public name)
+Pick the bump by what changes for someone who installs the package:
 
-PRs that only change scripts/tooling with no token API impact still take a real bump and a real
-description — never `npx changeset add --empty`.
+- **major**: a breaking change, from 1.0 on. That means removing or renaming a `_sys` or `_cmp` token, or part of a
+  stable component's public API.
+- **minor**: a new token, mode or component. Before 1.0, a breaking change is also a minor, and its changeset starts
+  with `Breaking:`.
+- **patch**: everything else, such as a value change that keeps its name.
 
-Two kinds of PR take no changeset at all: Dependabot PRs (a `dependabot/` branch) and lockfile-only PRs,
-whose diff changes `package-lock.json` and nothing else.
-Neither changes what a consumer installs. The test is that last point: a Dependabot PR that moves a
-`dependencies` or `peerDependencies` range in `packages/components/package.json` or
-`packages/tokens/package.json` does change it, so it takes a patch changeset (`Changed: …`) pushed to its
-branch before merge. A `devDependencies` bump never does.
+Start the description with one category: `Fixed:`, `Added:`, `Changed:`, `Removed:`, `Breaking:` or `Deprecated:`. The
+release sorts entries by it, so a pull request that adds and fixes takes two changesets. Keep it to a line or two on
+what changed, because it is copied into every changelog.
 
-CI's `Changeset present` job runs `packages/build-tools/changeset-gate.js`, which checks what a script
-can and has a test for each check: that the pull request adds a changeset changesets can read, naming a
-workspace package with a patch, minor or major bump, that its description starts with one category and runs to
-75 words at most, and the two exceptions above with the moved-range rule. Whether the bump level and the
-package are the right ones is still the reviewer's call.
+The reasoning goes in the pull request description, which each changelog entry links to. A reviewer should be able to
+judge the change from it without opening the diff: what moved, what was considered and rejected, and what was verified.
 
-**Keep the description to the change, not the reasoning behind it.** A changeset body is copied verbatim
-into `CHANGELOG.md`, which npm, GitHub and the docs changelog all render, so an essay here is an essay on
-three surfaces. A line or two, or a short bullet list; the rationale belongs in the PR description, which
-every changelog entry links to.
-
-**The pull request description carries the reasoning, and enough of it to stand alone.** A reviewer should
-be able to judge the change without opening the diff: what moved, what was considered and rejected, and what
-was verified. Every changelog entry links to its pull request, so this is also where a reader lands when the
-one-line summary is not enough — the two are a pair, and the brevity above only works because the depth is
-here.
-
-**Lead the summary with its category** — `Fixed:`, `Added:`, `Changed:`, `Removed:`, `Breaking:` or
-`Deprecated:`, the set `packages/build-tools/changelog-categories.js` defines. A changeset records the bump it
-causes, and a bump level is not a category: `patch` covers a bug fix, a chore and a tooling tweak alike. The
-prefix is what sorts the release: `npm run version` runs `packages/build-tools/sort-changelog.js` after
-`changeset version`, which files each entry under a `### Fixed`-style heading and drops the prefix the
-heading now states, so the release PR, GitHub, npm and the docs changelog all read by category. A pull
-request that adds and fixes takes two changesets, since an entry is filed under one heading.
-
-Both packages release through changesets; `.changeset/config.json` ignores neither. The documentation
-site is not published, but its pages are compiled into the agent skills the component library ships, so a
-change under `packages/docs/src/content/docs/` changes `@cruglobal/cornerstone-components`' output and
-takes a bump like any other.
+The docs site is not published, but its pages are compiled into the agent skills the component library ships. A change
+under `packages/docs/src/content/docs/` takes a bump on `@cruglobal/cornerstone-components`.
 
 ## Release Flow
 
-Merging to `main` triggers `release.yml`. `changesets/action` will:
+A merge to `main` opens or updates the **"chore: version packages"** pull request. Merging that one publishes to npm, so
+it is Cornerstone's deploy, and a maintainer does it by hand: approve the CI run for its current head commit, wait for
+`CI gate`, approve the pull request, merge. Every merge to `main` holds a new run and dismisses the approval, so do all
+four right before publishing. Never automate them.
 
-1. While changesets are pending → open/update a **"chore: version packages"** PR
-2. When that PR is merged → publish to npm with provenance via npm Trusted Publishing (no `NPM_TOKEN` needed; `id-token: write` permission is already configured)
+Only `release.yml` publishes. An agent never runs `npm publish`, `changeset publish` or `npm run release`;
+`npm publish --dry-run` is fine. A package's first version is the one exception, and a maintainer publishes it:
+`.claude/rules/release-publishing.md`.
 
-Merging the release PR is Cornerstone's deploy, and a maintainer does it by hand. The bot's pushes leave
-that PR's CI run waiting for approval, so: approve the run for the PR's current head commit ("Approve and
-run workflows" on the PR), wait for `CI gate`, approve the PR, merge. Every merge to `main` re-pushes the
-PR, which holds a new run and dismisses the earlier approval, so do all four steps right before
-publishing. Never automate them.
+## Where things live
 
-After a package's first version, only `release.yml` publishes to npm. An agent never runs `npm publish`,
-`changeset publish` or `npm run release`; `npm publish --dry-run` is fine.
-
-Why a first publish is done by hand, where provenance is declared (and why not in a root `.npmrc`), and why
-`prepublishOnly` only builds: `.claude/rules/release-publishing.md`, which loads when release config is touched.
-
-## Documentation Site
-
-`packages/docs` is an Astro/Starlight site published to GitHub Pages at
-https://cruglobal.github.io/cornerstone-design-system/ by `.github/workflows/pages.yml`, which runs on
-push to `main`. Pages is configured in Terraform (`cru-terraform`, `github/CruGlobal/repos/cornerstone-design-system`)
-with `build_type = "workflow"` — not a branch source, which would run Jekyll and drop Astro's `_astro/`
-directory.
-
-Every documentation URL derives from `packages/components/package.json`'s `homepage`, by way of
-`packages/build-tools/site-url.js`. Change it there, nowhere else. Treat a typed address as unchecked:
-`packages/components/scripts/check-docs-url.js` runs in that package's `npm run verify` and checks only what
-its rules and its `globbySync` call name.
-
-## Agent skills
-
-Paths in this section are relative to the repo root, not `packages/tokens`.
-
-### Persona names on GitHub
-
-Write a persona's plain name (Esther, Joseph, Sarah, Anna, Daniel) in pull requests, issues, comments and commit
-messages, never with an `@`: strangers own those handles, and a mention notifies them for good. In a local session
-a hook (`packages/build-tools/mention-guard.js`) refuses one it can see.
-
-### Specialists stay in their own files
-
-Joseph, Anna, Esther and Sarah each change only what their persona in `plugins/cornerstone-dev/agents/` owns, and
-hand the rest to its owner. In a local session a hook (`packages/build-tools/specialist-guard.js`) refuses an edit or
-a commit that crosses that line.
-
-### Issue tracker
-
-Decisions and work live in Flightdeck's UI/UX project (`UIUX`), reached through the Flightdeck MCP tools, including
-wayfinder maps and their child tickets. GitHub issues only take reports from outside. See
-`docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five canonical triage roles, each label string equal to its own name. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Multi-context: a root `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per package. Decisions live in
-Flightdeck, and the rule each one sets lives in `docs/standards/` with a link back. See `docs/agents/domain.md`.
-
-### Code review
-
-Review a branch with the `code-review` skill against a fixed point such as `main`. The standards it checks
-against live in `docs/standards/`, one file per area, each saying which paths it applies to. The ast-grep rules
-in `packages/components/ast-grep/` run in that package's `npm run lint`, locally and in CI, so a review leaves
-what they catch to them.
+- **Work and decisions**: Flightdeck's UI/UX project (`UIUX`), through the Flightdeck MCP tools. GitHub issues only take
+  reports from outside. See `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
+- **Terms**: `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per package. See `docs/agents/domain.md`.
+- **Standards**: `docs/standards/`, one file per area, each saying which paths it applies to and linking the decision
+  behind a rule. Review a branch against them with the `code-review` skill, from a fixed point such as `main`.
 
 ## Who approves and merges
 
-Paths in this section are relative to the repo root. A maintainer is anyone with write access.
-
-Who did the work decides who approves the pull request. Each work item in Flightdeck (`UIUX`) carries one tier
-label, set by a person during planning: `agent-alone` (an agent runs it end to end), `agent-builds` (an agent
-builds it while a named person shapes it) or `human-leads` (only a person takes it). `agent-paired` counts as
-`agent-builds`. An agent opens pull requests under the GitHub account of the person running it, so GitHub cannot
-tell an agent's pull request from that person's own; the `needs-human-approval` label is the marker.
-agent-review's approve action (`approval.cjs` in CruGlobal/agent-review, called by
-`.github/workflows/agent-review-approve.yml`) will not approve while a person's copy of that label is on the
-pull request, and never removes it.
+A maintainer is anyone with write access. Who did the work decides who approves the pull request. Each Flightdeck work
+item carries one tier label, set by a person during planning: `agent-alone` (an agent runs it end to end),
+`agent-builds`, also written `agent-paired` (an agent builds it while a named person shapes it), or `human-leads` (only a
+person takes it). An agent's pull requests come from the account of the person running it, so GitHub cannot tell them
+apart. The `needs-human-approval` label is what marks one a person has to approve.
 
 - **An agent's pull request**, for `agent-alone` or `agent-builds` work: the agent runs `/agent-review:review`
   and posts the report. Once `CI gate` has passed (`gh pr checks <n> --watch`), the report is clean and the bot
@@ -180,28 +106,13 @@ pull request, and never removes it.
   `gh pr merge <n> --auto --merge`. If the repo refuses auto-merge, it leaves the merge to a maintainer. Never
   `--admin` or any other bypass.
 - **A contributor's own pull request**, with no agent (`human-leads` work): add `needs-human-approval` when
-  opening it. agent-review still reviews it, but the bot will not approve it. Another maintainer approves it
-  before it merges, since GitHub never lets an author approve their own pull request; only a maintainer with
-  bypass rights may merge without that.
-- **Any pull request carrying `needs-human-approval`**, whoever added it (a contributor, an agent, or agent-review
-  for the paths `human_approval` lists in `.claude/review/config.yml`, which keep an agent from changing its own
-  instructions or guardrails and merging the change): a maintainer approves and merges it; an agent never does.
-  Adding the label does not withdraw an approval the bot already gave, so if auto-merge is on, also run
-  `gh pr merge <n> --disable-auto`.
-- **The release pull request** is the deploy (Release Flow). A maintainer approves its CI run, approves it and
-  merges it; an agent never does.
+  opening it. Another maintainer approves it before it merges; only a maintainer with bypass rights may merge without
+  that.
+- **Any pull request carrying `needs-human-approval`**, whoever added it: a maintainer approves and merges it; an agent
+  never does. agent-review adds it for the paths `human_approval` lists in `.claude/review/config.yml`, so an agent
+  cannot change its own instructions or guardrails and merge the change. The label does not withdraw an approval the bot
+  already gave, so if auto-merge is on, also run `gh pr merge <n> --disable-auto`.
+- **The release pull request**: a maintainer approves its CI run, approves it and merges it; an agent never does.
 
-`.claude/settings.json` backs up part of this in a local Claude Code session started at the repo root: deny rules,
-and a hook (`packages/build-tools/merge-guard.js`) that looks up the pull request. Run a merge or an approval as a
-plain command by itself, or the hook refuses it. It does not check `CI gate` or the report, so a command it lets
-through is not permission. A cloud thread runs neither.
-
-Commits carry no Claude attribution: no `Co-Authored-By: Claude` line.
-
-Never push to a branch after its pull request merges: start a new one from `origin/main`.
-
-Never edit a generated file by hand: `packages/components/src/react/`, a package's `CHANGELOG.md`, or the released
-entries on the docs changelog page. Change what it is generated from.
-
-Load the `figma:figma-use` skill before the first `use_figma` call. In a local session, a hook
-(`packages/build-tools/workspace-guard.js`) checks these three as well.
+Run a merge or an approval as a plain command by itself, or a local hook refuses it. The hook does not check `CI gate` or
+the report, so a command it lets through is not permission.
