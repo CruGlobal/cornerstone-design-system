@@ -72,10 +72,12 @@ documentation job after it builds the library, and can be run standalone for fas
 - **Wrong attribute citations** in the skills' Markdown sources. An attribute cited as `<cs-tag attr>` or `<cs-tag attr="value">` must be a real attribute per the CEM, and its value must be a declared one when the CEM type is a union of only quoted values. Universal attributes and the `CSS_ONLY_ATTRS` allowlist are skipped. Caught the case where `<cs-tag removable>` should have been `<cs-tag with-remove>`
 - **Drift in `<cs-page>`'s API tables** in `layouts-page.md` — every slot, attribute, and CSS custom property cited under `### Slots`, `### Attributes`, and `### CSS custom properties` must exist in `<cs-page>`'s CEM declaration or, for an attribute, in `CSS_ONLY_ATTRS`
 - **Broken relative markdown links** between skill files
-- **Absolute links into the docs site that name no page**, in the sources only. Each one must match a page under
-  `packages/docs/src/content/docs/` or a file under `packages/docs/public/`. It is checked offline,
-  against the source, so it also fails two kinds of good link: a route under `packages/docs/src/pages/`,
-  and a generated file under `/dist/`, such as `llms.txt`
+- **Absolute links into the docs site that name no page**, in the sources, the built skills and `llms.txt`. A broken
+  one in generated text comes from the docs page or JSDoc it was built from, or from `agent-skill.js` or `llms.js`.
+  Each one must match a page under `packages/docs/src/content/docs/` or a file under `packages/docs/public/`. It is
+  checked offline, against the source, so it also fails three kinds of link that work: a route under
+  `packages/docs/src/pages/`, a generated file under `/dist/`, such as `llms.txt`, and a redirect in `astro.config.mjs`,
+  such as `/resources/llms`. Link a redirect's target instead
 
 If the verifier fails after a library change, fix the citation (or the library) before merging.
 
