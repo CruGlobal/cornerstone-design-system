@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { loadComponents } from '@cruglobal/cornerstone-build-tools/component-api.js';
 import { DOCS_BASE_PATH } from '@cruglobal/cornerstone-build-tools/site-url.js';
 import matter from 'gray-matter';
@@ -536,6 +537,114 @@ describe('required sections', () => {
     }
 
     assert.ok(roots[1].entries.size >= 3, 'the three seed entries are read');
+  });
+});
+
+describe('empty sections', () => {
+  const callout = () => fence('<cs-callout></cs-callout>');
+  /** `required()` with the body of one section swapped for `body`. */
+  const withBody = (title, body) => {
+    const children = required();
+    const at = children.findIndex((node) => node.type === 'heading' && node.children[0].value === title);
+    children.splice(at + 1, 1, ...body);
+    return [callout(), ...children];
+  };
+  const parsed = (markdown) => fromMarkdown(markdown).children;
+
+  for (const title of ['When to use', 'When not to use', 'Why it works', 'Rules']) {
+    it(`fails on an empty "${title}", naming the entry and the section, and passes once filled`, () => {
+      assert.throws(() => shell('patterns/stable', withBody(title, [])), {
+        message: new RegExp(`^inspiration/patterns/stable\\.md: nothing written under "${title}"\\.`),
+      });
+      assert.doesNotThrow(() => shell('patterns/stable', withBody(title, [paragraph('Filled.')])));
+    });
+  }
+
+  it('names every empty section at once', () => {
+    const children = [callout(), ...required().filter((node) => node.type === 'heading')];
+
+    assert.throws(
+      () => shell('patterns/stable', children),
+      /nothing written under "When to use", "When not to use", "Why it works" and "Rules"/,
+    );
+  });
+
+  it('does not count a comment, a subheading, a code block, a divider or an empty list item', () => {
+    for (const markdown of ['<!-- TODO -->', '### A heading', '```js\nconst a = 1;\n```', '---', '-']) {
+      assert.throws(
+        () => shell('patterns/stable', withBody('Rules', parsed(markdown))),
+        /nothing written under "Rules"/,
+        markdown,
+      );
+    }
+  });
+
+  it('counts a list item, a quote and words under a subheading', () => {
+    for (const markdown of ['- A rule', '> A rule.', '### Group\n\nA rule.', '- `cs-input`']) {
+      assert.doesNotThrow(() => shell('patterns/stable', withBody('Rules', parsed(markdown))), markdown);
+    }
+  });
+});
+
+describe('States headings', () => {
+  const states = (...body) => [...required(), heading(2, 'States'), ...body];
+  const state = (label) => [heading(3, label), paragraph('When it shows.')];
+
+  it('fails on a State with no heading, naming the entry and the State, and passes once added', () => {
+    for (const body of [[], [paragraph('An intro.')], [heading(4, 'Just saved'), paragraph('Too deep.')]]) {
+      assert.throws(
+        () => shell('screens/overview', states(...body)),
+        /^Error: inspiration\/screens\/overview\.md: "States" has no "### Just saved" heading\./,
+      );
+    }
+
+    assert.doesNotThrow(() => shell('screens/overview', states(...state('Just saved'))));
+  });
+
+  it('fails on a heading that matches no State, naming it', () => {
+    assert.throws(
+      () => shell('screens/overview', states(...state('Just saved'), ...state('Default'))),
+      /"### Default" under "States" matches no State in `states:`/,
+    );
+  });
+
+  it('matches the label exactly, so a different case is both missing and extra', () => {
+    assert.throws(
+      () => shell('screens/overview', states(...state('just saved'))),
+      /no "### Just saved" heading.*"### just saved" under "States" matches no State/,
+    );
+  });
+
+  it('fails on a State headed twice', () => {
+    assert.throws(
+      () => shell('screens/overview', states(...state('Just saved'), ...state('Just saved'))),
+      /"### Just saved" appears twice under "States"/,
+    );
+  });
+
+  it('fails on a State heading with nothing under it, naming the State', () => {
+    assert.throws(
+      () => shell('screens/overview', states(paragraph('An intro.'), heading(3, 'Just saved'))),
+      /nothing written under "### Just saved" in "States"/,
+    );
+  });
+
+  // Astro curls quotes and joins dots in the page's headings before this plugin runs, but not in front matter.
+  it("matches a label with quotes and dots after Astro's own markdown has changed them in the heading", async () => {
+    const entries = load({
+      'inspiration/screens/s.md': screenMd(`title: S\ndraft: true\nstates:\n  failed: 'Can''t save -- "it"...'`),
+      'screens/s.html': stateFile('<cs-callout>x</cs-callout>'),
+      'screens/s.failed.html': stateFile('<cs-callout>x</cs-callout>'),
+    });
+    let seen;
+    const check = () => (tree) => {
+      seen = tree.children.at(-2).children[0].value;
+      buildShell(entries.get('screens/s'), tree.children);
+    };
+    const processor = await createMarkdownProcessor({ remarkPlugins: [check], syntaxHighlight: false });
+
+    await processor.render(`${SECTIONS_MD}\n## States\n\n### Can't save -- "it"...\n\nWhen it fails.\n`);
+    assert.equal(seen, 'Can\u2019t save \u2014 \u201Cit\u201D\u2026', 'the heading really was changed');
   });
 });
 

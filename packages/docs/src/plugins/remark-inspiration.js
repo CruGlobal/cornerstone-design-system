@@ -38,7 +38,8 @@ import { previews } from './inspiration-previews.js';
  * does not know fails the build rather than vanishing from the page, because a section the shell cannot
  * place is a section a reader would never see. A required section that is missing fails it too, for the
  * same reason in reverse: the tab row is the same on every entry of a tier (#148), so a missing section
- * would otherwise take its tab with it and nothing would say so.
+ * would otherwise take its tab with it and nothing would say so. So does a required section with nothing
+ * written in it, and a States section whose `###` headings are not the labels in `states:` (#145).
  *
  * **Why the in-panel headings are raw HTML.** Starlight builds the table of contents from the page's
  * markdown headings. Every section here now sits in a tab, so a contents link to one would scroll to a
@@ -156,6 +157,66 @@ export function buildShell(entry, children, { contentDir = defaultPaths.contentD
   return [...headerNodes(entry), ...tabNodes(entry, sections), ...previews[entry.tier]({ entry, examples, html })];
 }
 
+/** Node types that hold no sentence of their own: a heading over nothing, a code block, a comment. */
+const NOT_PROSE = new Set(['heading', 'code', 'html', 'definition', 'footnoteDefinition']);
+
+/** Whether a node holds any words a reader would read, in a paragraph, a list item, a quote or a table. */
+const hasProse = (node) =>
+  !NOT_PROSE.has(node.type) && (Boolean(node.value?.trim()) || (node.children ?? []).some(hasProse));
+
+/**
+ * A heading or label with plain quotes, dots and dashes. Astro's smartypants curls them in the page's headings
+ * before this plugin runs and leaves front matter alone, so `Can't save` would otherwise never match itself.
+ */
+const plain = (value) =>
+  value
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2014/g, '--')
+    .trim();
+
+/**
+ * Fails a States section that does not have one `###` heading, with something under it, for each State in
+ * `states:`. The default State is not listed there, so it gets no heading.
+ */
+function checkStates(entry, nodes) {
+  const labels = Object.values(entry.states).map((label) => plain(String(label)));
+  const headed = [];
+
+  for (const node of nodes) {
+    if (node.type === 'heading' && node.depth === 3) {
+      headed.push({ label: plain(text(node)), written: false });
+    } else if (headed.length > 0 && hasProse(node)) {
+      headed.at(-1).written = true;
+    }
+  }
+
+  const seen = new Set();
+  const problems = labels
+    .filter((label) => !headed.some((state) => state.label === label))
+    .map((label) => `"States" has no "### ${label}" heading`);
+
+  for (const { label, written } of headed) {
+    if (!labels.includes(label)) {
+      problems.push(`"### ${label}" under "States" matches no State in \`states:\``);
+    } else if (seen.has(label)) {
+      problems.push(`"### ${label}" appears twice under "States"`);
+    } else if (!written) {
+      problems.push(`nothing written under "### ${label}" in "States"`);
+    }
+
+    seen.add(label);
+  }
+
+  if (problems.length > 0) {
+    throw new Error(
+      `${entry.where}: ${problems.join('; ')}. ` +
+        'Each State in `states:` has one `###` heading that matches its label exactly, and a line under it.',
+    );
+  }
+}
+
 /**
  * Cuts the page at its `##` headings into one node list per known section, and checks that the lead holds
  * nothing but a Pattern's example (see `exampleFences`) and comments.
@@ -214,6 +275,19 @@ function splitSections(entry, children) {
         `Every entry has When to use, When not to use, Why it works and Rules, and a Screen with \`states:\` has States, ` +
         'so the tab row is the same on every page.',
     );
+  }
+
+  const empty = REQUIRED.filter((key) => !sections[key].some(hasProse));
+
+  if (empty.length > 0) {
+    throw new Error(
+      `${entry.where}: nothing written under ${listOf(empty.map((key) => `"${headingFor(key)}"`))}. ` +
+        'Write at least one sentence or list item in each.',
+    );
+  }
+
+  if (sections.states) {
+    checkStates(entry, sections.states);
   }
 
   return sections;
