@@ -3,6 +3,9 @@ valid:
   - 'class A { private handleClick(event: MouseEvent) {} }'
   - 'class A { connectedCallback() { super.connectedCallback(); } }'
   - 'class A { on() {} }'
+  - 'class A { private handleClick = () => {}; }'
+  - 'class A { onOffLabel = "x"; }'
 invalid:
   - 'class A { private onClick(event: MouseEvent) {} }'
   - 'class A { onSlotChange() {} }'
+  - 'class A { private onClick = (event: MouseEvent) => {}; }'

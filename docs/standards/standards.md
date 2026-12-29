@@ -86,12 +86,12 @@ between groups; `no-console` (warn and error allowed); `eqeqeq` with `null: igno
 relative import missing its `.js` extension.
 
 `npm run lint` in `packages/components` also runs the six ast-grep rules in `ast-grep/rules/`
-(`sgconfig.yml`), after `ast-grep test` checks each against `ast-grep/rule-tests/`. Three are errors that
-fail the run, so do not re-flag them: `no-direct-litelement`, `no-focused-tests` and
-`no-foreign-token-vocabulary`. Three only print, so a hit on an added line is still a finding:
-`no-static-styles` (warning), `handler-naming` and `no-raw-hex-in-component-styles` (info). The CSS rules
-see only a `css` template with no `${}` or escape in it, so they skip `icon.styles.ts` and
-`spinner.styles.ts`.
+(`sgconfig.yml`), after `ast-grep test` checks each against `ast-grep/rule-tests/`. All six are errors that
+fail the run, so do not re-flag them: `no-direct-litelement`, `no-static-styles`, `handler-naming`,
+`no-focused-tests`, `no-foreign-token-vocabulary` and `no-raw-hex-in-component-styles`. An added
+`ast-grep-ignore` comment is a finding unless the comment above it says why. The CSS rules see only a `css`
+template with no `${}` or escape in it, so they skip `icon.styles.ts` and `spinner.styles.ts`, and the hex rule
+does not see `rgb()` or a named colour.
 
 ### **Components**
 

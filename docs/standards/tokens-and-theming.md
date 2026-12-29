@@ -19,9 +19,8 @@ carrying `_ref`, `_sys`, `_cmp`, `$value`, `--cs-color-`, `--cs-font-size`, `--c
 
 **The token package (`packages/tokens`)**
 
-- `npm run validate` enforces: `_sys` aliases `_ref` only; `_cmp` aliases `_sys` only (`_cmp`→`_ref` warns,
-  `_cmp`→`_cmp` errors); raw colour literals only in `_ref`. Do not re-flag what it checks. Review what it
-  cannot: *which* alias was chosen (does this `_cmp` describe what the component does, or what the brand
+- `npm run validate` enforces: `_sys` aliases `_ref` only; `_cmp` aliases `_sys` only; raw colour literals
+  only in `_ref`. Do not re-flag what it checks. Review what it cannot: *which* alias was chosen (does this `_cmp` describe what the component does, or what the brand
   looks like), and whether the four `sys/<brand>-<mode>.json` files agree where they should.
 - Bump levels: removing or renaming a `_sys` or `_cmp` token is **major**; adding a token, mode or
   component is minor; retargeting an alias that keeps the name is patch. The package is 0.x and `CLAUDE.md`

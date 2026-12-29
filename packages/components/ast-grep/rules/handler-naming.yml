@@ -1,6 +1,6 @@
 id: handler-naming
 language: TypeScript
-severity: info
+severity: error
 message: Event handlers are named `handle<Subject>`, not `on<Subject>`.
 note: >-
   House convention from packages/components/CLAUDE.md: `handleInput`, `handleClearClick`. `on*` reads
@@ -8,7 +8,12 @@ note: >-
 files:
   - 'src/components/**/*.ts'
 rule:
-  kind: method_definition
   has:
     field: name
     regex: '^on[A-Z]'
+  any:
+    - kind: method_definition
+    - kind: public_field_definition
+      has:
+        field: value
+        kind: arrow_function
