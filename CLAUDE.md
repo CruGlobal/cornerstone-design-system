@@ -131,6 +131,12 @@ Write a persona's plain name (Esther, Joseph, Sarah, Anna, Daniel) in pull reque
 messages, never with an `@`: strangers own those handles, and a mention notifies them for good. In a local session
 a hook (`packages/build-tools/mention-guard.js`) refuses one it can see.
 
+### Specialists stay in their own files
+
+Joseph, Anna, Esther and Sarah each change only what their persona in `plugins/cornerstone-dev/agents/` owns, and
+hand the rest to its owner. In a local session a hook (`packages/build-tools/specialist-guard.js`) refuses an edit or
+a commit that crosses that line.
+
 ### Issue tracker
 
 Decisions and work live in Flightdeck's UI/UX project (`UIUX`), reached through the Flightdeck MCP tools, including
