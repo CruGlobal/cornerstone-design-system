@@ -12,37 +12,44 @@ import type CsButton from '../button/button.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
 
-let lateTriggerCount = 0;
-
 /**
- * A `cs-*` trigger nothing has defined yet, so a dropdown that finds it waits for its definition. Unique, since a
- * retried test runs in the same registry. `define()` gives it an ARIA contract that records the states it is given.
+ * Holds back the next `whenDefined('cs-button')`, so a dropdown that finds a new `<cs-button>` trigger waits for it as
+ * it would for one that is not defined yet. Every later call goes through. `define()` ends the wait.
  */
-function lateTrigger() {
-  lateTriggerCount++;
-  const tagName = `cs-dropdown-late-trigger-${lateTriggerCount}`;
-  const element = document.createElement(tagName) as HTMLElement & { states?: Map<string, string | null> };
+function holdButtonDefinition() {
+  const whenDefined = customElements.whenDefined.bind(customElements);
+  let define!: () => void;
+  const held = new Promise<CustomElementConstructor>((resolve) => {
+    define = () => resolve(customElements.get('cs-button')!);
+  });
+  let holding = true;
+  const stub = sinon.stub(customElements, 'whenDefined').callsFake((name) => {
+    if (holding && name === 'cs-button') {
+      holding = false;
+      return held;
+    }
+
+    return whenDefined(name);
+  });
+
+  const element = document.createElement('cs-button');
   element.slot = 'trigger';
   element.textContent = 'Later';
 
-  return {
-    element,
-    define(withContract: boolean) {
-      customElements.define(
-        tagName,
-        withContract
-          ? class extends HTMLElement {
-              states = new Map<string, string | null>();
-              addAriaRelation() {}
-              removeAriaRelation() {}
-              setAriaState(state: string, value: string | null) {
-                this.states.set(state, value);
-              }
-            }
-          : class extends HTMLElement {},
-      );
-    },
-  };
+  return { element, define, restore: () => stub.restore() };
+}
+
+/** Runs `action` with `console.warn` stubbed and returns the trigger warnings it logged. */
+async function triggerWarnings(action: () => Promise<unknown>) {
+  const warn = sinon.stub(console, 'warn');
+
+  try {
+    await action();
+    await aTimeout(0);
+    return warn.getCalls().filter((call) => String(call.args[0]).includes('trigger of a <cs-dropdown>'));
+  } finally {
+    warn.restore();
+  }
 }
 
 describe('<cs-dropdown>', () => {
@@ -186,19 +193,24 @@ describe('<cs-dropdown>', () => {
             </div>
           `);
           const dropdown = el.querySelector<CsDropdown>('cs-dropdown')!;
-          const late = lateTrigger();
+          const late = holdButtonDefinition();
 
-          // The dropdown finds the trigger and waits for its definition, which arrives after it has left.
-          dropdown.prepend(late.element);
-          await nextFrame();
-          el.append(late.element);
-          await nextFrame();
-          late.define(true);
-          await nextFrame();
-          await nextFrame();
+          try {
+            // The dropdown finds the trigger and waits for its definition, which arrives after it has left.
+            dropdown.prepend(late.element);
+            await nextFrame();
+            el.append(late.element);
+            await nextFrame();
+            late.define();
+            await nextFrame();
+            await late.element.updateComplete;
 
-          expect([...late.element.states!.entries()]).to.be.empty;
-          expect(late.element.hasAttribute('aria-haspopup')).to.be.false;
+            const roleElement = late.element.shadowRoot!.querySelector('[part~="button"]')!;
+            expect(roleElement.hasAttribute('aria-haspopup')).to.be.false;
+            expect(roleElement.hasAttribute('aria-expanded')).to.be.false;
+          } finally {
+            late.restore();
+          }
         });
 
         it('should leave popup state on a cs-button that moved to another dropdown', async () => {
@@ -221,19 +233,26 @@ describe('<cs-dropdown>', () => {
 
           // The first dropdown is still waiting on its next trigger's definition when the button moves on. A dropdown
           // that took its state back from the button only after that wait would clear what the second one gave it.
-          const late = lateTrigger();
-          first.prepend(late.element);
-          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
-          second.prepend(trigger);
-          await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
-          late.define(false);
-          await waitUntil(() => late.element.getAttribute('aria-haspopup') === 'menu');
+          const late = holdButtonDefinition();
+          try {
+            first.prepend(late.element);
+            await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+            second.prepend(trigger);
+            await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
+            late.define();
+            await waitUntil(
+              () =>
+                late.element.shadowRoot!.querySelector('[part~="button"]')!.getAttribute('aria-haspopup') === 'menu',
+            );
 
-          trigger.requestUpdate();
-          await trigger.updateComplete;
-          expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
-          expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
-          expect(await axNodeInTree('#trigger [part~="button"]')).to.include({ haspopup: 'menu' });
+            trigger.requestUpdate();
+            await trigger.updateComplete;
+            expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
+            expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+            expect(await axNodeInTree('#trigger [part~="button"]')).to.include({ haspopup: 'menu' });
+          } finally {
+            late.restore();
+          }
         });
 
         it('should take its popup state back from a cs-button replaced by a trigger that is never defined', async () => {
@@ -251,10 +270,15 @@ describe('<cs-dropdown>', () => {
           await waitUntil(() => roleElement().getAttribute('aria-haspopup') === 'menu');
 
           // A dropdown that waited for the new trigger's definition before releasing the button would wait forever.
-          dropdown.prepend(lateTrigger().element);
-          el.append(trigger);
-          await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
-          expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+          const late = holdButtonDefinition();
+          try {
+            dropdown.prepend(late.element);
+            el.append(trigger);
+            await waitUntil(() => !roleElement().hasAttribute('aria-haspopup'));
+            expect(roleElement().hasAttribute('aria-expanded')).to.be.false;
+          } finally {
+            late.restore();
+          }
         });
 
         it('should leave the trigger of a nested dropdown to that dropdown', async () => {
@@ -286,6 +310,108 @@ describe('<cs-dropdown>', () => {
           await trigger.updateComplete;
           expect(roleElement().getAttribute('aria-haspopup')).to.equal('menu');
           expect(roleElement().getAttribute('aria-expanded')).to.equal('false');
+        });
+
+        it('should warn once about a trigger that is not a button, and put no popup state on it', async () => {
+          let el!: CsDropdown;
+          let trigger!: HTMLElement;
+
+          const warnings = await triggerWarnings(async () => {
+            el = await fixture<CsDropdown>(html`
+              <cs-dropdown>
+                <cs-avatar slot="trigger" label="Account"></cs-avatar>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            `);
+            trigger = el.querySelector<HTMLElement>('cs-avatar')!;
+
+            // Opening, closing and a slot change each sync the ARIA again.
+            const shown = oneEvent(el, 'cs-after-show');
+            trigger.click();
+            await shown;
+            const hidden = oneEvent(el, 'cs-after-hide');
+            el.open = false;
+            await hidden;
+            const second = document.createElement('span');
+            second.slot = 'trigger';
+            el.append(second);
+            await nextFrame();
+          });
+
+          expect(warnings.length).to.equal(1);
+          expect(warnings[0].args[0]).to.include('not a <cs-avatar>').and.include('<cs-button slot="trigger">');
+          expect(warnings[0].args[1] === trigger).to.be.true;
+          expect(warnings[0].args[2] === el).to.be.true;
+          for (const attribute of ['aria-haspopup', 'aria-expanded', 'id']) {
+            expect(trigger.hasAttribute(attribute), attribute).to.be.false;
+          }
+        });
+
+        it('should put no popup state inside a cs-* trigger that is not a cs-button', async () => {
+          let el!: CsDropdown;
+
+          const warnings = await triggerWarnings(async () => {
+            el = await fixture<CsDropdown>(html`
+              <cs-dropdown>
+                <cs-input slot="trigger" label="Search"></cs-input>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            `);
+          });
+          const trigger = el.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('cs-input')!;
+          await trigger.updateComplete;
+          const roleElement = trigger.shadowRoot!.querySelector('input')!;
+
+          expect(warnings.length).to.equal(1);
+          expect(roleElement.hasAttribute('aria-haspopup')).to.be.false;
+          expect(roleElement.hasAttribute('aria-expanded')).to.be.false;
+        });
+
+        it('should warn about each new trigger that is not a button', async () => {
+          const el = await fixture<CsDropdown>(html`
+            <cs-dropdown>
+              <cs-button slot="trigger">Actions</cs-button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+          `);
+          const first = document.createElement('span');
+          const second = document.createElement('div');
+          first.slot = second.slot = 'trigger';
+
+          const warnings = await triggerWarnings(async () => {
+            el.querySelector('cs-button')!.replaceWith(first);
+            await nextFrame();
+            first.replaceWith(second);
+            await nextFrame();
+            second.replaceWith(first);
+            await nextFrame();
+          });
+
+          expect(warnings.map((call) => call.args[1] === first)).to.deep.equal([true, false]);
+        });
+
+        it('should not warn about a button trigger, and put popup state on a native one', async () => {
+          let el!: HTMLDivElement;
+
+          const warnings = await triggerWarnings(async () => {
+            el = await fixture<HTMLDivElement>(html`
+              <div>
+                <cs-dropdown>
+                  <cs-button slot="trigger">Actions</cs-button>
+                  <cs-dropdown-item>One</cs-dropdown-item>
+                </cs-dropdown>
+                <cs-dropdown>
+                  <button slot="trigger">Menu</button>
+                  <cs-dropdown-item>One</cs-dropdown-item>
+                </cs-dropdown>
+              </div>
+            `);
+          });
+          const trigger = el.querySelector('button')!;
+
+          expect(warnings.length).to.equal(0);
+          expect(trigger.getAttribute('aria-haspopup')).to.equal('menu');
+          expect(trigger.getAttribute('aria-expanded')).to.equal('false');
         });
 
         it('should have role="menu" on the menu container', async () => {
