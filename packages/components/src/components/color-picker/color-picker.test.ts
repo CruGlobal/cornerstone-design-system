@@ -134,15 +134,21 @@ describe('<cs-color-picker>', () => {
 
       describe('closing and reopening mid-change', () => {
         it('should stay shown when reopened during the hide animation', async () => {
-          const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker style="--cs-show-duration: 400ms; --cs-hide-duration: 400ms"></cs-color-picker>`,
+          );
           const afterHideSpy = sinon.spy();
           await el.show();
+          // Both classes use the same keyframes, so the hide would count as the finished show. `getAnimations()` applies
+          // pending styles, which ends the show first.
+          expect(el.popup.popup.getAnimations().length).to.equal(0);
           el.addEventListener('cs-after-hide', afterHideSpy);
 
           // Start closing, then reopen before the hide animation ends.
           el.open = false;
           await el.updateComplete;
           expect(el.popup.popup.classList.contains('hide-with-scale')).to.be.true;
+          expect(el.popup.popup.getAnimations().length).to.be.greaterThan(0);
           const afterShow = oneEvent(el, 'cs-after-show');
           el.open = true;
           await afterShow;
@@ -154,7 +160,10 @@ describe('<cs-color-picker>', () => {
         });
 
         it('should stay hidden when closed during the show animation', async () => {
-          const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+          // Longer than the 50ms between polls below, so a slow machine cannot miss the class.
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker style="--cs-show-duration: 400ms"></cs-color-picker>`,
+          );
           const afterShowSpy = sinon.spy();
           el.addEventListener('cs-after-show', afterShowSpy);
 
@@ -171,7 +180,9 @@ describe('<cs-color-picker>', () => {
         });
 
         it('should drop a pending validity report when closed during the show animation', async () => {
-          const el = await fixture<CsColorPicker>(html` <cs-color-picker required></cs-color-picker> `);
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker required style="--cs-show-duration: 400ms"></cs-color-picker>`,
+          );
 
           // Opens the panel, to report again once it is shown. The second report is stubbed, so a failure here shows no
           // browser bubble for a later test to click on.
@@ -184,6 +195,8 @@ describe('<cs-color-picker>', () => {
 
           expect(el.open).to.be.false;
           expect(el.base.hidden).to.be.true;
+          // The picker still failed the check, so it keeps its error state.
+          expect(el.customStates.has('user-invalid')).to.be.true;
 
           // Someone opening the picker later did not ask for a report.
           await el.show();
@@ -191,8 +204,17 @@ describe('<cs-color-picker>', () => {
         });
 
         it('should not show the panel when a cs-show listener closes it', async () => {
-          const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="cancelled-show-anchor">Open popover</cs-button>
+              <cs-popover for="cancelled-show-anchor">Popover content</cs-popover>
+              <cs-color-picker></cs-color-picker>
+            </div>
+          `);
+          const popover = wrapper.querySelector<CsPopover>('cs-popover')!;
+          const el = wrapper.querySelector<CsColorPicker>('cs-color-picker')!;
           const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+          await popover.show();
           el.addEventListener('cs-show', () => (el.open = false), { once: true });
 
           el.open = true;
@@ -202,10 +224,52 @@ describe('<cs-color-picker>', () => {
           expect(el.popup.active).to.be.false;
           expect(trigger.getAttribute('aria-expanded')).to.equal('false');
 
+          // Escape goes to the popover, not to the picker that never opened.
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+
           // The next open still works.
           await el.show();
           expect(el.base.hidden).to.be.false;
           expect(el.popup.active).to.be.true;
+        });
+
+        describe('when a cs-hide listener keeps it open', () => {
+          it('should stay shown and expanded', async () => {
+            const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+            const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+            const hideSpy = sinon.spy(() => (el.open = true));
+            await el.show();
+            el.addEventListener('cs-hide', hideSpy, { once: true });
+
+            await sendKeys({ press: 'Escape' });
+            await el.updateComplete;
+
+            expect(hideSpy.callCount).to.equal(1);
+            expect(el.open).to.be.true;
+            expect(el.base.hidden).to.be.false;
+            expect(el.popup.active).to.be.true;
+            expect(trigger.getAttribute('aria-expanded')).to.equal('true');
+          });
+
+          it('should still close on the next Escape', async () => {
+            const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+            const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+            await el.show();
+            el.addEventListener('cs-hide', () => (el.open = true), { once: true });
+            await sendKeys({ press: 'Escape' });
+            await el.updateComplete;
+            expect(el.open).to.be.true;
+
+            const afterHide = oneEvent(el, 'cs-after-hide');
+            await sendKeys({ press: 'Escape' });
+            expect(el.open).to.be.false;
+            await afterHide;
+
+            expect(el.base.hidden).to.be.true;
+            expect(el.popup.active).to.be.false;
+            expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+          });
         });
       });
 

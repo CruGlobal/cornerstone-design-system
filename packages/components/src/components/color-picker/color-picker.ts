@@ -992,6 +992,8 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
       this.show();
 
       if (!this.disabled) {
+        // Closing the panel early drops the second report, so count the interaction here, as the base class does.
+        this.hasInteracted = true;
         // By standards we have to emit a `cs-invalid` event here synchronously.
         this.dispatchEvent(new CsInvalidEvent());
       }
@@ -1177,6 +1179,12 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
     } else {
       // Hide
       this.dispatchEvent(new CustomEvent('cs-hide'));
+
+      // A `cs-hide` listener that sets `open` to true starts no show of its own, so leave the panel and its listeners.
+      if (this.open) {
+        this.updateAccessibleTrigger();
+        return;
+      }
 
       this.removeOpenListeners();
       await animateWithClass(this.popup.popup, 'hide-with-scale');
