@@ -16,29 +16,68 @@ export function unknownTags(text, components) {
     .map((match) => ({ name: match[1], line: lineAt(text, match.index) }));
 }
 
-// An attribute value: quoted, or a framework's `{...}` with up to one level of braces inside it.
-const QUOTED = `"[^"]*"|'[^']*'`;
-const BRACED = `\\{(?:[^{}]|\\{[^{}]*\\})*\\}`;
-/** An opening tag and everything up to its `>`, over as many lines as it takes. */
-const OPENING_TAG = new RegExp(`<cs-([a-z][a-z0-9-]*)(\\s(?:${QUOTED}|${BRACED}|[^"'<>{}])*)>`, 'g');
-/** One attribute. The value is consumed with it, so a word inside a value is never read as a name. */
-const ATTRIBUTE = new RegExp(`([^\\s"'=<>/{}]+)(?:\\s*=\\s*(${QUOTED}|${BRACED}|[^\\s"'=<>{}]+))?`, 'g');
+const TAG_START = /<cs-([a-z][a-z0-9-]*)(?=\s)/g;
+const QUOTED = /"[^"]*"|'[^']*'/y;
+const BRACE_OPEN = /\$?\{/y;
+const NAME = /[^\s"'=<>/{}]+/y;
+const EQUALS = /\s*=\s*/y;
+/** What can hold a brace that does not count: a comment or a string inside a framework's `{...}`. */
+const COMMENT_OR_STRING = /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/y;
+
+/** The text that the sticky `pattern` matches at `index`, or an empty string. */
+function matchAt(pattern, text, index) {
+  pattern.lastIndex = index;
+  return pattern.exec(text)?.[0] ?? '';
+}
+
+/** A framework's `{...}` or `${...}` at `index`, however deep it nests, or an empty string. */
+function bracedAt(text, index) {
+  const open = matchAt(BRACE_OPEN, text, index);
+  if (!open) {
+    return '';
+  }
+  let depth = 1;
+  let end = index + open.length;
+  while (end < text.length && depth > 0) {
+    const skipped = matchAt(COMMENT_OR_STRING, text, end);
+    if (!skipped) {
+      depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0;
+    }
+    end += skipped.length || 1;
+  }
+  return text.slice(index, end);
+}
+
+/** The attributes from `index` up to the tag's `>`. Each value is read with its name, so no word in it is a name. */
+function attributesAt(text, index) {
+  const attributes = [];
+  while (index < text.length && !'<>'.includes(text[index])) {
+    const skipped = bracedAt(text, index) || matchAt(QUOTED, text, index);
+    const name = skipped ? '' : matchAt(NAME, text, index);
+    index += skipped.length || name.length || 1;
+    if (!name) {
+      continue;
+    }
+    const equals = matchAt(EQUALS, text, index);
+    index += equals.length;
+    const quoted = equals && matchAt(QUOTED, text, index);
+    index += equals ? (quoted || bracedAt(text, index) || matchAt(NAME, text, index)).length : 0;
+    attributes.push({ name, value: quoted ? quoted.slice(1, -1) : undefined });
+  }
+  return attributes;
+}
 
 /**
  * Every `<cs-*>` opening tag in `text` that has attributes. Framework binding syntax, such as `:value`,
  * `@cs-change` or `{...props}`, is left out: it is not an HTML attribute name. `value` is set only when quoted.
+ * A tag that never closes still gives the attributes read so far, so a broken tag is not skipped.
  */
 export function tagsWithAttributes(text) {
-  return [...text.matchAll(OPENING_TAG)].map((match) => {
-    const [, suffix, rest] = match;
-    const attributes = [...rest.matchAll(ATTRIBUTE)]
-      .filter(([, name]) => /^[a-z][a-z0-9-]*$/i.test(name))
-      .map(([, name, raw]) => ({
-        name,
-        value: raw && /^["']/.test(raw) ? raw.slice(1, -1) : undefined,
-      }));
-    return { tag: `cs-${suffix}`, line: lineAt(text, match.index), attributes };
-  });
+  return [...text.matchAll(TAG_START)].map((match) => ({
+    tag: `cs-${match[1]}`,
+    line: lineAt(text, match.index),
+    attributes: attributesAt(text, match.index + match[0].length).filter(({ name }) => /^[a-z][a-z0-9-]*$/i.test(name)),
+  }));
 }
 
 /**

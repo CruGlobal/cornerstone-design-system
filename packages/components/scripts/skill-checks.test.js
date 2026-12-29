@@ -54,11 +54,44 @@ describe('tagsWithAttributes', () => {
 
     assert.deepEqual(attributes, [{ name: 'onClick', value: undefined }]);
   });
+
+  it('should read a tag whose handler nests braces, quotes one, or never closes them', () => {
+    for (const handler of ['{() => { a({ b: { c: 1 } }); }}', "{() => log('}')}", '{() => log(1)']) {
+      const [{ attributes }] = tagsWithAttributes(`<cs-button size="zz" onClick=${handler}>`);
+
+      assert.deepEqual(attributes[0], { name: 'size', value: 'zz' }, handler);
+      assert.deepEqual(
+        attributes.map((attribute) => attribute.name),
+        ['size', 'onClick'],
+        handler,
+      );
+    }
+  });
+
+  it('should read an attribute after a nested handler', () => {
+    const [{ attributes }] = tagsWithAttributes('<cs-button onClick={() => { a({ b: 1 }); }} size="zz">');
+
+    assert.deepEqual(attributes[1], { name: 'size', value: 'zz' });
+  });
+
+  it('should not read a word inside a Lit binding, a JSX comment or a spread as an attribute', () => {
+    for (const binding of ['?disabled=${loading}', '${spread(rest)}', "{/* don't } */}", '{...register("x")}']) {
+      const [{ attributes }] = tagsWithAttributes(`<cs-input ${binding} size="s">`);
+
+      assert.deepEqual(attributes, [{ name: 'size', value: 's' }], binding);
+    }
+  });
 });
 
 describe('closedSet', () => {
   it('should close an optional attribute', () => {
     assert.deepEqual(closedSet({ type: { text: "'x' | 'y' | undefined" } }), new Set(['x', 'y']));
+  });
+
+  it('should read the resolved union when the type is an alias', () => {
+    const attribute = { type: { text: 'PlaybackDirection' }, parsedType: { text: "'normal' | 'reverse'" } };
+
+    assert.deepEqual(closedSet(attribute), new Set(['normal', 'reverse']));
   });
 
   it('should leave open types alone', () => {

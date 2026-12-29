@@ -515,12 +515,13 @@ within ~30° of each other read as natural light; further apart looks like a sti
 
 ### Common components can do uncommon things
 
-WA's component slots are wider than the canonical use cases suggest. `<cs-dropdown>` contents are
-whatever you slot in — they don't have to be only `<cs-dropdown-item>`s; columns, supporting text, or icons all
-work. `<cs-card>` containing a `<cs-radio>` is a valid selectable-card pattern. `<cs-tab-group>`
-panels hold any markup, not just lists. A dropdown doesn't have to be a vertical list of links; a
-radio group of two big choices reads better as selectable cards than labeled circles; a table column
-can stack label and value vertically when the column isn't sortable.
+WA's component slots are wider than the canonical use cases suggest. A `<cs-dropdown-item>` can hold
+an icon and supporting text, not just a label. Slot each item directly in the `<cs-dropdown>`: arrow
+keys skip an item inside a wrapper, such as a column. `<cs-card>` containing a `<cs-radio>` is a
+valid selectable-card pattern. `<cs-tab-group>` panels hold any markup, not just lists. A dropdown
+doesn't have to be a vertical list of links; a radio group of two big choices reads better as
+selectable cards than labeled circles; a table column can stack label and value vertically when the
+column isn't sortable.
 
 ---
 
