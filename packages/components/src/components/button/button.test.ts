@@ -1,9 +1,10 @@
+import { ssrNonHydratedFixture } from '@lit-labs/testing/fixtures.js';
 import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import { axNodeInTree } from '../../internal/test/ax-node.js';
-import { fixtures } from '../../internal/test/fixture.js';
+import { fixtures, serverModulesFor } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
@@ -206,6 +207,90 @@ describe('<cs-button>', () => {
           el.addEventListener('click', clickHandler);
           el.click();
           expect(clickHandler).not.to.have.been.called;
+        });
+
+        it('should render an <a> with no href, exposed as a disabled link, when disabled', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="some/path" disabled>Button Label</cs-button> `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          expect(link.hasAttribute('href')).to.equal(false);
+          expect(link.getAttribute('role')).to.equal('link');
+          expect(link.getAttribute('aria-disabled')).to.equal('true');
+          expect(link.getAttribute('tabindex')).to.equal('-1');
+          await expect(el).to.be.accessible();
+
+          const node = (await a11ySnapshot({ selector: 'cs-button a' })) as unknown as AccessibilityNode;
+          expect(node).to.include({ role: 'link', name: 'Button Label', disabled: true });
+        });
+
+        // The disabled styles don't reach this link, so it still takes the pointer and only the missing href stops it.
+        it('should render an <a> with no href inside a disabled fieldset', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="some/path">Button Label</cs-button> `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          const fieldset = document.createElement('fieldset');
+          el.replaceWith(fieldset);
+          fieldset.append(el);
+          expect(link.getAttribute('href')).to.equal('some/path');
+
+          fieldset.disabled = true;
+          await el.updateComplete;
+          expect(link.hasAttribute('href')).to.equal(false);
+          expect(link.getAttribute('role')).to.equal('link');
+          expect(link.getAttribute('aria-disabled')).to.equal('true');
+
+          fieldset.disabled = false;
+          await el.updateComplete;
+          expect(link.getAttribute('href')).to.equal('some/path');
+        });
+
+        it('should drop the link attributes except rel when a link is disabled and restore them when it is enabled', async () => {
+          const el = await fixture<CsButton>(html`
+            <cs-button href="some/path" target="_blank" rel="noreferrer" download="file.txt">Button Label</cs-button>
+          `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          const linkAttributes = () =>
+            ['href', 'target', 'rel', 'download', 'role', 'aria-disabled'].map((name) => link.getAttribute(name));
+          const enabled = ['some/path', '_blank', 'noreferrer', 'file.txt', null, null];
+          expect(linkAttributes()).to.deep.equal(enabled);
+
+          el.disabled = true;
+          await el.updateComplete;
+          expect(linkAttributes()).to.deep.equal([null, null, 'noreferrer', null, 'link', 'true']);
+
+          el.disabled = false;
+          await el.updateComplete;
+          expect(linkAttributes()).to.deep.equal(enabled);
+          expect(el.shadowRoot!.querySelector('a')).to.equal(link);
+        });
+
+        // Real clicks, because a scripted one doesn't run microtasks, and so doesn't re-render, before the link is followed.
+        it('should not follow a link that is disabled in its own click listener on a mouse click', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="#self-disabled">Button Label</cs-button> `);
+          const originalUrl = location.href;
+          el.addEventListener('click', () => (el.disabled = true));
+
+          try {
+            await clickOnElement(el);
+            await waitUntil(() => el.disabled, 'the click should reach the listener');
+            await aTimeout(100);
+            expect(location.href).to.equal(originalUrl);
+          } finally {
+            history.replaceState(null, '', originalUrl);
+          }
+        });
+
+        it('should follow a link that is disabled in a timeout set by its click listener', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="#followed-once">Button Label</cs-button> `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          const originalUrl = location.href;
+          el.addEventListener('click', () => setTimeout(() => (el.disabled = true)));
+
+          try {
+            await clickOnElement(el);
+            await waitUntil(() => location.hash === '#followed-once', 'the link should be followed');
+            await waitUntil(() => !link.hasAttribute('href'), 'the href should be dropped after the click');
+          } finally {
+            history.replaceState(null, '', originalUrl);
+          }
         });
       });
 
@@ -1038,6 +1123,36 @@ describe('<cs-button>', () => {
           expect(calls).to.have.lengthOf(1);
           expect(calls[0].args[1]).to.equal(el);
         });
+      });
+    }
+  });
+
+  // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
+  describe('when disabled changes between the server render and hydration', () => {
+    for (const disabled of [true, false]) {
+      it(`should match the link attributes to a link the server rendered as ${disabled ? 'disabled' : 'enabled'}`, async () => {
+        const template = html`
+          <cs-button defer-hydration href="some/path" target="_blank" ?disabled=${disabled}>Button Label</cs-button>
+        `;
+        const el = await ssrNonHydratedFixture<CsButton>(template, {
+          base: import.meta.url,
+          modules: serverModulesFor(template),
+        });
+        const link = el.shadowRoot!.querySelector('a')!;
+        const linkAttributes = () =>
+          ['href', 'target', 'role', 'aria-disabled', 'tabindex'].map((name) => link.getAttribute(name));
+        const enabledAttributes = ['some/path', '_blank', null, null, '0'];
+        const disabledAttributes = [null, null, 'link', 'true', '-1'];
+        expect(el.hasUpdated).to.equal(false);
+        expect(linkAttributes()).to.deep.equal(disabled ? disabledAttributes : enabledAttributes);
+
+        el.toggleAttribute('disabled', !disabled);
+        el.removeAttribute('defer-hydration');
+        await waitUntil(() => el.hasUpdated);
+        await el.updateComplete;
+
+        expect(el.shadowRoot!.querySelector('a')).to.equal(link);
+        expect(linkAttributes()).to.deep.equal(disabled ? enabledAttributes : disabledAttributes);
       });
     }
   });
