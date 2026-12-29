@@ -27,7 +27,7 @@ import styles from './dropdown.styles.js';
 const openDropdowns = new Set<CsDropdown>();
 
 /**
- * @summary Dropdowns display a list of options triggered by a button or other element. They support keyboard
+ * @summary Dropdowns display a list of options triggered by a button. They support keyboard
  *  navigation, submenus, and checkable items for building menus and context actions.
  * @documentation https://cruglobal.github.io/cornerstone-design-system/components/dropdown
  * @status stable
@@ -45,7 +45,8 @@ const openDropdowns = new Set<CsDropdown>();
  *   checkbox item has already toggled by then.
  *
  * @slot - The dropdown's items, typically `<cs-dropdown-item>` elements.
- * @slot trigger - The element that triggers the dropdown, such as a `<cs-button>` or `<button>`.
+ * @slot trigger - The element that triggers the dropdown: a `<cs-button>` or `<button>`. Anything else logs a console
+ *  warning and gets no popup ARIA.
  *
  * @csspart menu - The dropdown menu container.
  *
@@ -67,6 +68,7 @@ export default class CsDropdown extends CornerstoneElement {
   // The trigger that took the popup states through its ARIA contract. The contract keeps them, so they are cleared
   // when it leaves the slot or the dropdown leaves the page.
   private contractTrigger: AriaContract | null = null;
+  private readonly warnedTriggers = new WeakSet<Element>();
 
   @query('slot:not([name])') defaultSlot: HTMLSlotElement;
   @query('#menu') private menu: HTMLDivElement;
@@ -787,19 +789,23 @@ export default class CsDropdown extends CornerstoneElement {
   }
 
   /**
-   * Syncs aria attributes on the slotted trigger element and the menu based on the dropdown's current state. A trigger
-   * that wraps its role element, such as `<cs-button>`, takes them through its ARIA contract; any other trigger takes
-   * them on itself.
+   * Syncs aria attributes on the slotted trigger element and the menu based on the dropdown's current state. A
+   * `<cs-button>` takes them through its ARIA contract and a `<button>` takes them on itself. Any other trigger gets a
+   * warning and no popup states, since they would land on an element that is not a button.
    */
   private async syncAriaAttributes() {
     const trigger = this.getTrigger();
+
+    if (trigger) {
+      this.warnOfNonButtonTrigger(trigger);
+    }
 
     // The last trigger left the slot. Take its states back now, not after a new trigger is defined, which may never be.
     if (this.contractTrigger && this.contractTrigger !== trigger) {
       this.releaseContractTrigger();
     }
 
-    const contract = trigger ? await ariaContractOf(trigger) : null;
+    const contract = trigger?.localName === 'cs-button' ? await ariaContractOf(trigger) : null;
 
     // Replaced or removed while it was being defined. The slot change that did it started a call for the new trigger.
     if (trigger !== this.getTrigger()) {
@@ -821,7 +827,7 @@ export default class CsDropdown extends CornerstoneElement {
       contract.setAriaState('aria-haspopup', 'menu');
       contract.setAriaState('aria-expanded', expanded);
       this.contractTrigger = contract;
-    } else {
+    } else if (trigger.localName === 'button') {
       if (!trigger.hasAttribute('id')) {
         trigger.setAttribute('id', uniqueId('cs-dropdown-trigger-'));
       }
@@ -831,6 +837,23 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     this.menu?.setAttribute('aria-expanded', 'false');
+  }
+
+  /** Warns once for each trigger that is not a button, which a keyboard user may have no way to open. */
+  private warnOfNonButtonTrigger(trigger: Element) {
+    const { localName } = trigger;
+    if (localName === 'cs-button' || localName === 'button' || this.warnedTriggers.has(trigger)) {
+      return;
+    }
+
+    this.warnedTriggers.add(trigger);
+    console.warn(
+      `The trigger of a <cs-dropdown> must be a <cs-button> or a <button>, not a <${localName}>, or keyboard users ` +
+        `may not be able to open it. Use a <cs-button slot="trigger"> as the trigger, and put only non-interactive ` +
+        `content inside it, such as text, an icon or an avatar.`,
+      trigger,
+      this,
+    );
   }
 
   /**
