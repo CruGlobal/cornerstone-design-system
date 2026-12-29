@@ -9,7 +9,8 @@ export default css`
     /*
      * The font size below is 0.4 of the avatar, measured against the text around it, and 2.5em (1 / 0.4) turns that back
      * into the full size. Reading --cs-avatar-size here would measure an em size against the avatar's own font size. A
-     * container that sets a font size on a slotted avatar has to set its width and height too (dropdown-item, slider).
+     * container that sets a font size on a slotted avatar has to set its width and height too. dropdown-item and slider
+     * do, and repeat the 3rem default, so change it in all three.
      */
     width: 2.5em;
     height: 2.5em;
