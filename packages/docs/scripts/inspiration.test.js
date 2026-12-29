@@ -523,7 +523,7 @@ describe('required sections', () => {
     );
   });
 
-  it('every fixture and every real entry builds from its own markdown, with no warning on a draft', (t) => {
+  it('every fixture and every real entry builds from its own markdown, and no fixture warns', (t) => {
     const warn = t.mock.method(console, 'warn', () => {});
     const roots = [
       { ...paths, entries: library },
@@ -536,13 +536,17 @@ describe('required sections', () => {
 
         assert.doesNotThrow(() => buildShell(entry, fromMarkdown(content).children, { contentDir }), entry.where);
       }
+
+      // A real draft may be half written, and that must not fail CI.
+      if (entries === library) {
+        assert.deepEqual(
+          warn.mock.calls.map((call) => call.arguments[0]),
+          [],
+        );
+      }
     }
 
     assert.ok(roots[1].entries.size >= 3, 'the three seed entries are read');
-    assert.deepEqual(
-      warn.mock.calls.map((call) => call.arguments[0]),
-      [],
-    );
   });
 });
 
@@ -637,10 +641,11 @@ describe('States headings', () => {
 
   // The site's parser changes a heading before this plugin runs, and leaves front matter alone: Astro curls quotes
   // and joins dots, and remark-directive reads the `:30` in `10:30` as a directive.
-  for (const { what, label, changed } of [
+  for (const { what, label, shown = label, changed } of [
     {
       what: 'quotes and dots',
       label: 'Can\'t save -- "it"...',
+      shown: 'Can\u2019t save \u2014 \u201Cit\u201D\u2026',
       changed: [['text', 'Can\u2019t save \u2014 \u201Cit\u201D\u2026']],
     },
     {
@@ -661,7 +666,7 @@ describe('States headings', () => {
       ],
     },
   ]) {
-    it(`matches a label with ${what} after the site's own parser has changed the heading`, async (t) => {
+    it(`matches and shows a label with ${what} after the site's own parser has changed the heading`, async (t) => {
       // The entry is a draft, which only warns, so the warnings are what would show a mismatch.
       const warn = t.mock.method(console, 'warn', () => {});
       const entries = load({
@@ -679,8 +684,12 @@ describe('States headings', () => {
         syntaxHighlight: false,
       });
 
-      await processor.render(`${SECTIONS_MD}\n## States\n\n### ${label}\n\nWhen it shows.\n`);
+      const { code } = await processor.render(`${SECTIONS_MD}\n## States\n\n### ${label}\n\nWhen it shows.\n`);
       assert.deepEqual(seen, changed, 'the heading really was changed');
+      assert.ok(
+        code.includes(`>${shown}</h2>`),
+        `the page shows the whole heading, not ${code.match(/>[^<]*<\/h2>/g)}`,
+      );
       assert.deepEqual(
         warn.mock.calls.map((call) => call.arguments[0]),
         [],

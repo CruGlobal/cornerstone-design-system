@@ -330,7 +330,7 @@ function panelContent(nodes, titled) {
 
     const level = Math.min(6, Math.max(2, node.depth - (titled ? 0 : 1)));
 
-    return html(`<h${level}>${escape(text(node))}</h${level}>`);
+    return html(`<h${level}>${escape(headingSource(node))}</h${level}>`);
   });
 }
 
