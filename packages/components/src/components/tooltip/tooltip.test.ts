@@ -1,10 +1,10 @@
 import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import sinon from 'sinon';
 import { type AxNode, axNode, axNodeInTree, axText } from '../../internal/test/ax-node.js';
-import { expectAnimationDuration } from '../../internal/test/expect-animation-duration.js';
+import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
@@ -551,6 +551,33 @@ describe('<cs-tooltip>', () => {
           tooltip.open = false;
           await expectAnimationDuration(panel, '--cs-transition-fast');
           await settleAnimations(tooltip);
+        });
+
+        // A page can lengthen the shared durations; reduced motion must still win.
+        it('should show and hide without motion when the user prefers reduced motion', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div style="--cs-show-duration: 400ms; --cs-hide-duration: 400ms">
+              <cs-tooltip for="cs-button">This is a tooltip</cs-tooltip>
+              <cs-button id="cs-button">Hover Me</cs-button>
+            </div>
+          `);
+          const tooltip = el.querySelector<CsTooltip>('cs-tooltip')!;
+          const panel = tooltip.popup.popup;
+
+          await emulateMedia({ reducedMotion: 'reduce' });
+          try {
+            const shown = oneEvent(tooltip, 'cs-after-show');
+            tooltip.open = true;
+            await expectNoMotion(panel, 'show-with-scale');
+            await shown;
+
+            const hidden = oneEvent(tooltip, 'cs-after-hide');
+            tooltip.open = false;
+            await expectNoMotion(panel, 'hide-with-scale');
+            await hidden;
+          } finally {
+            await emulateMedia({ reducedMotion: 'no-preference' });
+          }
         });
       });
 

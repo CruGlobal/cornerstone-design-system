@@ -1,8 +1,8 @@
 import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
-import { expectAnimationDuration } from '../../internal/test/expect-animation-duration.js';
+import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
@@ -94,6 +94,29 @@ describe('<cs-color-picker>', () => {
           el.open = false;
           await expectAnimationDuration(panel, '--cs-transition-fast');
           await settleAnimations(el);
+        });
+
+        // A page can lengthen the shared durations; reduced motion must still win.
+        it('should show and hide without motion when the user prefers reduced motion', async () => {
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker style="--cs-show-duration: 400ms; --cs-hide-duration: 400ms"></cs-color-picker>`,
+          );
+          const panel = el.popup.popup;
+
+          await emulateMedia({ reducedMotion: 'reduce' });
+          try {
+            const shown = oneEvent(el, 'cs-after-show');
+            el.open = true;
+            await expectNoMotion(panel, 'show-with-scale');
+            await shown;
+
+            const hidden = oneEvent(el, 'cs-after-hide');
+            el.open = false;
+            await expectNoMotion(panel, 'hide-with-scale');
+            await hidden;
+          } finally {
+            await emulateMedia({ reducedMotion: 'no-preference' });
+          }
         });
       });
 

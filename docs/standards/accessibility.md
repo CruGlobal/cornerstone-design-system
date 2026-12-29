@@ -110,9 +110,11 @@ change that moves one fails the docs gate. A ratio stated only in a PR body is c
 **State, motion, announcements**
 
 Every colour-signalled state (selected, invalid, active tab, checked) also has a non-colour signal.
-Animated show and hide respects `prefers-reduced-motion` (the animation registry does; a bespoke keyframe
-may not). Changes the user did not cause are announced through `live-announcer` at a moment that is
-useful. Never change a control's label and its state signal in the same moment.
+Animated show and hide finishes at once under `prefers-reduced-motion`. Each component does this itself: its
+styles set `animation-duration: 0ms` in that media query (`cs-popup` does so for whatever animates with its
+classes), or its code checks `prefersReducedMotion()` from `src/internal/animate.ts`. Changes the user did
+not cause are announced through `live-announcer` at a moment that is useful. Never change a control's label
+and its state signal in the same moment.
 A reduced-motion path is asserted with `expectNoMotion` from `src/internal/test/expect-animation-duration.ts`,
 as the dialog, drawer, dropdown and popup tests do.
 

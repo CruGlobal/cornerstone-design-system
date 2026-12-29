@@ -75,14 +75,19 @@ export async function expectAnimationDuration(el: Element, property: string, { n
  * its pseudo-elements runs 0ms with no delay, or is gone. For the reduced-motion paths, which shorten the component's
  * own animation to nothing rather than skipping the class, so its after event still follows.
  *
- * Waiting for the class first is what keeps this from passing before anything has happened. Call it straight after
- * the change that adds the class, as with `expectAnimationDuration`.
+ * Waiting for the class, and for the element to be displayed, is what keeps this from passing before anything has
+ * happened: a popup takes its show class one update before it is displayed, and nothing animates until then. Call it
+ * straight after the change that adds the class, as with `expectAnimationDuration`.
  */
 export async function expectNoMotion(el: Element, className: string) {
-  for (let turn = 0; turn < 50 && !el.classList.contains(className); turn++) {
+  // Read first on every turn: it applies pending styles, so a show class just removed is gone before the hide class
+  // arrives. The two share keyframes, and swapped in one go they would read as one animation that already finished.
+  const isDisplayed = () => getComputedStyle(el).display !== 'none';
+  for (let turn = 0; turn < 50 && !(isDisplayed() && el.classList.contains(className)); turn++) {
     await Promise.resolve();
   }
   expect(el.classList.contains(className), `${describeElement(el)} should take on .${className}`).to.be.true;
+  expect(isDisplayed(), `${describeElement(el)} should be displayed with .${className}`).to.be.true;
 
   const moving = timingsOn(el)
     .filter((timing) => timing.duration > 0 || timing.delay > 0)
