@@ -324,26 +324,55 @@ describe('<cs-toast-item>', () => {
           }
         });
 
-        it('should go away when a cs-show listener hides it before its first render', async () => {
+        it('should go away at once when a cs-show listener hides it before its first render', async () => {
           const container = await fixture<HTMLDivElement>(html`<div></div>`);
           const el = document.createElement('cs-toast-item');
-          const removed = oneEvent(el, 'cs-after-hide');
+          const events: string[] = [];
 
+          for (const name of ['cs-show', 'cs-after-show', 'cs-hide', 'cs-after-hide']) {
+            el.addEventListener(name, () => events.push(name));
+          }
           el.addEventListener('cs-show', () => void el.hide());
           container.append(el);
-          void el.startTimer();
-          await removed;
-          await aTimeout(0);
+          await el.startTimer();
 
           expect(el.isConnected).to.be.false;
+          expect(events).to.deep.equal(['cs-show', 'cs-hide', 'cs-after-hide']);
+        });
+
+        it('should ignore a second hide, and hover ending, while it is hiding', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+            const hidden = el.hide();
+            await el.hide();
+            expect(el.isConnected, 'after the second hide').to.be.true;
+
+            el.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true }));
+            clock.tick(1000);
+            expect(hideHandler.callCount).to.equal(1);
+
+            finishAnimations(el);
+            await hidden;
+            expect(el.isConnected).to.be.false;
+          } finally {
+            clock.restore();
+          }
         });
 
         it('should hide once when dismissed during the show animation', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
           const hideHandler = sinon.spy();
+          const afterShowHandler = sinon.spy();
           // Keeps the toast in the page past its duration, so a countdown that began would be seen to end.
           const remove = sinon.stub(el, 'remove');
 
+          el.addEventListener('cs-after-show', afterShowHandler);
           el.addEventListener('cs-hide', hideHandler);
           const clock = useFakeFrameClock();
           try {
@@ -353,6 +382,7 @@ describe('<cs-toast-item>', () => {
             clock.tick(1000);
 
             expect(hideHandler.callCount).to.equal(1);
+            expect(afterShowHandler.callCount).to.equal(0);
           } finally {
             clock.restore();
             remove.restore();

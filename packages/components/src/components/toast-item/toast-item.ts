@@ -32,7 +32,8 @@ import styles from './toast-item.styles.js';
  *   `cs-after-show`, but the toast item still appears. The auto-dismiss countdown does not start on show, yet it
  *   starts once the pointer leaves the toast item or focus leaves its close button. Set `duration="0"` for a toast
  *   item that must stay open.
- * @event cs-after-show - Emitted after the toast item has finished showing.
+ * @event cs-after-show - Emitted after the toast item has finished showing. Not emitted when it is dismissed
+ *   or removed before then.
  * @event cs-hide - Emitted when the toast item begins to hide. Cancelable: a cancel keeps the toast item in place.
  * @event cs-after-hide - Emitted after the toast item has finished hiding.
  *
@@ -69,6 +70,8 @@ export default class CsToastItem extends CornerstoneElement {
   private isShowing = false;
   // The timer was stopped since it was last started, so the countdown must not begin once the toast has shown.
   private isStopped = false;
+  // A hide went ahead and is running, so nothing may show it, start its countdown or hide it a second time.
+  private isHiding = false;
 
   @query('.toast-item') toastItemElement: HTMLElement;
 
@@ -118,7 +121,8 @@ export default class CsToastItem extends CornerstoneElement {
     const showEvent = new CsShowEvent();
     this.dispatchEvent(showEvent);
 
-    if (showEvent.defaultPrevented) {
+    // A listener can also have hidden it, which is already done if it had not rendered yet
+    if (showEvent.defaultPrevented || this.isHiding || !this.isConnected) {
       return;
     }
 
@@ -127,10 +131,15 @@ export default class CsToastItem extends CornerstoneElement {
     await this.updateComplete;
     await animateWithClass(this.toastItemElement, 'show');
     this.isShowing = false;
+
+    // Dismissed or removed before it finished showing
+    if (this.isHiding || !this.isConnected) {
+      return;
+    }
+
     this.dispatchEvent(new CsAfterShowEvent());
 
-    // It may have been stopped, dismissed or removed while it was showing
-    if (!this.isStopped && this.isConnected) {
+    if (!this.isStopped) {
       this.startCountdown();
     }
   }
@@ -178,6 +187,10 @@ export default class CsToastItem extends CornerstoneElement {
 
   /** Hides the toast item with animation and removes it from the DOM. */
   async hide() {
+    if (this.isHiding) {
+      return;
+    }
+
     this.cancelCountdown();
 
     // Dispatch hide event
@@ -188,15 +201,14 @@ export default class CsToastItem extends CornerstoneElement {
       return;
     }
 
+    this.isHiding = true;
     this.stopTimer();
 
-    // A cs-show listener can hide it before its first render, when there is nothing to animate yet
-    if (!this.hasUpdated) {
-      await this.updateComplete;
+    // Animate out, unless it was hidden before its first render and there is nothing to animate
+    if (this.hasUpdated) {
+      await animateWithClass(this.toastItemElement, 'hide');
     }
-
-    // Animate out
-    await animateWithClass(this.toastItemElement, 'hide');
+    this.isHiding = false;
     this.dispatchEvent(new CsAfterHideEvent());
 
     // Remove from DOM
@@ -214,7 +226,7 @@ export default class CsToastItem extends CornerstoneElement {
 
   private resumeTimer() {
     // While the toast item is still showing, startTimer() begins the countdown once it has shown
-    if (!this.isShowing) {
+    if (!this.isShowing && !this.isHiding) {
       this.startCountdown();
     }
   }
