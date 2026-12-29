@@ -6,6 +6,8 @@
  * - Editing a generated file by hand. The next build or release overwrites it, so the fix belongs in its source.
  * - Calling `use_figma` before loading the `figma:figma-use` skill, which causes failures that are hard to trace.
  *
+ * For a `cornerstone-dev` specialist it also applies `specialist-guard.js`: whose file is being changed.
+ *
  * `.claude/settings.json` runs this before each shell command, file edit and `use_figma` call Claude Code
  * makes. It leaves a call alone when it cannot tell, such as when GitHub is out of reach. It imports only
  * Node's own modules, so it works in a checkout that has not run `npm ci`.
@@ -15,6 +17,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as specialists from "./specialist-guard.js";
 
 const REPO = "CruGlobal/cornerstone-design-system";
 const deny = (reason) => ({ decision: "deny", reason });
@@ -70,10 +73,10 @@ const unquote = (word) => word.replace(/^(["'])(.*)\1$/, "$2");
 const PUSH_VALUED = ["-o", "--push-option", "--repo", "--receive-pack"];
 
 /**
- * The branches a shell command pushes to, each with the directory it pushes from. `branch` is `null` for
- * whichever one is checked out there.
+ * The git commands in a shell command, each with the directory it runs in. `current` is the branch the
+ * command itself switched to there, or `null`.
  */
-export function pushes(command, cwd) {
+export function gitCalls(command, cwd) {
   const found = [];
   let dir = cwd;
   let current = null;
@@ -101,6 +104,18 @@ export function pushes(command, cwd) {
       const create = rest.findIndex((arg) => /^-[cCbB]$/.test(arg));
       current = create >= 0 ? rest[create + 1] : rest.at(-1);
     }
+    found.push({ verb, args: rest, dir: from, current });
+  }
+  return found;
+}
+
+/**
+ * The branches a shell command pushes to, each with the directory it pushes from. `branch` is `null` for
+ * whichever one is checked out there.
+ */
+export function pushes(command, cwd) {
+  const found = [];
+  for (const { verb, args: rest, dir, current } of gitCalls(command, cwd)) {
     if (
       verb !== "push" ||
       rest.some((arg) => /^(--delete|-d|--dry-run|-n|--tags|--help)$/.test(arg))
@@ -116,7 +131,7 @@ export function pushes(command, cwd) {
       // `:branch` deletes the branch, and `HEAD` is the one checked out.
       if (source !== "") {
         const name = target.replace(/^refs\/heads\//, "");
-        found.push({ dir: from, branch: name === "HEAD" ? current : name });
+        found.push({ dir, branch: name === "HEAD" ? current : name });
       }
     }
   }
@@ -198,6 +213,50 @@ const run = (program, args, cwd) =>
     stdio: ["ignore", "pipe", "ignore"],
   });
 
+/** The changed files in a Cornerstone checkout, unless it is finishing a merge. */
+function changesIn(dir) {
+  const root = cornerstoneRoot(join(dir, "x"));
+  if (!root) {
+    return [];
+  }
+  const merging = run(
+    "git",
+    ["rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"],
+    root
+  ).trim();
+  if (existsSync(merging)) {
+    return [];
+  }
+  return run(
+    "git",
+    ["status", "--porcelain", "-z", "-uall", "--no-renames"],
+    root
+  )
+    .split("\0")
+    .filter(Boolean)
+    .map((line) => ({ path: line.slice(3), staged: !/[ ?]/.test(line[0]) }));
+}
+
+/** What a specialist's own boundaries say about a call, or `null`. */
+function judgeSpecialist({ agent_type: type, tool_name: tool, cwd, ...input }) {
+  const name = specialists.specialist(type);
+  const { file_path: file, command, code } = input.tool_input ?? {};
+  if (!name) {
+    return null;
+  }
+  let reason = null;
+  if (/use_figma$/.test(tool)) {
+    reason = specialists.judgeFigma(name, code);
+  } else if (file) {
+    const root = cornerstoneRoot(resolve(cwd, file));
+    reason =
+      root && specialists.judgeEdit(name, relative(root, resolve(cwd, file)));
+  } else if (command) {
+    reason = specialists.judgeCommit(name, gitCalls(command, cwd), changesIn);
+  }
+  return reason ? deny(reason) : null;
+}
+
 const real = {
   currentBranch: (dir) => run("git", ["branch", "--show-current"], dir).trim(),
   pullRequests: (branch, dir) =>
@@ -225,6 +284,8 @@ function main() {
   } else if (args.command) {
     verdict = judgePush(args.command, cwd, real);
   }
+  verdict =
+    verdict?.decision === "deny" ? verdict : judgeSpecialist(input) ?? verdict;
   if (verdict) {
     console.log(
       JSON.stringify({
