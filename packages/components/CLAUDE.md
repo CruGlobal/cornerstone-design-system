@@ -61,7 +61,6 @@ The published [contributing guide](../docs/src/content/docs/resources/contributi
 ## Style Conventions
 
 - Export default `css` tagged template literal from `component.styles.ts`.
-- Wrap component styles in `@layer cs-component { ... }`.
 - Name a component custom property `--cs-<component>-<property>` or a shared name, and read it with its default as
   the fallback, `var(--cs-card-spacing, var(--cs-space-l))`, never as a value on `:host`. `npm run test:properties`
   checks both; the rule is in the repo root's `docs/standards/api-surface.md`.
