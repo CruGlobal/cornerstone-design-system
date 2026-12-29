@@ -86,6 +86,8 @@ const bundleCss = (path) => bundle({ entryPoints: [join(bundled, 'styles', path)
 const PAGE_CSS = `
   body { margin: 0; }
   .preview-body { box-sizing: border-box; max-width: 100%; margin-inline: auto; padding: 24px 16px 120px; }
+  .preview-body > * + :is(h2, h3) { margin-block-start: 48px; }
+  .preview-body > :is(h2, h3, p) + * { margin-block-start: 16px; }
   .preview-body img { max-width: 100%; height: auto; }`;
 
 /** In a shadow root, so the library's own form styles do not reach it. At the bottom, clear of toasts. */

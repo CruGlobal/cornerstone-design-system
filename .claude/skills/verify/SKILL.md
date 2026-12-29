@@ -13,7 +13,8 @@ something to judge. Work from the repo root of the checkout that holds the chang
 ```sh
 npm ci                                                      # a new checkout only
 npm run build -w @cruglobal/cornerstone-components
-(cd packages/docs && npm run dev -- --port 4567)            # in the background
+(cd packages/docs && npm run dev -- --port 4567)            # may return and keep running on its own
+(cd packages/docs && npx --no -- astro dev stop)            # when you are done
 ```
 
 Pages are at `http://localhost:4567/cornerstone-design-system/`, such as `components/dialog/`. Pick another port if that
@@ -27,11 +28,12 @@ If the page has no example that shows the change, add one when readers would wan
 
 ## 2. Use it
 
-Drive it with Playwright, which is already installed. Run the script from `packages/docs`. In a new cloud machine, run
-`npx --no -- playwright install --with-deps chromium` first.
+Drive it with Playwright, which is already installed. Keep the script outside the repo and run it from the repo root. In a
+new cloud machine, run `npx --no -- playwright install --with-deps chromium` first.
 
 ```js
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(`${process.cwd()}/`)('playwright');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
 page.on('console', message => message.type() === 'error' && console.log('ERROR', message.text()));
@@ -41,14 +43,15 @@ await page.goto('http://localhost:4567/cornerstone-design-system/components/dial
 await page.waitForFunction(() => customElements.get('cs-dialog'));
 ```
 
+- **Compare with `main`.** Run the same script against `https://cruglobal.github.io/cornerstone-design-system/`, which
+  shows `main`. What differs is your change. What is wrong in both was there before, so report it and leave it.
 - **Do what a person would do with it**, start to finish, with a mouse. Then do it again with only the keyboard, and
   check where focus is after each step.
 - **Try something that should fail or do nothing**: a disabled control, an empty required field, Escape halfway through,
   a double click, very long text.
 - **Look at the parts next to it.** A change to a shared component shows up in the ones that use it.
 - **Look at the screenshots you take.** Compare Cru and FamilyLife, each in light and dark, and 375px wide when layout
-  could change. The header's menu switches the brand and scheme. Before a change is at
-  `https://cruglobal.github.io/cornerstone-design-system/`, which shows `main`.
+  could change. The docs site's header menu switches the brand and scheme, and so does the bar on a preview page.
 
 Fix what you find, then go through it again.
 
@@ -61,7 +64,7 @@ Fix what you find, then go through it again.
 ## 4. Make the page
 
 Write only the body: a heading, one or two sentences on what changed and what to try, and the examples. For screenshots,
-write `<img src="before.png" alt="Before: …">` and the after beside it. Then:
+write `<img src="before.png" alt="Before: …">` and the after beside it. Then, with full paths for both files:
 
 ```sh
 cd packages/components
@@ -77,6 +80,6 @@ Keep the body and the page outside the repo.
 
 ## 5. Say what you saw
 
-Stop the docs site. Then report, in the pull request's Evidence and in your reply: what you did, what happened, what you
+Stop the docs site. Report, in the pull request's Evidence and in your reply: what you did, what happened, what you
 tried that should fail, the link, and what you did not check. This does not cover a screen reader or a real phone, so never
 say it did.
