@@ -1,4 +1,4 @@
-import { aTimeout, expect, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { resetMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
@@ -225,10 +225,92 @@ describe('<cs-copy-button>', () => {
             html`<cs-copy-button value="test" feedback-duration="100"></cs-copy-button>`,
           );
 
-          await clickOnElement(el);
+          // Not a real click: the pointer it leaves on the button would open the tooltip again whenever its delay ran out.
+          el.shadowRoot!.querySelector<HTMLButtonElement>('#copy-button')!.click();
           await waitUntil(() => el.status === 'success');
           await waitUntil(() => el.status === 'rest', 'Expected status to reset to rest', { timeout: 2000 });
           expect(el.status).to.equal('rest');
+        });
+
+        it('should reset status to rest when the tooltip opens again while it hides', async () => {
+          sinon.stub(navigator.clipboard, 'writeText').resolves();
+
+          const el = await fixture<CsCopyButton>(
+            html`<cs-copy-button
+              value="test"
+              feedback-duration="100"
+              style="--cs-hide-duration: 10s"
+            ></cs-copy-button>`,
+          );
+          // With SSR for copy-button, we need to wait for the first update and the following update to complete.
+          el.requestUpdate();
+          await el.updateComplete;
+          const tooltip = el.shadowRoot!.querySelector<CsTooltip>('cs-tooltip')!;
+          const afterHide = sinon.spy();
+          tooltip.addEventListener('cs-after-hide', afterHide);
+
+          const hiding = oneEvent(tooltip, 'cs-hide');
+          el.shadowRoot!.querySelector<HTMLButtonElement>('#copy-button')!.click();
+          await hiding;
+          expect(el.status).to.equal('success');
+
+          // The hide lasts 10 seconds, so this is during it.
+          void tooltip.show();
+          await waitUntil(() => el.status === 'rest', 'Expected status to reset to rest', { timeout: 2000 });
+          expect(tooltip.open).to.be.true;
+          expect(afterHide.callCount).to.equal(0);
+          expect(el.isCopying, 'can copy again').to.be.false;
+        });
+
+        it('should reset status to rest after a real click that leaves the pointer on the button', async () => {
+          sinon.stub(navigator.clipboard, 'writeText').resolves();
+
+          const el = await fixture<CsCopyButton>(
+            html`<cs-copy-button value="test" feedback-duration="100"></cs-copy-button>`,
+          );
+
+          try {
+            await clickOnElement(el);
+            await waitUntil(() => el.status === 'success');
+            await waitUntil(() => el.status === 'rest', 'Expected status to reset to rest', { timeout: 2000 });
+            expect(el.isCopying, 'can copy again').to.be.false;
+          } finally {
+            await resetMouse();
+          }
+        });
+
+        it('should reset status to rest in the end when the tooltip neither hides nor opens again', async () => {
+          sinon.stub(navigator.clipboard, 'writeText').resolves();
+
+          const el = await fixture<CsCopyButton>(
+            html`<cs-copy-button value="test" feedback-duration="100"></cs-copy-button>`,
+          );
+          // With SSR for copy-button, we need to wait for the first update and the following update to complete.
+          el.requestUpdate();
+          await el.updateComplete;
+          const tooltip = el.shadowRoot!.querySelector<CsTooltip>('cs-tooltip')!;
+          const settled = oneEvent(tooltip, 'cs-hide');
+          tooltip.addEventListener('cs-hide', (event) => event.preventDefault());
+
+          el.shadowRoot!.querySelector<HTMLButtonElement>('#copy-button')!.click();
+          const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldClearNativeTimers: true });
+          try {
+            // The timers start once the icons have swapped, so keep moving the clock until the hide is asked for.
+            let asked = false;
+            void settled.then(() => (asked = true));
+            while (!asked) {
+              await clock.tickAsync(20);
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+            }
+            expect(el.status).to.equal('success');
+
+            await clock.tickAsync(5000);
+          } finally {
+            clock.restore();
+          }
+
+          await waitUntil(() => el.status === 'rest', 'Expected status to reset to rest', { timeout: 2000 });
+          expect(el.isCopying, 'can copy again').to.be.false;
         });
       });
 
