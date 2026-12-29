@@ -6,6 +6,8 @@
  * and one of them claimed to be "one seam to move if it relocates" while five others existed.
  * This is that seam.
  */
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,3 +22,16 @@ export const docsDir = () => process.env.DOCS_DIR || join(packagesDir, "docs");
 export const repoDir = () => dirname(packagesDir);
 export const tokensDir = () =>
   process.env.TOKENS_DIR || join(packagesDir, "tokens");
+
+/**
+ * Every path in the repo as it is on disk, new files included, so a check gives the same answer before a commit as
+ * after it. Ignored and deleted files are left out.
+ */
+export const repoFiles = () =>
+  execFileSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    { cwd: repoDir(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+  )
+    .split("\0")
+    .filter((path) => path && existsSync(join(repoDir(), path)));
