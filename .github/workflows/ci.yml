@@ -50,6 +50,10 @@ jobs:
       # these rules can skip, so a rule broken toward "skip" would have skipped the test that catches it.
       - name: Test the rules
         run: node --test packages/build-tools/affected.test.js
+      # A change to `release.yml` or `pages.yml` alone opens none of the gates below, so this check on release
+      # and workflow settings runs here, on everything.
+      - name: Check release and workflow settings
+        run: node --test packages/build-tools/release-check.test.js && node packages/build-tools/release-check.js
       # If git cannot produce the diff, this opens every gate instead of failing.
       - name: Decide which gates this change reaches
         id: affected
