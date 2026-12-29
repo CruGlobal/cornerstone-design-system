@@ -248,7 +248,7 @@ export default css`
 
   /* Icon buttons */
   .button.is-icon-button {
-    outline-offset: 2px;
+    outline-offset: calc(var(--cs-focus-ring-offset) * 2);
     width: var(--cs-form-control-height);
     aspect-ratio: 1;
   }
