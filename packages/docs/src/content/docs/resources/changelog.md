@@ -15,7 +15,7 @@ Cornerstone follows <a href="https://semver.org/" class="appearance-plain">Seman
   <tbody>
     <tr>
       <td><cs-badge variant="brand" pill><cs-icon name="check" slot="start"></cs-icon>Stable</cs-badge></td>
-      <td>A settled API you can build on. Breaking changes land only in major releases, and anything deprecated stays available through the next major version. Safe for production.</td>
+      <td>A settled API you can build on. Until 1.0, a breaking change can land in a minor release, and this page lists it under Breaking. From 1.0 on, breaking changes land only in major releases, and anything deprecated stays available through the next major version. Safe for production.</td>
     </tr>
     <tr>
       <td><cs-badge variant="warning" appearance="filled" pill><cs-icon name="science" slot="start"></cs-icon>Experimental</cs-badge></td>

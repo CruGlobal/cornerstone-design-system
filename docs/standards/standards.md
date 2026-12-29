@@ -122,8 +122,9 @@ the shape of each class in `src/events/`. Whether a tag's text is true is still 
 - [ ] First word is `Fixed:`, `Added:`, `Changed:`, `Removed:`, `Breaking:` or `Deprecated:`; one category
       per file
 - [ ] Body is the change, in one or two lines or a short bullet list; the reasoning is in the PR description
-- [ ] Bump matches the change: major removes or renames a `_sys`/`_cmp` token or a `stable` component's
-      public surface; minor adds a token, mode or component; patch changes a value, fixes a bug, or is
+- [ ] Bump matches the change: removing or renaming a `_sys`/`_cmp` token or a `stable` component's public
+      surface is a `minor` that starts with `Breaking:` before 1.0, and a major after; minor adds a token, mode
+      or component; patch changes a value, fixes a bug, or is
       tooling. Both packages are `fixed` to one version, so any bump moves both
 - [ ] Each round of changes on a shipped component takes its own patch rather than folding into the
       earlier bump
@@ -162,9 +163,8 @@ repeated defect in this repository's history.
 - **The bump matches what the package ships.** A diff confined to `plugins/**`, `.github/**`, `docs/**`,
   `CLAUDE.md` or `.changeset/*.md` is a `patch` with a one-line body, never `minor` and never an empty
   frontmatter (an empty changeset writes nothing to the changelog, so its prose is dead text). `minor` is a
-  new token, mode or component. A body that says `BREAKING` while the frontmatter says `minor` is blocked
-  until `CLAUDE.md` records a pre-1.0 clause: #50 and #55 shipped `_sys`/`_cmp` removals as minor by
-  agreement in the thread, and `CLAUDE.md` still says major. Docs pages reach the package only through
+  new token, mode or component. Before 1.0 a breaking change is also a `minor`, under `Breaking:`; block one
+  filed as a `patch` or under another category. Docs pages reach the package only through
   `SKILL_PAGES` and `components/*.md`; a docs-only changeset says in its first line whether package output
   changes.
   <!-- evidence: PR #50, #55, #76, #83, #84, #85, #86, #88, #89, #90, #91, #97, #98, #100, #103, #109, #110, #137, #140, #161, #228, #234, #235, #237, #239, #245, #246, #247, #250, #262, #263 -->

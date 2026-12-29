@@ -3,7 +3,7 @@
  *
  * Real people own those handles, and this repo is public. A mention notifies them and subscribes them to the
  * thread, and deleting the text takes neither back, so it has to be caught before it is sent. The rule is in
- * the root `CLAUDE.md`, under "Agent skills".
+ * the root `CLAUDE.md`, under "Always".
  *
  * `.claude/settings.json` runs this before each shell command Claude Code makes. When the command writes to
  * GitHub, or makes a commit, it looks for a mention in the command and in any file the command sends. A name
@@ -58,7 +58,7 @@ export function judge(command, cwd, readFile) {
   const refuse = (mention, where) =>
     `${where} has "${mention}", which notifies a stranger on GitHub who owns that handle. Write the plain name, "${mention.slice(
       1
-    )}", or put it in backticks. See "Agent skills" in CLAUDE.md.`;
+    )}", or put it in backticks. See "Always" in CLAUDE.md.`;
 
   const typed = findMention(command);
   if (typed) {

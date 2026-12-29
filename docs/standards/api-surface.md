@@ -23,10 +23,12 @@ Attributes and properties (`@property`), slots, parts (`part=`, `exportparts`), 
 `cs-*` names and their `detail` shape), custom states (`:state(...)`), component properties (`--cs-card-spacing`,
 declared with `@cssproperty`), the `size` and `variant` axes, public methods, and the import specifiers in
 `exports`. Removing, renaming, or changing the type or default of any of these on a `@status stable`
-component is a **breaking change** and takes a `major` changeset; adding one is `minor`. `experimental`
-may move in a minor; `deprecated` stays available through the next major.
+component is a **breaking change**; adding one is `minor`. Before 1.0 a breaking change takes a `minor` changeset
+that starts with `Breaking:` and says what to change; from 1.0 on it takes a `major`. `experimental` may move in a
+minor; `deprecated` stays available through the next major.
 
-- Look for: a renamed part or slot under a `patch` or `minor` changeset; a property whose default changed;
+- Look for: a renamed part or slot under a `patch`, or a `minor` that does not start with `Breaking:`; a
+  property whose default changed;
   an event whose `detail` lost a field; a `with-*` boolean inverted; a `size` or `variant` value removed.
 - Look for: a method or property made `private` that a docs example, a sibling component or the React
   wrapper reached.
@@ -120,7 +122,7 @@ gated by `HasSlotController` without a `with-*` attribute (the server-rendered m
 
 ### API Surface Checklist
 
-- Public surface change identified and its bump level named (`stable` removal or rename → major): Yes/No/N/A
+- Public surface change identified and its bump level named (`stable` removal or rename → `Breaking:` minor before 1.0, then major): Yes/No/N/A
 - Every rendered part, slot, event, custom property and state has its JSDoc tag, and vice versa: Yes/No/N/A
 - New custom properties follow the naming rule, none is set on `:host`, and each utility resets its own: Yes/No/N/A
 - `@since` is the landing version; `@documentation` is derived: Yes/No/N/A
