@@ -4,7 +4,7 @@ import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import { axNodeInTree } from '../../internal/test/ax-node.js';
-import { fixtures, serverModulesFor } from '../../internal/test/fixture.js';
+import { clientFixture, fixtures, serverModulesFor } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
@@ -1193,6 +1193,23 @@ describe('<cs-button>', () => {
         });
       });
     }
+  });
+
+  // Not in the fixtures loop: a script has to set the property before the button is connected.
+  it('should clear a pressed that a script set before adding the button to the page', async () => {
+    const container = await clientFixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('cs-button');
+    el.textContent = 'Subscribe';
+    el.pressed = 'true';
+    container.append(el);
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector('button')!;
+    expect(button.getAttribute('aria-pressed')).to.equal('true');
+
+    el.pressed = undefined;
+    await el.updateComplete;
+    expect(button.getAttribute('aria-pressed')).to.equal(null);
+    expect(el.getAttribute('pressed')).to.equal(null);
   });
 
   // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.

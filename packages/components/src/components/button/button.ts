@@ -179,10 +179,16 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   /** Used to override the form owner's `target` attribute. */
   @property({ attribute: 'formtarget' }) formTarget: '_self' | '_blank' | '_parent' | '_top' | string;
 
+  protected willUpdate(changedProperties: PropertyValues<this>) {
+    // The base class puts back a reflected property's first value when it is cleared, but unset is a real state here.
+    this.initialReflectedProperties.delete('pressed');
+    super.willUpdate(changedProperties);
+  }
+
   firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
     const staleLink = this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled;
-    const stalePressed = this.button.getAttribute('aria-pressed') !== (this.pressedState()?.toString() ?? null);
+    const stalePressed = this.button.getAttribute('aria-pressed') !== (this.pressedState() ?? null);
     if (staleLink || stalePressed) {
       this.requestUpdate();
     }
