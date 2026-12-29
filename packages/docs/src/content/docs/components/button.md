@@ -307,7 +307,9 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 
 Use the `disabled` attribute to disable a button. It works on link buttons too.
 
-A link button that is disabled in its own `click` listener isn't followed. To let people follow a link only once, disable it in a `setTimeout()` inside the listener.
+To cancel a click on a link button, call `event.preventDefault()`. Disabling the button in its own `click` listener doesn't always stop the link.
+
+To let people follow a link only once, disable the button in a `setTimeout()` inside the listener. If the page stays open, as it does for a download, move focus somewhere useful, because a disabled button can lose it.
 
 ```html {.example}
 <div class="cs-stack">

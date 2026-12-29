@@ -222,6 +222,26 @@ describe('<cs-button>', () => {
           expect(node).to.include({ role: 'link', name: 'Button Label', disabled: true });
         });
 
+        // The disabled styles don't reach this link, so it still takes the pointer and only the missing href stops it.
+        it('should render an <a> with no href inside a disabled fieldset', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="some/path">Button Label</cs-button> `);
+          const link = el.shadowRoot!.querySelector('a')!;
+          const fieldset = document.createElement('fieldset');
+          el.replaceWith(fieldset);
+          fieldset.append(el);
+          expect(link.getAttribute('href')).to.equal('some/path');
+
+          fieldset.disabled = true;
+          await el.updateComplete;
+          expect(link.hasAttribute('href')).to.equal(false);
+          expect(link.getAttribute('role')).to.equal('link');
+          expect(link.getAttribute('aria-disabled')).to.equal('true');
+
+          fieldset.disabled = false;
+          await el.updateComplete;
+          expect(link.getAttribute('href')).to.equal('some/path');
+        });
+
         it('should drop the link attributes except rel when a link is disabled and restore them when it is enabled', async () => {
           const el = await fixture<CsButton>(html`
             <cs-button href="some/path" target="_blank" rel="noreferrer" download="file.txt">Button Label</cs-button>
@@ -243,7 +263,7 @@ describe('<cs-button>', () => {
         });
 
         // Real clicks, because a scripted one doesn't run microtasks, and so doesn't re-render, before the link is followed.
-        it('should not follow a link that is disabled in its own click listener', async () => {
+        it('should not follow a link that is disabled in its own click listener on a mouse click', async () => {
           const el = await fixture<CsButton>(html` <cs-button href="#self-disabled">Button Label</cs-button> `);
           const originalUrl = location.href;
           el.addEventListener('click', () => (el.disabled = true));

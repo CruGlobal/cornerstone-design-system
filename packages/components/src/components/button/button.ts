@@ -135,8 +135,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   /**
    * When set, the underlying button will be rendered as an `<a>` with this `href` instead of a `<button>`. While the
-   * button is disabled, the `<a>` has no `href`, so the link can't be opened. A link that is disabled in its own `click`
-   * listener isn't followed. To follow it once, disable it in a `setTimeout()` inside the listener.
+   * button is disabled, the `<a>` has no `href`, so the link can't be opened. To cancel a click,
+   * call `event.preventDefault()`: disabling the button in its own `click` listener doesn't always stop the link. To
+   * follow a link once, disable the button in a `setTimeout()` inside the listener.
    */
   @property({ reflect: true }) href: string;
 
@@ -305,8 +306,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     return this.href ? true : false;
   }
 
-  // Hydration keeps the server's attributes without checking them, so the first render has to repeat the server's state
-  // even if `disabled` has changed since. `firstUpdated()` then renders the current one.
+  // Hydration never rewrites the server's attributes, so the first render repeats them and firstUpdated() catches up.
   private isLinkDisabled() {
     const serverLink = !isServer && this.didSSR && !this.hasUpdated ? this.button : null;
     return serverLink ? serverLink.hasAttribute('aria-disabled') : this.disabled;
@@ -372,11 +372,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   render() {
     const isLink = this.isLink();
     const isDisabled = isLink ? this.isLinkDisabled() : this.disabled;
-    // With an href, a disabled link still opens from a middle click, the context menu or a drag.
+    // Inside a disabled fieldset the link still takes the pointer, so an href would open from a middle click.
     const isDisabledLink = isLink && isDisabled;
     const isEnabledLink = isLink && !isDisabled;
-    // `rel` stays on a disabled link: Firefox reads it after the click, so a link disabled right after one would lose
-    // its `noreferrer`.
+    // Firefox reads `rel` after the click, so dropping it from a link disabled right after one would lose `noreferrer`.
     const tag = isLink ? literal`a` : literal`button`;
     return html`
       <${tag}
