@@ -11,6 +11,7 @@ import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsAvatar from '../avatar/avatar.js';
+import type CsIcon from '../icon/icon.js';
 import type CsOption from '../option/option.js';
 import type CsTag from '../tag/tag.js';
 import type CsCombobox from './combobox.js';
@@ -897,17 +898,28 @@ describe('<cs-combobox>', () => {
 
       describe('multiple', () => {
         it("should name each tag's remove button for its option", async () => {
-          await fixture<CsCombobox>(html`
+          const el = await fixture<CsCombobox>(html`
             <cs-combobox id="fruit" label="Fruit" multiple>
               <cs-option value="apple" selected>Apple</cs-option>
               <cs-option value="banana" selected>Banana</cs-option>
             </cs-combobox>
           `);
-          const name = async (value: string) =>
-            (await axNodeInTree(`#fruit cs-tag[data-value="${value}"] [part~="button"]`)).name;
 
-          expect(await name('apple')).to.equal('Remove Apple');
-          expect(await name('banana')).to.equal('Remove Banana');
+          for (const [value, name] of [
+            ['apple', 'Remove Apple'],
+            ['banana', 'Remove Banana'],
+          ]) {
+            const tag = `cs-tag[data-value="${value}"]`;
+            // Linux WebKit has no accessibility node for this button, so in WebKit only check the DOM
+            if (!isWebkit) {
+              expect((await axNodeInTree(`#fruit ${tag} [part~="button"]`)).name).to.equal(name);
+            }
+
+            await waitUntil(() => el.shadowRoot!.querySelector<CsTag>(tag)?.hasUpdated, `the ${value} tag renders`);
+            const shown = el.shadowRoot!.querySelector<CsTag>(tag)!;
+            await shown.updateComplete;
+            expect(shown.shadowRoot!.querySelector<CsIcon>('[part~="remove-button"] cs-icon')!.label).to.equal(name);
+          }
         });
 
         it('should turn picks into tags, clear the field after each and stay open', async () => {

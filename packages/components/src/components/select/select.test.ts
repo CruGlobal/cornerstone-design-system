@@ -9,6 +9,7 @@ import { runFormControlBaseTests } from '../../internal/test/form-control-base-t
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import { serialize } from '../../utilities/form.js';
 import type CsAvatar from '../avatar/avatar.js';
+import type CsIcon from '../icon/icon.js';
 import type CsOption from '../option/option.js';
 import type CsTag from '../tag/tag.js';
 import type CsTooltip from '../tooltip/tooltip.js';
@@ -675,17 +676,28 @@ describe('<cs-select>', () => {
 
       describe('tags', () => {
         it("should name each tag's remove button for its option", async () => {
-          await fixture<CsSelect>(html`
+          const el = await fixture<CsSelect>(html`
             <cs-select id="fruit" label="Fruit" multiple>
               <cs-option value="apple" selected>Apple</cs-option>
               <cs-option value="banana" selected>Banana</cs-option>
             </cs-select>
           `);
-          const name = async (value: string) =>
-            (await axNodeInTree(`#fruit cs-tag[data-value="${value}"] [part~="button"]`)).name;
 
-          expect(await name('apple')).to.equal('Remove Apple');
-          expect(await name('banana')).to.equal('Remove Banana');
+          for (const [value, name] of [
+            ['apple', 'Remove Apple'],
+            ['banana', 'Remove Banana'],
+          ]) {
+            const tag = `cs-tag[data-value="${value}"]`;
+            // Linux WebKit has no accessibility node for this button, so in WebKit only check the DOM
+            if (!isWebkit) {
+              expect((await axNodeInTree(`#fruit ${tag} [part~="button"]`)).name).to.equal(name);
+            }
+
+            await waitUntil(() => el.shadowRoot!.querySelector<CsTag>(tag)?.hasUpdated, `the ${value} tag renders`);
+            const shown = el.shadowRoot!.querySelector<CsTag>(tag)!;
+            await shown.updateComplete;
+            expect(shown.shadowRoot!.querySelector<CsIcon>('[part~="remove-button"] cs-icon')!.label).to.equal(name);
+          }
         });
 
         it("should show a copy of each option's start content in its tag", async () => {

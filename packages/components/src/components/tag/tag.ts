@@ -3,7 +3,6 @@ import { property, query, state } from 'lit/decorators.js';
 import { CsRemoveEvent } from '../../events/remove.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
-import getText from '../../internal/get-text.js';
 import sizeStyles from '../../styles/component/size.styles.js';
 import variantStyles from '../../styles/component/variants.styles.js';
 import { LocalizeController } from '../../utilities/localize.js';
@@ -35,7 +34,7 @@ export default class CsTag extends CornerstoneElement {
 
   private readonly localize = new LocalizeController(this);
 
-  // A change to the text of slotted content fires no `slotchange`
+  // An edit to text that is already slotted fires no `slotchange`
   private readonly contentObserver = !isServer ? new MutationObserver(() => this.updateContentText()) : null;
 
   @query('slot:not([name])') private contentSlot: HTMLSlotElement;
@@ -61,7 +60,6 @@ export default class CsTag extends CornerstoneElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this.contentObserver?.observe(this, { characterData: true, childList: true, subtree: true });
 
     // Picks up changes made while the tag was out of the document
     if (this.hasUpdated) {
@@ -79,8 +77,25 @@ export default class CsTag extends CornerstoneElement {
     this.updateContentText();
   }
 
+  /** Reads the content's text, and watches the nodes it came from. */
   private updateContentText() {
-    this.contentText = getText(this.contentSlot).replace(/\s+/g, ' ').trim();
+    this.contentObserver?.disconnect();
+    let text = '';
+
+    // Flattened, so it reaches content that a wrapper component forwards through its own slot. Not `getText()`, which
+    // skips content forwarded from a named slot, since that keeps its `slot` attribute.
+    for (const node of this.contentSlot.assignedNodes({ flatten: true })) {
+      this.contentObserver?.observe(node, { characterData: true, childList: true, subtree: true });
+
+      if (!(node instanceof Element)) {
+        text += node.textContent;
+      } else if (!node.matches('style, script')) {
+        // The tag shows a gap around an element, but none between text nodes that sit side by side
+        text += ` ${node.textContent} `;
+      }
+    }
+
+    this.contentText = text.replace(/\s+/g, ' ').trim();
   }
 
   private handleRemoveClick() {
