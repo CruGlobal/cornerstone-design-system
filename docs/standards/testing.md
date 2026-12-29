@@ -109,8 +109,6 @@ after a fixed sleep cannot fail (#235).
 
 - A mass failure concentrated in one heavy component on one engine is load, not a regression; confirm with
   `WTR_CONCURRENCY=1 npm test`.
-- WebKit drops tests without failing them near the end of a long run: compare the three engines' passed
-  totals, and treat exit 1 with 0 failures as this until proven otherwise.
 
 **The check scripts are tests too**
 

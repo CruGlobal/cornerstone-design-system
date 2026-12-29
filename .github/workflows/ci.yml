@@ -136,9 +136,6 @@ jobs:
   # The shard count is written once, as the length of `matrix.shard`; the job name and `WTR_SHARD` read
   # `strategy.job-total`.
   #
-  # Short shards also thin the failure mode CLAUDE.md records, where WebKit stops being able to open pages
-  # near the end of a long run: no shard has a long tail any more.
-  #
   # `fail-fast: false` because a failure in one shard says nothing about the others, and cancelling
   # them turns one red test into five unknowns.
   verify-components-test:
