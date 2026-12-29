@@ -15,6 +15,10 @@
     "danger": "ruby"
   },
   "$rolesComment": "Neutral points at the gray scale, the way Cru's neutral points at its light gray, because it sets body text, borders, lowered surfaces and the dark-mode page colour. Highlight is yellow, FamilyLife's secondary colour. Success (mint) and danger (ruby) are Cru's hexes, a stopgap until FamilyLife picks colours for those roles: the brand's own dark-green would make success look like brand, and its pink is too pale for errors. Ruby rather than Cru's cerise keeps the two danger colours apart.",
+  "borrowed": {
+    "mint": "cru",
+    "ruby": "cru"
+  },
   "link": "blue",
   "neutralPoints": {
     "cool-gray": "#b1b1b1",
