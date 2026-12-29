@@ -94,8 +94,9 @@ const CODE = /\.(js|mjs|cjs|ts|tsx|astro)$/;
 /** Only at the start of a line, so an import quoted in a comment is not read as one. */
 const STATIC_IMPORT =
   /^[ \t]*(?:import\s+(?:[^'"`;]*?\sfrom\s+)?|export\s+(?:type\s+)?[*{][^'"`;]*?\sfrom\s+)['"]([^'"\n]+)['"]/gm;
+/** Not on a comment line, and not inside a string, where a test may quote one. */
 const DYNAMIC_IMPORT =
-  /^(?![ \t]*(?:\*|\/\/|\/\*)).*?\b(?:import|require)\(\s*['"]([^'"\n]+)['"]/gm;
+  /^(?![ \t]*(?:\*|\/\/|\/\*))(?:[^'"`\n]|'[^'\n]*'|"[^"\n]*"|`[^`\n]*`)*?\b(?:import|require)\(\s*['"]([^'"\n]+)['"]/gm;
 /** Paths, URLs, Node's and Astro's own modules: nothing a manifest could declare. */
 const NOT_A_PACKAGE = /^[./#~]|^(?:node|astro|virtual|https?):/;
 

@@ -138,6 +138,16 @@ describe("declared packages", () => {
       )
     ));
 
+  it("passes on an import quoted in a string, and fails on a real one after a string", () => {
+    passes(
+      docs("packages/docs/scripts/x.js", `const x = "await import('globby')";`)
+    );
+    fails(
+      docs("packages/docs/scripts/x.js", "on('x', () => import('globby'));"),
+      /`globby` nowhere/
+    );
+  });
+
   it("fails on a development package in source that ships, and allows it in a test", () => {
     const manifest = {
       name: "c",
