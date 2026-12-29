@@ -23,6 +23,7 @@ import { loadComponents } from '@cruglobal/cornerstone-build-tools/component-api
 import { DOCS_BASE_PATH } from '@cruglobal/cornerstone-build-tools/site-url.js';
 import matter from 'gray-matter';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import remarkDirective from 'remark-directive';
 import { defaultPaths, loadInspiration, stripPatternMarkers } from '../src/inspiration.js';
 import { buildShell, headerNodes } from '../src/plugins/remark-inspiration.js';
 
@@ -522,7 +523,8 @@ describe('required sections', () => {
     );
   });
 
-  it('every fixture and every real entry builds from its own markdown', () => {
+  it('every fixture and every real entry builds from its own markdown, with no warning on a draft', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
     const roots = [
       { ...paths, entries: library },
       { ...defaultPaths, entries: loadInspiration({ ...defaultPaths, components }) },
@@ -537,6 +539,10 @@ describe('required sections', () => {
     }
 
     assert.ok(roots[1].entries.size >= 3, 'the three seed entries are read');
+    assert.deepEqual(
+      warn.mock.calls.map((call) => call.arguments[0]),
+      [],
+    );
   });
 });
 
@@ -629,22 +635,90 @@ describe('States headings', () => {
     );
   });
 
-  // Astro curls quotes and joins dots in the page's headings before this plugin runs, but not in front matter.
-  it("matches a label with quotes and dots after Astro's own markdown has changed them in the heading", async () => {
-    const entries = load({
-      'inspiration/screens/s.md': screenMd(`title: S\ndraft: true\nstates:\n  failed: 'Can''t save -- "it"...'`),
-      'screens/s.html': stateFile('<cs-callout>x</cs-callout>'),
-      'screens/s.failed.html': stateFile('<cs-callout>x</cs-callout>'),
-    });
-    let seen;
-    const check = () => (tree) => {
-      seen = tree.children.at(-2).children[0].value;
-      buildShell(entries.get('screens/s'), tree.children);
-    };
-    const processor = await createMarkdownProcessor({ remarkPlugins: [check], syntaxHighlight: false });
+  // The site's parser changes a heading before this plugin runs, and leaves front matter alone: Astro curls quotes
+  // and joins dots, and remark-directive reads the `:30` in `10:30` as a directive.
+  for (const { what, label, changed } of [
+    {
+      what: 'quotes and dots',
+      label: 'Can\'t save -- "it"...',
+      changed: [['text', 'Can\u2019t save \u2014 \u201Cit\u201D\u2026']],
+    },
+    {
+      what: 'a colon before a digit',
+      label: 'Signed out at 10:30 today',
+      changed: [
+        ['text', 'Signed out at 10'],
+        ['textDirective', '30'],
+        ['text', ' today'],
+      ],
+    },
+    {
+      what: 'a colon before a word and brackets',
+      label: 'Status:locked[by admin]',
+      changed: [
+        ['text', 'Status'],
+        ['textDirective', 'locked'],
+      ],
+    },
+  ]) {
+    it(`matches a label with ${what} after the site's own parser has changed the heading`, async (t) => {
+      // The entry is a draft, which only warns, so the warnings are what would show a mismatch.
+      const warn = t.mock.method(console, 'warn', () => {});
+      const entries = load({
+        'inspiration/screens/s.md': screenMd(`title: S\ndraft: true\nstates:\n  one: ${JSON.stringify(label)}`),
+        'screens/s.html': stateFile('<cs-callout>x</cs-callout>'),
+        'screens/s.one.html': stateFile('<cs-callout>x</cs-callout>'),
+      });
+      let seen;
+      const check = () => (tree) => {
+        seen = tree.children.at(-2).children.map((node) => [node.type, node.value ?? node.name]);
+        tree.children = buildShell(entries.get('screens/s'), tree.children);
+      };
+      const processor = await createMarkdownProcessor({
+        remarkPlugins: [remarkDirective, check],
+        syntaxHighlight: false,
+      });
 
-    await processor.render(`${SECTIONS_MD}\n## States\n\n### Can't save -- "it"...\n\nWhen it fails.\n`);
-    assert.equal(seen, 'Can\u2019t save \u2014 \u201Cit\u201D\u2026', 'the heading really was changed');
+      await processor.render(`${SECTIONS_MD}\n## States\n\n### ${label}\n\nWhen it shows.\n`);
+      assert.deepEqual(seen, changed, 'the heading really was changed');
+      assert.deepEqual(
+        warn.mock.calls.map((call) => call.arguments[0]),
+        [],
+      );
+    });
+  }
+});
+
+describe('a half-written draft', () => {
+  const screen = (fields) =>
+    load({
+      'inspiration/screens/s.md': screenMd(`title: S\n${fields}states:\n  saved: Just saved`),
+      'screens/s.html': stateFile('<cs-callout>x</cs-callout>'),
+      'screens/s.saved.html': stateFile('<cs-callout>x</cs-callout>'),
+    }).get('screens/s');
+  // Rules is empty, and the State has no heading.
+  const children = () => [...required().slice(0, -1), heading(2, 'States'), paragraph('An intro.')];
+
+  it('warns about an empty section and an unmatched State, and still builds the page', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const nodes = buildShell(screen('draft: true\n'), children(), paths);
+    const messages = warn.mock.calls.map((call) => call.arguments[0]);
+
+    assert.equal(messages.length, 2);
+    assert.match(messages[0], /^inspiration\/screens\/s\.md: nothing written under "Rules"\./);
+    assert.match(messages[1], /^inspiration\/screens\/s\.md: "States" has no "### Just saved" heading\./);
+    assert.match(html(nodes), /<cs-tab-panel name="rules">\n<\/cs-tab-panel>/);
+  });
+
+  it('fails once the same entry is published', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+
+    assert.throws(() => buildShell(screen(''), children(), paths), /nothing written under "Rules"/);
+    assert.equal(warn.mock.callCount(), 0);
+  });
+
+  it('still fails on a missing section, as a published entry does', () => {
+    assert.throws(() => buildShell(screen('draft: true\n'), required(), paths), /missing "States"/);
   });
 });
 

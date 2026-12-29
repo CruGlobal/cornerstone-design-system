@@ -39,7 +39,9 @@ import { previews } from './inspiration-previews.js';
  * place is a section a reader would never see. A required section that is missing fails it too, for the
  * same reason in reverse: the tab row is the same on every entry of a tier (#148), so a missing section
  * would otherwise take its tab with it and nothing would say so. So does a required section with nothing
- * written in it, and a States section whose `###` headings are not the labels in `states:` (#145).
+ * written in it, and a States section whose `###` headings are not the labels in `states:` (#145). On a
+ * draft those last two only warn: Astro renders every draft before `astro dev` starts, so failing there
+ * would stop the whole site for everyone over one page that is still being written.
  *
  * **Why the in-panel headings are raw HTML.** Starlight builds the table of contents from the page's
  * markdown headings. Every section here now sits in a tab, so a contents link to one would scroll to a
@@ -177,7 +179,28 @@ const plain = (value) =>
     .trim();
 
 /**
- * Fails a States section that does not have one `###` heading, with something under it, for each State in
+ * A heading as its author wrote it. remark-directive reads the `:30` in `10:30` as a directive, which has a name
+ * and no text of its own, so `textOf` alone would drop it.
+ */
+function headingSource(node) {
+  if (node.type !== 'textDirective') {
+    return node.value ?? (node.children ?? []).map(headingSource).join('');
+  }
+
+  return `:${node.name}${node.children.length > 0 ? `[${node.children.map(headingSource).join('')}]` : ''}`;
+}
+
+/** Fails a published entry whose writing is not finished, and warns about a draft (see the header for why). */
+function unfinished(entry, message) {
+  if (!entry.draft) {
+    throw new Error(`${entry.where}: ${message}`);
+  }
+
+  console.warn(`${entry.where}: ${message} This is a warning only while the entry is a draft.`);
+}
+
+/**
+ * Reports a States section that does not have one `###` heading, with something under it, for each State in
  * `states:`. The default State is not listed there, so it gets no heading.
  */
 function checkStates(entry, nodes) {
@@ -186,7 +209,7 @@ function checkStates(entry, nodes) {
 
   for (const node of nodes) {
     if (node.type === 'heading' && node.depth === 3) {
-      headed.push({ label: plain(text(node)), written: false });
+      headed.push({ label: plain(headingSource(node)), written: false });
     } else if (headed.length > 0 && hasProse(node)) {
       headed.at(-1).written = true;
     }
@@ -210,8 +233,9 @@ function checkStates(entry, nodes) {
   }
 
   if (problems.length > 0) {
-    throw new Error(
-      `${entry.where}: ${problems.join('; ')}. ` +
+    unfinished(
+      entry,
+      `${problems.join('; ')}. ` +
         'Each State in `states:` has one `###` heading that matches its label exactly, and a line under it.',
     );
   }
@@ -280,8 +304,9 @@ function splitSections(entry, children) {
   const empty = REQUIRED.filter((key) => !sections[key].some(hasProse));
 
   if (empty.length > 0) {
-    throw new Error(
-      `${entry.where}: nothing written under ${listOf(empty.map((key) => `"${headingFor(key)}"`))}. ` +
+    unfinished(
+      entry,
+      `nothing written under ${listOf(empty.map((key) => `"${headingFor(key)}"`))}. ` +
         'Write at least one sentence or list item in each.',
     );
   }
