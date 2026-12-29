@@ -18,6 +18,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import parseChangeset from "@changesets/parse";
+import { CATEGORIES, declaredCategory } from "./changelog-categories.js";
 import { repoDir } from "./workspace.js";
 
 /**
@@ -32,6 +33,42 @@ const PUBLISHED_MANIFESTS = [
 const RUNTIME_FIELDS = ["dependencies", "peerDependencies"];
 // Changesets also accepts "none". It releases nothing, which is an empty changeset by another name.
 const BUMPS = ["patch", "minor", "major"];
+/**
+ * The most words a description may run to. The guide is about 60, and a reviewer judges that. This is where
+ * it has stopped being a changelog entry. Table rows do not count, since a list of what replaces each removed
+ * name has to be as long as it is.
+ */
+const MAX_WORDS = 75;
+
+const prefixes = Object.values(CATEGORIES).map(({ label }) => `\`${label}:\``);
+
+/** What is wrong with how a description is written, or `null`. */
+function summaryProblem(path, summary) {
+  const lines = summary.trim().split("\n");
+  if (!declaredCategory(lines[0])) {
+    return `${path} has to start with its category: ${prefixes.join(
+      ", "
+    )}. The release files each entry under that heading.`;
+  }
+  const second = lines
+    .slice(1)
+    .map((line) => line.replace(/^[\s*-]+/, ""))
+    .find((line) => declaredCategory(line));
+  if (second) {
+    return `${path} has a second category further down ("${second.slice(
+      0,
+      40
+    )}"). The release files the whole entry under the first one, so give each category its own changeset.`;
+  }
+  const words = lines
+    .filter((line) => !line.trim().startsWith("|"))
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return words > MAX_WORDS
+    ? `${path} runs to ${words} words, and ${MAX_WORDS} is the limit. Say what changed in a line or two, and put the reasons in the pull request description, which the changelog links to.`
+    : null;
+}
 
 /** What is wrong with one added changeset file, or `null` when it records a real bump. */
 function changesetProblem({ path, content }, packages) {
@@ -64,7 +101,7 @@ function changesetProblem({ path, content }, packages) {
       return `${path} gives "${name}" the bump "${type}". It has to be patch, minor or major.`;
     }
   }
-  return null;
+  return summaryProblem(path, summary);
 }
 
 /** The runtime dependency ranges that differ between two versions of a manifest, as readable phrases. */
