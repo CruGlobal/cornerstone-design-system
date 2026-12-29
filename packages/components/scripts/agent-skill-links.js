@@ -14,7 +14,21 @@ import { docsDir } from '@cruglobal/cornerstone-build-tools/workspace.js';
 import { globbySync } from 'globby';
 
 const PAGE_EXTENSIONS = ['.md', '.mdx', '/index.md', '/index.mdx'];
-const docsUrlRegex = new RegExp(`${DOCS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\s)<>\\]}|\\\\\`"']*`, 'g');
+const DOCS_ADDRESS = DOCS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The address has to end there: a longer name, such as another site's, is not this one.
+const ADDRESS_END = '(?=[/?#\\s)<>\\]}|\\\\`"\'*_!,;:]|\\.(?:\\s|$)|$)';
+/**
+ * A docs URL in one of three places. A Markdown target runs to its `)` and a quoted URL to its quote, so whatever is
+ * inside belongs to the address. A bare URL in prose ends where the markup or the sentence around it does.
+ */
+const docsUrlRegex = new RegExp(
+  [
+    `(?<=\\]\\()(?<target>${DOCS_ADDRESS}${ADDRESS_END}[^\\s)]*)`,
+    `(?<=")(?<quoted>${DOCS_ADDRESS}${ADDRESS_END}[^\\s"]*)`,
+    `(?<bare>${DOCS_ADDRESS}${ADDRESS_END}[^\\s)<>\\]}|\\\\\`"']*)`,
+  ].join('|'),
+  'g',
+);
 const filesByRoot = new Map();
 
 /** Every file the build generates for agents under `buildDir`: the skills' Markdown, and `llms.txt`. */
@@ -29,8 +43,13 @@ export function builtAgentFiles(buildDir) {
 function docsFiles(root) {
   if (!filesByRoot.has(root)) {
     filesByRoot.set(root, {
-      pages: new Set(globbySync('**/*.{md,mdx}', { cwd: path.join(root, 'src', 'content', 'docs') })),
-      assets: new Set(globbySync(['**/*', '!dist/**'], { cwd: path.join(root, 'public') })),
+      // Astro serves a page at its lowercased name.
+      pages: new Set(
+        globbySync('**/*.{md,mdx}', { cwd: path.join(root, 'src', 'content', 'docs') }).map((name) =>
+          name.toLowerCase(),
+        ),
+      ),
+      assets: new Set(globbySync(['**/*', '!dist/**'], { cwd: path.join(root, 'public'), dot: true })),
     });
   }
   return filesByRoot.get(root);
@@ -43,13 +62,10 @@ export function checkDocsLinks(text, root = docsDir()) {
   let checked = 0;
 
   text.split('\n').forEach((line, index) => {
-    for (const [url] of line.matchAll(docsUrlRegex)) {
+    for (const { 0: url, groups } of line.matchAll(docsUrlRegex)) {
       checked += 1;
-      const route = url
-        .slice(DOCS_URL.length)
-        .split(/[?#]/)[0]
-        .replace(/[.,;:*_!]+$/, '')
-        .replace(/^\/+|\/+$/g, '');
+      const address = url.slice(DOCS_URL.length).split(/[?#]/)[0];
+      const route = (groups.bare ? address.replace(/[.,;:*_!]+$/, '') : address).replace(/^\/+|\/+$/g, '');
       if (!assets.has(route) && !PAGE_EXTENSIONS.some((ext) => pages.has((route || 'index') + ext))) {
         broken.push({ line: index + 1, url });
       }

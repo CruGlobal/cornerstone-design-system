@@ -75,8 +75,9 @@ documentation job after it builds the library, and can be run standalone for fas
 - **Absolute links into the docs site that name no page**, in the sources, the built skills and `llms.txt`. A broken
   one in generated text comes from the docs page or JSDoc it was built from, or from `agent-skill.js` or `llms.js`.
   Each one must match a page under `packages/docs/src/content/docs/` or a file under `packages/docs/public/`. It is
-  checked offline, against the source, so it also fails two kinds of good link: a route under `packages/docs/src/pages/`,
-  and a generated file under `/dist/`, such as `llms.txt`
+  checked offline, against the source, so it also fails three kinds of link that work: a route under
+  `packages/docs/src/pages/`, a generated file under `/dist/`, such as `llms.txt`, and a redirect in `astro.config.mjs`,
+  such as `/resources/llms`. Link a redirect's target instead
 
 If the verifier fails after a library change, fix the citation (or the library) before merging.
 

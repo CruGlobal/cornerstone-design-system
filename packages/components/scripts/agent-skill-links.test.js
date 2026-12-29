@@ -17,6 +17,8 @@ describe('checkDocsLinks', () => {
       'src/content/docs/components/index.md',
       'public/assets/images/logo.svg',
       'public/dist/llms.txt',
+      'public/.well-known/site.json',
+      'src/content/docs/resources/README.md',
     ]) {
       mkdirSync(dirname(join(docs, file)), { recursive: true });
       writeFileSync(join(docs, file), '');
@@ -56,11 +58,41 @@ describe('checkDocsLinks', () => {
     assert.deepEqual(checkDocsLinks('[Lit](https://lit.dev/nothing-here)', docs), { checked: 0, broken: [] });
   });
 
-  it('should end a link where its markup ends, and ignore its query', () => {
-    const button = `${DOCS_URL}/components/button`;
-    const text = `**${button}** ${button}?tab=api#sizes <td>${button}</td> {${button}} | ${button}| \\[${button}]`;
+  // One link to a line, so a rule that stops working fails on the ending it was for.
+  for (const [name, wrap] of [
+    ['bold text', (url) => `**${url}**`],
+    ['italic text', (url) => `_${url}_`],
+    ['an exclamation', (url) => `Read ${url}!`],
+    ['a sentence', (url) => `Read ${url}.`],
+    ['a tag', (url) => `<td>${url}</td>`],
+    ['a brace', (url) => `{${url}}`],
+    ['a bracket', (url) => `[${url}]`],
+    ['a table cell', (url) => `|${url}|`],
+    ['a backslash', (url) => `${url}\\`],
+    ['a query', (url) => `${url}?tab=api#sizes`],
+  ]) {
+    it(`should end a bare link before ${name}`, () => {
+      assert.deepEqual(checkDocsLinks(wrap(`${DOCS_URL}/components/button`), docs), { checked: 1, broken: [] });
+    });
+  }
 
-    assert.deepEqual(checkDocsLinks(text, docs), { checked: 6, broken: [] });
+  it('should read a Markdown target and a quoted address to their ends', () => {
+    const text = [`[a](${DOCS_URL}/components/button})`, `<a href="${DOCS_URL}/components/button_">`].join('\n');
+
+    assert.deepEqual(checkDocsLinks(text, docs).broken, [
+      { line: 1, url: `${DOCS_URL}/components/button}` },
+      { line: 2, url: `${DOCS_URL}/components/button_` },
+    ]);
+  });
+
+  it('should ignore a site whose address only starts the same', () => {
+    assert.equal(checkDocsLinks(`${DOCS_URL}-figma/start ${DOCS_URL}.example/start`, docs).checked, 0);
+  });
+
+  it('should accept a dotfile in public, and a page at its lowercased name', () => {
+    const text = `${DOCS_URL}/.well-known/site.json ${DOCS_URL}/resources/readme`;
+
+    assert.deepEqual(checkDocsLinks(text, docs), { checked: 2, broken: [] });
   });
 
   it('should report a page or an asset spelled in the wrong case', () => {
