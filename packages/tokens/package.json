@@ -55,7 +55,7 @@
     "validate": "node scripts/validate-tokens.mjs && node ../components/tools/daisyui.mjs --check",
     "build": "node build.mjs && tsc -p libraries/mui/tsconfig.json",
     "prepublishOnly": "npm run build",
-    "test": "node scripts/check-mui-export.mjs"
+    "test": "node --test scripts/validate-tokens.test.mjs && node scripts/check-mui-export.mjs"
   },
   "peerDependencies": {
     "@mui/material": ">=5"

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Token validator for Cornerstone Design System.
 // Rules: E1-E4 fail; W1-W2 warn. Exits 1 on any error.
+// Validates `tokens/`, or the folder given as the first argument, which is how its tests run it.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const TOKENS = join(ROOT, 'tokens');
+const TOKENS = process.argv[2] ?? join(ROOT, 'tokens');
 
 const HEX_RE = /^#[0-9a-fA-F]{3,8}$/;
 const RGB_RE = /^(rgb|rgba|hsl|hsla)\(/i;
@@ -95,13 +96,13 @@ function validateLeaf(file, path, leaf, namespace, mergedMap) {
         err(
           file,
           path,
-          `E2 cmp may not alias other cmp tokens, got \`{${aliasPath}}\``,
+          `E2 cmp may not alias other cmp tokens, got \`{${aliasPath}}\``
         );
       } else if (aliasPath.startsWith('_ref.')) {
-        warn(
+        err(
           file,
           path,
-          `cmp aliases _ref directly (skipping _sys): \`{${aliasPath}}\``,
+          `E2 cmp must alias _sys, not _ref directly, got \`{${aliasPath}}\``
         );
       } else if (!aliasPath.startsWith('_sys.')) {
         err(file, path, `E2 cmp must alias _sys, got \`{${aliasPath}}\``);
@@ -113,7 +114,7 @@ function validateLeaf(file, path, leaf, namespace, mergedMap) {
       warn(
         file,
         path,
-        `W2 alias type mismatch: ${path} is ${$type} but target is ${target.$type}`,
+        `W2 alias type mismatch: ${path} is ${$type} but target is ${target.$type}`
       );
     }
     // W1 — cross-brand alias
@@ -127,7 +128,7 @@ function validateLeaf(file, path, leaf, namespace, mergedMap) {
           warn(
             file,
             path,
-            `W1 cross-brand alias: ${brand}-* mode aliases _ref.color.${refBrand}.*`,
+            `W1 cross-brand alias: ${brand}-* mode aliases _ref.color.${refBrand}.*`
           );
         }
       }
@@ -180,13 +181,15 @@ if (warnings.length) {
   console.error('\nWARNINGS:');
   for (const warning of warnings) {
     console.error(
-      `  ${rel(warning.file)}  ${warning.path}\n    ${warning.msg}`,
+      `  ${rel(warning.file)}  ${warning.path}\n    ${warning.msg}`
     );
   }
 }
 
 console.error(
-  `\n${errors.length} error${errors.length === 1 ? '' : 's'}, ${warnings.length} warning${warnings.length === 1 ? '' : 's'}`,
+  `\n${errors.length} error${errors.length === 1 ? '' : 's'}, ${
+    warnings.length
+  } warning${warnings.length === 1 ? '' : 's'}`
 );
 
 process.exit(errors.length > 0 ? 1 : 0);

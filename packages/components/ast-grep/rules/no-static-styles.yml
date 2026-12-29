@@ -1,14 +1,21 @@
 id: no-static-styles
 language: TypeScript
-severity: warning
+severity: error
 message: Declare component styles on `static css`, not `static styles`.
 note: >-
   `CornerstoneElement` defines `static get styles()` to prepend the shared host styles to whatever
   `static css` holds. A component that assigns `static styles` itself replaces that getter and drops
-  the host styles. See packages/components/CLAUDE.md.
+  the host styles. A component that only prints text may opt out of every style with a getter that
+  returns `[]`, as `cs-format-date` does. See packages/components/CLAUDE.md.
 files:
   - 'src/components/**/*.ts'
 rule:
-  pattern:
-    context: 'class A { static styles = $VALUE }'
-    selector: public_field_definition
+  has:
+    field: name
+    regex: '^styles$'
+  regex: '^(\w+\s+)*static\s'
+  any:
+    - kind: public_field_definition
+    - kind: method_definition
+      not:
+        regex: '\{\s*return \[\];\s*\}$'

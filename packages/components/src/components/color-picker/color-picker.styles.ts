@@ -25,6 +25,8 @@ export default css`
     height: var(--cs-color-picker-grid-height, 12em);
     background-image:
       linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 100%),
+      /* White is part of the colour being picked, so no theme changes it. */
+      /* ast-grep-ignore: no-raw-hex-in-component-styles */
       linear-gradient(to right, #fff 0%, rgba(255, 255, 255, 0) 100%);
     border-top-left-radius: calc(var(--cs-border-radius-m) - var(--cs-border-width-s));
     border-top-right-radius: calc(var(--cs-border-radius-m) - var(--cs-border-width-s));

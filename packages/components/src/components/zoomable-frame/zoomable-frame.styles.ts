@@ -39,6 +39,8 @@ export default css`
     padding: 0.25em 0.5em;
     gap: 0.5em;
     border-radius: var(--cs-border-radius-s);
+    /* The bar sits on whatever page the frame loads, so it stays dark in every theme. */
+    /* ast-grep-ignore: no-raw-hex-in-component-styles */
     background: #000b;
     color: white;
     font-size: min(12px, 0.75em);
