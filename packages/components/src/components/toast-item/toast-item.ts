@@ -102,14 +102,18 @@ export default class CsToastItem extends CornerstoneElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.stopTimer();
-    this.isShowing = false;
+    // Not stopTimer(): a toast item that is only being moved still has to count down once it has shown.
+    this.cancelCountdown();
+    this.isHovering = false;
+    this.isFocused = false;
     this.removeEventListener('pointerenter', this.handlePointerEnter);
     this.removeEventListener('pointerleave', this.handlePointerLeave);
   }
 
   /** @internal Starts the toast item's timer and shows it. Called by the parent toast component. */
   async startTimer() {
+    this.isStopped = false;
+
     // Dispatch show event
     const showEvent = new CsShowEvent();
     this.dispatchEvent(showEvent);
@@ -119,15 +123,14 @@ export default class CsToastItem extends CornerstoneElement {
     }
 
     // Animate in
-    this.isStopped = false;
     this.isShowing = true;
     await this.updateComplete;
     await animateWithClass(this.toastItemElement, 'show');
     this.isShowing = false;
     this.dispatchEvent(new CsAfterShowEvent());
 
-    // Someone may have reached the toast while it was showing, or stopped it
-    if (!this.isStopped) {
+    // It may have been stopped, dismissed or removed while it was showing
+    if (!this.isStopped && this.isConnected) {
       this.startCountdown();
     }
   }

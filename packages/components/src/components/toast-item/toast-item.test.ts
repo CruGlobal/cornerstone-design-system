@@ -1,4 +1,4 @@
-import { expect, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { emulateMedia, resetMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
@@ -307,6 +307,44 @@ describe('<cs-toast-item>', () => {
           }
         });
 
+        it('should not start the countdown when a cs-show listener calls stopTimer()', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+
+          el.addEventListener('cs-hide', hideHandler);
+          el.addEventListener('cs-show', () => el.stopTimer());
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            clock.tick(1000);
+
+            expect(hideHandler.callCount).to.equal(0);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should hide once when dismissed during the show animation', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+          // Keeps the toast in the page past its duration, so a countdown that began would be seen to end.
+          const remove = sinon.stub(el, 'remove');
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            void el.hide();
+            await finishShowing();
+            clock.tick(1000);
+
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+            remove.restore();
+          }
+        });
+
         it('should still count down after a cancelled hide during the show animation', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
           const hideHandler = sinon.spy((event: Event) => event.preventDefault());
@@ -556,7 +594,48 @@ describe('<cs-toast-item>', () => {
             clock.tick(1000);
 
             // Timer should have been stopped, so no hide event
-            expect(hideHandler).to.not.have.been.called;
+            expect(hideHandler.callCount).to.equal(0);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should not start the countdown when removed during the show animation', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            await startShowing(el);
+            el.remove();
+            // Removing it ends the animation at once in some engines and never in others, so there is no end to await.
+            await aTimeout(0);
+            clock.tick(1000);
+
+            expect(hideHandler.callCount).to.equal(0);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should still count down when moved during the show animation', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            // Hovered when it moved, which is over once it leaves the page
+            el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+            el.parentElement!.append(el);
+            await finishShowing();
+            clock.tick(180);
+            expect(hideHandler.callCount).to.equal(0);
+
+            clock.tick(40);
+            expect(hideHandler.callCount).to.equal(1);
           } finally {
             clock.restore();
           }
