@@ -13,6 +13,8 @@ export interface AxNode {
   description?: string;
   expanded?: boolean;
   haspopup?: string;
+  /** `aria-pressed` on a toggle button. */
+  pressed?: boolean | 'mixed';
   children?: AxNode[];
 }
 

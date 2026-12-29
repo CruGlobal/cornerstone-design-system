@@ -279,6 +279,29 @@ The bar cuts the side padding to 4px with `--cs-button-stacked-padding-inline`. 
 - **Render one navigation the same way twice.** If the same navigation shows as a side rail on wide screens and a bottom bar on narrow ones, give both the same links in the same order, and add `hidden` to the copy that isn't showing so it leaves the tab order and the accessibility tree.
 - **Mark the current page with more than colour.** Changing the current item from `plain` to `filled` is not enough on its own: the two differ by only 1.25:1 to 1.47:1, and forced colours mode drops the fill altogether. Add a cue that isn't colour, such as a bar under the item. Setting `aria-current` on a `cs-button` does not reach the link inside it.
 
+### Toggle Button
+
+For a button that turns something on and off, set `pressed` to `"true"` or `"false"`. A screen reader then says whether it is pressed. Leave `pressed` unset on every other button. It takes a string, so a bare `<cs-button pressed>` does nothing, and a link button (`href`) ignores it.
+
+The button does not flip `pressed` or change how it looks, so your app does both. Show the state with more than colour, such as a filled icon. Keep the label the same: "Upvote, pressed" says it all, and a label that also changes to "Remove upvote" says it twice.
+
+```html {.example}
+<cs-button class="vote" appearance="outlined" pressed="false">
+  <cs-icon slot="start" name="thumb_up"></cs-icon>
+  Upvote
+</cs-button>
+
+<script type="module">
+  const button = document.querySelector('cs-button.vote');
+
+  button.addEventListener('click', () => {
+    const pressed = button.pressed !== 'true';
+    button.pressed = String(pressed);
+    button.querySelector('cs-icon').variant = pressed ? 'fill' : 'regular';
+  });
+</script>
+```
+
 ### Caret
 
 Use the `with-caret` attribute to add a dropdown indicator when a button triggers a dropdown, menu, or popover. The caret takes the place of anything in the `end` slot. A badge there still shows, pinned to the button's top corner. Its text joins the button's accessible name, as on any button. On an icon-only button, follow [Icon Button With a Badge](#icon-button-with-a-badge).

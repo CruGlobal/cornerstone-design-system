@@ -174,6 +174,7 @@ or goes stale when your app changes the original. Use these instead:
   technology yet (see [Known gaps](#known-gaps)).
 - **`aria-current`** has no way in yet. A `current` property on `cs-button` and `cs-breadcrumb-item` is planned
   (UIUX-213).
+- **`aria-pressed`** comes from `pressed` on `cs-button`, for a [toggle button](/components/button#toggle-button).
 - **`aria-expanded` and `aria-haspopup`** come from [`cs-dropdown`](/components/dropdown). Put the button in its
   `trigger` slot, and the dropdown sets both on the control.
 

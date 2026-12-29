@@ -106,6 +106,14 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
    */
   @property({ attribute: 'with-caret', type: Boolean, reflect: true }) withCaret = false;
 
+  /**
+   * Makes the button a toggle and says whether it is on: `"true"` is pressed and `"false"` is not pressed. Leave it
+   * unset for any other button. It takes a string, so a bare `pressed` attribute does nothing. Rendered as
+   * `aria-pressed` on the inner `<button>`, and ignored when `href` is set. The button looks the same either way, so
+   * show the state yourself, with more than color, and keep the label the same.
+   */
+  @property({ reflect: true }) pressed?: 'true' | 'false';
+
   /** Disables the button. */
   @property({ type: Boolean }) disabled = false;
 
@@ -173,7 +181,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    if (this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled) {
+    const staleLink = this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled;
+    const stalePressed = this.button.getAttribute('aria-pressed') !== (this.pressedState()?.toString() ?? null);
+    if (staleLink || stalePressed) {
       this.requestUpdate();
     }
   }
@@ -307,9 +317,19 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   }
 
   // Hydration never rewrites the server's attributes, so the first render repeats them and firstUpdated() catches up.
+  private serverRendered() {
+    return !isServer && this.didSSR && !this.hasUpdated ? this.button : null;
+  }
+
   private isLinkDisabled() {
-    const serverLink = !isServer && this.didSSR && !this.hasUpdated ? this.button : null;
+    const serverLink = this.serverRendered();
     return serverLink ? serverLink.hasAttribute('aria-disabled') : this.disabled;
+  }
+
+  // A bare `pressed` attribute is an empty string, which is not an ARIA token.
+  private pressedState() {
+    const pressed = this.pressed as string | undefined;
+    return this.isLink() || pressed === '' ? undefined : pressed;
   }
 
   @watch('disabled', { waitUntilFirstUpdate: true })
@@ -371,6 +391,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   render() {
     const isLink = this.isLink();
+    const serverButton = this.serverRendered();
+    const pressed = serverButton ? serverButton.getAttribute('aria-pressed') : this.pressedState();
     const isDisabled = isLink ? this.isLinkDisabled() : this.disabled;
     // Inside a disabled fieldset the link still takes the pointer, so an href would open from a middle click.
     const isDisabledLink = isLink && isDisabled;
@@ -400,6 +422,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         role=${ifDefined(isLink ? (isDisabledLink ? 'link' : undefined) : 'button')}
         aria-disabled=${ifDefined(isDisabledLink ? 'true' : undefined)}
         aria-busy=${this.loading ? 'true' : 'false'}
+        aria-pressed=${ifDefined(pressed)}
         tabindex=${isDisabled ? '-1' : '0'}
         @invalid=${this.isButton() ? this.handleInvalid : null}
         @click=${this.handleClick}
