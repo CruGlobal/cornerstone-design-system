@@ -1,12 +1,12 @@
-import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
-import { emulateMedia } from '@web/test-runner-commands';
+import { expect, oneEvent, waitUntil } from '@open-wc/testing';
+import { emulateMedia, resetMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import { expectAnimationDuration } from '../../internal/test/expect-animation-duration.js';
 import { useFakeFrameClock } from '../../internal/test/fake-frame-clock.js';
 import { finishAnimations, settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
-import { clickOnElement, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement } from '../../internal/test/pointer-utilities.js';
 import type CsToastItem from './toast-item.js';
 
 /**
@@ -14,10 +14,23 @@ import type CsToastItem from './toast-item.js';
  * frame loop, so tests that time it run under `useFakeFrameClock()` and tick it by hand.
  */
 async function startTimerSettled(el: CsToastItem) {
+  const finishShowing = await startShowing(el);
+  await finishShowing();
+}
+
+/**
+ * Starts the timer and stops while the toast is still animating in. Call the function it resolves with to finish the
+ * animation, which is when the countdown would begin.
+ */
+async function startShowing(el: CsToastItem) {
   const started = el.startTimer();
   await el.updateComplete;
-  finishAnimations(el);
-  await started;
+  expect(el.shadowRoot!.querySelector('.toast-item')!.classList.contains('show'), 'should be showing').to.be.true;
+
+  return async () => {
+    finishAnimations(el);
+    await started;
+  };
 }
 
 describe('<cs-toast-item>', () => {
@@ -203,6 +216,9 @@ describe('<cs-toast-item>', () => {
       });
 
       describe('close button', () => {
+        // The click leaves the real pointer where the next test's toast appears, and hovering holds a toast open.
+        afterEach(() => resetMouse());
+
         it('should hide when close button is clicked', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="0">Test message</cs-toast-item>`);
           const hideHandler = sinon.spy();
@@ -217,6 +233,8 @@ describe('<cs-toast-item>', () => {
         });
       });
 
+      // These count calls rather than use sinon-chai: on a failure, its message prints the event, and with it the page,
+      // which hangs the run instead of failing the test.
       describe('timer behavior', () => {
         it('should auto-dismiss after duration expires', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
@@ -228,10 +246,10 @@ describe('<cs-toast-item>', () => {
             await startTimerSettled(el);
 
             clock.tick(90);
-            expect(hideHandler).to.not.have.been.called;
+            expect(hideHandler.callCount).to.equal(0);
 
             clock.tick(30);
-            expect(hideHandler).to.have.been.calledOnce;
+            expect(hideHandler.callCount).to.equal(1);
           } finally {
             clock.restore();
           }
@@ -247,7 +265,7 @@ describe('<cs-toast-item>', () => {
             await startTimerSettled(el);
             clock.tick(10_000);
 
-            expect(hideHandler).to.not.have.been.called;
+            expect(hideHandler.callCount).to.equal(0);
           } finally {
             clock.restore();
           }
@@ -258,41 +276,131 @@ describe('<cs-toast-item>', () => {
           const hideHandler = sinon.spy();
 
           el.addEventListener('cs-hide', hideHandler);
-          el.startTimer();
-          el.stopTimer();
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            clock.tick(50);
+            el.stopTimer();
+            clock.tick(1000);
 
-          await aTimeout(200);
+            expect(hideHandler.callCount).to.equal(0);
+          } finally {
+            clock.restore();
+          }
+        });
 
-          expect(hideHandler).to.not.have.been.called;
+        it('should not start the countdown when stopTimer() is called during the show animation', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            el.stopTimer();
+            await finishShowing();
+            clock.tick(1000);
+
+            expect(hideHandler.callCount).to.equal(0);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should still count down after a cancelled hide during the show animation', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy((event: Event) => event.preventDefault());
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            await el.hide();
+            expect(hideHandler.callCount).to.equal(1);
+
+            await finishShowing();
+            clock.tick(120);
+            expect(hideHandler.callCount).to.equal(2);
+          } finally {
+            clock.restore();
+          }
         });
       });
 
       describe('hover behavior', () => {
+        const enter = () => new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true });
+        const leave = () => new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true });
+
         it('should pause timer on mouse enter and reset on leave', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
           const hideHandler = sinon.spy();
 
           el.addEventListener('cs-hide', hideHandler);
-          el.startTimer();
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            clock.tick(150);
 
-          // Hover over the element to pause
-          await moveMouseOnElement(el);
-          el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+            // Hovering holds it open for longer than its duration
+            el.dispatchEvent(enter());
+            clock.tick(1000);
+            expect(hideHandler.callCount).to.equal(0);
 
-          // Wait longer than the original duration
-          await aTimeout(300);
+            // Leaving starts the whole duration again, not the 50 ms that were left
+            el.dispatchEvent(leave());
+            clock.tick(180);
+            expect(hideHandler.callCount).to.equal(0);
 
-          // Should not have hidden yet since we're hovering
-          expect(hideHandler).to.not.have.been.called;
+            clock.tick(40);
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+          }
+        });
 
-          // Leave the element to resume
-          el.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+        it('should stay open when hovered during the show animation, until the mouse leaves', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
 
-          // Now it should eventually hide
-          await waitUntil(() => hideHandler.calledOnce, 'Expected cs-hide to be called after mouse leave', {
-            timeout: 500,
-          });
-          expect(hideHandler).to.have.been.calledOnce;
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            el.dispatchEvent(enter());
+            await finishShowing();
+            clock.tick(1000);
+            expect(hideHandler.callCount).to.equal(0);
+
+            el.dispatchEvent(leave());
+            clock.tick(220);
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should count down once, from the end of the show animation, when the mouse only passes over it', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy();
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            el.dispatchEvent(enter());
+            el.dispatchEvent(leave());
+            clock.tick(1000);
+            expect(hideHandler.callCount, 'while it is still showing').to.equal(0);
+
+            await finishShowing();
+            clock.tick(180);
+            expect(hideHandler.callCount).to.equal(0);
+
+            clock.tick(40);
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+          }
         });
 
         it('should not pause timer for touch events', async () => {
@@ -309,7 +417,7 @@ describe('<cs-toast-item>', () => {
 
             // Should still hide since touch doesn't pause
             clock.tick(120);
-            expect(hideHandler).to.have.been.calledOnce;
+            expect(hideHandler.callCount).to.equal(1);
           } finally {
             clock.restore();
           }
@@ -319,62 +427,76 @@ describe('<cs-toast-item>', () => {
       describe('focus behavior', () => {
         it('should pause timer when close button receives focus and resume on blur', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
+          const closeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
           const hideHandler = sinon.spy();
 
           el.addEventListener('cs-hide', hideHandler);
-          el.startTimer();
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            clock.tick(150);
 
-          // Focus the close button to pause
+            // Focus holds it open for longer than its duration
+            closeButton.focus();
+            clock.tick(1000);
+            expect(hideHandler.callCount).to.equal(0);
+
+            closeButton.blur();
+            clock.tick(180);
+            expect(hideHandler.callCount).to.equal(0);
+
+            clock.tick(40);
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should stay open when the close button is focused during the show animation, until it loses focus', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
           const closeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
-          closeButton.focus();
+          const hideHandler = sinon.spy();
 
-          // Wait longer than the original duration
-          await aTimeout(300);
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            const finishShowing = await startShowing(el);
+            closeButton.focus();
+            await finishShowing();
+            clock.tick(1000);
+            expect(hideHandler.callCount).to.equal(0);
 
-          // Should not have hidden yet since close button is focused
-          expect(hideHandler).to.not.have.been.called;
-
-          // Blur the close button to resume
-          closeButton.blur();
-
-          // Now it should eventually hide
-          await waitUntil(() => hideHandler.calledOnce, 'Expected cs-hide to be called after focus leaves', {
-            timeout: 500,
-          });
-          expect(hideHandler).to.have.been.calledOnce;
+            closeButton.blur();
+            clock.tick(220);
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+          }
         });
 
         it('should not resume timer when focus leaves but mouse is still hovering', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="200">Test message</cs-toast-item>`);
+          const closeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
           const hideHandler = sinon.spy();
 
           el.addEventListener('cs-hide', hideHandler);
-          el.startTimer();
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+            closeButton.focus();
 
-          // Hover over the element
-          el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
+            // Focus leaves, but the mouse is still over it
+            closeButton.blur();
+            clock.tick(1000);
+            expect(hideHandler.callCount).to.equal(0);
 
-          // Also focus the close button
-          const closeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
-          closeButton.focus();
-
-          // Blur the close button (but still hovering)
-          closeButton.blur();
-
-          // Wait longer than the original duration
-          await aTimeout(300);
-
-          // Should not have hidden because mouse is still hovering
-          expect(hideHandler).to.not.have.been.called;
-
-          // Leave the element to fully resume
-          el.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
-
-          // Now it should eventually hide
-          await waitUntil(() => hideHandler.calledOnce, 'Expected cs-hide to be called after both leave', {
-            timeout: 500,
-          });
-          expect(hideHandler).to.have.been.calledOnce;
+            el.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true }));
+            clock.tick(220);
+            expect(hideHandler.callCount).to.equal(1);
+          } finally {
+            clock.restore();
+          }
         });
       });
 

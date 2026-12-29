@@ -65,6 +65,10 @@ export default class CsToastItem extends CornerstoneElement {
   private startTime: number | null = null;
   private isHovering = false;
   private isFocused = false;
+  // The show animation is running, so the countdown has not begun and nothing may begin it early.
+  private isShowing = false;
+  // The timer was stopped since it was last started, so the countdown must not begin once the toast has shown.
+  private isStopped = false;
 
   @query('.toast-item') toastItemElement: HTMLElement;
 
@@ -99,6 +103,7 @@ export default class CsToastItem extends CornerstoneElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.stopTimer();
+    this.isShowing = false;
     this.removeEventListener('pointerenter', this.handlePointerEnter);
     this.removeEventListener('pointerleave', this.handlePointerLeave);
   }
@@ -114,20 +119,38 @@ export default class CsToastItem extends CornerstoneElement {
     }
 
     // Animate in
+    this.isStopped = false;
+    this.isShowing = true;
     await this.updateComplete;
     await animateWithClass(this.toastItemElement, 'show');
+    this.isShowing = false;
     this.dispatchEvent(new CsAfterShowEvent());
 
-    // Start the countdown if there's a duration
-    if (this.duration > 0 && Number.isFinite(this.duration)) {
-      this.startTime = performance.now();
-      this.timeLeft = 100;
-      this.tick();
+    // Someone may have reached the toast while it was showing, or stopped it
+    if (!this.isStopped) {
+      this.startCountdown();
     }
   }
 
-  /** @internal Stops the toast item's timer. */
+  /** @internal Stops the toast item's timer, including one that is waiting for the toast item to finish showing. */
   stopTimer() {
+    this.isStopped = true;
+    this.cancelCountdown();
+  }
+
+  /** Counts down from the full duration, unless there is none or hover or focus is holding the toast item open. */
+  private startCountdown() {
+    if (this.isHovering || this.isFocused || this.duration <= 0 || !Number.isFinite(this.duration)) {
+      return;
+    }
+
+    this.cancelCountdown();
+    this.startTime = performance.now();
+    this.timeLeft = 100;
+    this.tick();
+  }
+
+  private cancelCountdown() {
     if (this.animationFrame !== null) {
       cancelAnimationFrame(this.animationFrame);
       this.animationFrame = null;
@@ -152,7 +175,7 @@ export default class CsToastItem extends CornerstoneElement {
 
   /** Hides the toast item with animation and removes it from the DOM. */
   async hide() {
-    this.stopTimer();
+    this.cancelCountdown();
 
     // Dispatch hide event
     const hideEvent = new CsHideEvent();
@@ -161,6 +184,8 @@ export default class CsToastItem extends CornerstoneElement {
     if (hideEvent.defaultPrevented) {
       return;
     }
+
+    this.stopTimer();
 
     // Animate out
     await animateWithClass(this.toastItemElement, 'hide');
@@ -175,15 +200,14 @@ export default class CsToastItem extends CornerstoneElement {
   }
 
   private pauseTimer() {
-    this.stopTimer();
+    this.cancelCountdown();
     this.timeLeft = 100;
   }
 
   private resumeTimer() {
-    // Only resume if neither hover nor focus is keeping it paused
-    if (!this.isHovering && !this.isFocused && this.duration > 0) {
-      this.startTime = performance.now();
-      this.tick();
+    // While the toast item is still showing, startTimer() begins the countdown once it has shown
+    if (!this.isShowing) {
+      this.startCountdown();
     }
   }
 
