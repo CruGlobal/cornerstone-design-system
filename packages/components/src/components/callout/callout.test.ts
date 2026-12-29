@@ -1,7 +1,9 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
+import { isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsCallout from './callout.js';
 
 describe('<cs-callout>', () => {
@@ -164,6 +166,38 @@ describe('<cs-callout>', () => {
           el.focus();
           expect(document.activeElement, 'after focus()').to.equal(input);
           expect(el.hasAttribute('tabindex')).to.be.false;
+        });
+
+        it('should take the role, name and description an app gives it', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-callout
+                id="named"
+                tabindex="-1"
+                role="group"
+                aria-labelledby="named-title"
+                aria-describedby="named-text"
+              >
+                <strong id="named-title">Your changes weren't saved</strong>
+                <span id="named-text">Enter an email address</span>
+              </cs-callout>
+            </div>
+          `);
+          const el = wrapper.querySelector('cs-callout')!;
+
+          if (isWebkit) {
+            // Linux WebKit reads a cs-* host as missing from its tree, so check what the names point at instead.
+            expect(el.getAttribute('role')).to.equal('group');
+            expect(document.getElementById(el.getAttribute('aria-labelledby')!)).to.exist;
+            expect(document.getElementById(el.getAttribute('aria-describedby')!)).to.exist;
+          } else {
+            const node = await axNodeInTree('#named');
+            expect(node.role).to.equal('group');
+            expect(node.name).to.equal("Your changes weren't saved");
+            expect(node.description).to.equal('Enter an email address');
+          }
+
+          await expect(wrapper).to.be.accessible();
         });
 
         it('should show the focus ring when the app makes it focusable and moves focus to it', async () => {

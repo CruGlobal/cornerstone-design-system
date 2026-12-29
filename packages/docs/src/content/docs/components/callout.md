@@ -152,7 +152,7 @@ Icons are optional. Omit the `icon` slot for a text-only callout.
 
 A callout never takes focus by itself. When a submit fails, your app can send people to one that says what went wrong:
 
-- Give the callout `tabindex="-1"`, `role="group"`, and an `aria-labelledby` that points to its heading, so a screen reader has a name to say.
+- Give the callout `tabindex="-1"`, `role="group"`, and an `aria-labelledby` that points to its heading, so a screen reader has a name to say. For a short message, point `aria-describedby` at the text that says what to do.
 - Move focus after every failed submit, and never while someone is typing.
 - Don't add `role="alert"` as well. A screen reader may then read the message twice.
 
@@ -162,10 +162,10 @@ Press <kbd>Enter</kbd> on the button to see the focus ring. After a mouse click,
 
 ```html {.example}
 <div class="callout-focus">
-  <cs-callout variant="danger" tabindex="-1" role="group" aria-labelledby="callout-focus-title">
+  <cs-callout variant="danger" tabindex="-1" role="group" aria-labelledby="callout-focus-title" aria-describedby="callout-focus-text">
     <cs-icon slot="icon" name="error" variant="fill"></cs-icon>
     <strong id="callout-focus-title">Your changes weren't saved</strong><br />
-    Enter an email address, then try again.
+    <span id="callout-focus-text">Enter an email address, then try again.</span>
   </cs-callout>
   <br />
   <cs-button>Save</cs-button>
@@ -182,13 +182,28 @@ Press <kbd>Enter</kbd> on the button to see the focus ring. After a mouse click,
 </script>
 ```
 
-[Page](/components/page) keeps space for its own headers, so `scrollIntoView()` clears them with nothing else to set. If your app has its own sticky header and no Page, set `--cs-callout-scroll-margin-block-start` to the header's height plus a little room for the focus ring. The property has no effect inside Page. For a sticky bar of your own there, set `scroll-margin-block-start` on the callout.
+#### Keeping Space Above It
+
+`--cs-callout-scroll-margin-block-start` is the space `scrollIntoView()` leaves above the callout. Set it to the height of your sticky header, plus a little room for the focus ring. With no sticky header, set it to that little room alone, such as `0.5em`, or the top of the ring is cut off.
 
 ```css
 cs-callout {
   --cs-callout-scroll-margin-block-start: calc(4rem + 0.5em);
 }
 ```
+
+[Page](/components/page) sets this space itself, so its headers are cleared with nothing else to set and the property has no effect there. If you add a sticky bar of your own inside Page, set `scroll-margin-block-start` on the callout. That replaces Page's space, so include its headers:
+
+```css
+cs-callout {
+  scroll-margin-block-start: calc(
+    var(--cs-page-banner-height, 0px) + var(--cs-page-header-height, 0px) + var(--cs-page-subheader-height, 0px) + 3rem +
+      0.5em
+  );
+}
+```
+
+Page can't reach a callout inside another component's shadow root. Set the property there, with the same heights.
 
 ### Customizing
 
