@@ -70,11 +70,14 @@ and running only the group has tested the previous build.
 - Tests iterate `for (const fixture of fixtures)` from `src/internal/test/fixture.js` so every assertion runs
   in both render modes. A test outside the loop is client-only; say so in its name or move it in.
 - **A branch that returns early under `fixture.type === 'ssr-client-hydrated'` passes while asserting
-  nothing.** UIUX-119 tracks the ones still in the suite. Flag any new one as a blocker; an existing one the
-  PR touches is fixed or gets its reason recorded in the test.
+  nothing.** UIUX-119 tracks the ones still in the suite. `npm run test:suite` fails on a new condition on
+  `fixture.type` without `// SSR: <what differs>` above it, and on a switched-off test without
+  `// Skipped: <reason and ticket>`. Review the reason: it names a real difference, not "fails in CI". An existing
+  one the PR touches is fixed or gets its reason, and comes off the script's list.
 - Form controls call `runFormControlBaseTests({ tagName, formValue })` from
   `src/internal/test/form-control-base-tests.js`. Omitting `formValue` leaves reset untested; it is omitted
-  only for controls that own no value (`cs-button`, `cs-radio`).
+  only for controls that own no value (`cs-button`, `cs-radio`). `test:suite` checks this, the loop, and that
+  every component has an accessibility assertion, so review what the assertions prove.
 
 **Accessibility assertions**
 
@@ -112,7 +115,7 @@ after a fixed sleep cannot fail (#235).
 **The check scripts are tests too**
 
 `test:parts` (`check-css-parts.js`), `test:properties` (`check-css-properties.js`), `test:base-path`,
-`test:docs-url`, `test:scripts` (the `node --test` files beside the scripts), `verify:skills` and `lint:ast-grep` (whose `ast-grep test` runs `ast-grep/rule-tests/`
+`test:docs-url`, `test:slots`, `test:conventions`, `test:suite`, `test:scripts` (the `node --test` files beside the scripts), `verify:skills` and `lint:ast-grep` (whose `ast-grep test` runs `ast-grep/rule-tests/`
 first) in `packages/components`; `check:assets`, `check:pages` (with `test:displayed-source`, for the code
 it skips), `check:tokens`, `check:components`, `check:anatomy`, `check:contrast`, `check:variants`,
 `check:a11y` (with `test:a11y`, which proves it can fail), `test:inspiration` and `check:markdown-remark`

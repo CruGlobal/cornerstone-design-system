@@ -95,6 +95,9 @@ Missing tags will cause missing documentation and incomplete CEM output. `npm ru
 - **Framework**: `@open-wc/testing` with `web-test-runner` (Playwright: Chromium, Firefox, WebKit).
 - **Fixture**: Import `{ fixtures }` from `src/internal/test/fixture.js` — an array of CSR/SSR-aware fixture functions (`clientFixture`, `hydratedFixture`). For simple CSR-only tests, `fixture` from `@open-wc/testing` also works.
 - **Accessibility**: `await expect(el).to.be.accessible();`
+- **Leaving something out**: a condition on `fixture.type` needs `// SSR: <what differs>` on the line above it, and a
+  switched-off test needs `// Skipped: <reason and ticket>`. `npm run test:suite` checks both, and that every component
+  has the fixtures loop, the accessibility assertion and, for a form control, a `formValue`.
 - **Form controls**: `runFormControlBaseTests({ tagName: 'cs-input', formValue: { dirtyValue: 'x' } })` from `src/internal/test/form-control-base-tests.js` — validity **and** reset. Pass `formValue` or reset goes untested: `property: 'checked'` for boolean controls (the dirty value is derived), `dirtyValue` for everything else. Use `init` when the value must match a child, as `cs-select` does with its options. Omit `formValue` only when the control owns no value — `cs-button`, `cs-radio` — which records that rather than hiding it.
 - **Spies/stubs**: Sinon. **Async helpers**: `aTimeout(ms)`, `waitUntil(() => condition)`.
 - **Run single component**: `npx --no -- web-test-runner --group <name>` runs it once (group = component name without `cs-` prefix). `npm run test:component -- <name>` watches, and fails without an interactive terminal, so agents use the first. Keep `--no`: without it, a checkout that skipped `npm ci` downloads an unrelated package of that name.

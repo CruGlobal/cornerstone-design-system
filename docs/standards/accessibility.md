@@ -118,9 +118,9 @@ as the dialog, drawer, dropdown and popup tests do.
 
 **What the tests prove, and what they do not**
 
-- 59 of 70 components assert `to.be.accessible()` on three engines in both render modes; the eleven that do
-  not are utilities rendering nothing interactive, by decision. A new interactive component without the
-  assertion is a blocker.
+- Every component asserts `to.be.accessible()` on three engines, apart from the utilities that render nothing
+  interactive. `npm run test:suite` holds that list, by decision, and fails on a component missing from both. Not
+  every one runs it in both render modes yet (UIUX-119).
 - **A test that returns early under the SSR fixture passes while asserting nothing** (UIUX-119 tracks the
   ones still in the suite). Flag any new one; it is the exact gap this document exists to catch.
 - axe covers the rendered DOM only: a popup, dialog or menu must be opened before the assertion. A green
