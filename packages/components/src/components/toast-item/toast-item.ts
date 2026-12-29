@@ -70,8 +70,9 @@ export default class CsToastItem extends CornerstoneElement {
   private isShowing = false;
   // The timer was stopped since it was last started, so the countdown must not begin once the toast has shown.
   private isStopped = false;
-  // A hide went ahead and is running, so nothing may show it, start its countdown or hide it a second time.
+  // A hide is running, so nothing may show it, start its countdown or hide it a second time.
   private isHiding = false;
+  private hidePromise: Promise<void> = Promise.resolve();
 
   @query('.toast-item') toastItemElement: HTMLElement;
 
@@ -152,6 +153,11 @@ export default class CsToastItem extends CornerstoneElement {
 
   /** Counts down from the full duration, unless there is none or hover or focus is holding the toast item open. */
   private startCountdown() {
+    // Listeners run just before this, and one may have removed it
+    if (!this.isConnected) {
+      return;
+    }
+
     if (this.isHovering || this.isFocused || this.duration <= 0 || !Number.isFinite(this.duration)) {
       return;
     }
@@ -186,11 +192,16 @@ export default class CsToastItem extends CornerstoneElement {
   };
 
   /** Hides the toast item with animation and removes it from the DOM. */
-  async hide() {
-    if (this.isHiding) {
-      return;
+  hide() {
+    if (!this.isHiding) {
+      this.isHiding = true;
+      this.hidePromise = this.runHide();
     }
 
+    return this.hidePromise;
+  }
+
+  private async runHide() {
     this.cancelCountdown();
 
     // Dispatch hide event
@@ -198,10 +209,10 @@ export default class CsToastItem extends CornerstoneElement {
     this.dispatchEvent(hideEvent);
 
     if (hideEvent.defaultPrevented) {
+      this.isHiding = false;
       return;
     }
 
-    this.isHiding = true;
     this.stopTimer();
 
     // Animate out, unless it was hidden before its first render and there is nothing to animate
