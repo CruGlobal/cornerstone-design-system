@@ -1,0 +1,5 @@
+---
+'@cruglobal/cornerstone-components': minor
+---
+
+Breaking: `--cs-avatar-size` on `cs-avatar` takes a length, not a percentage. For a percentage, set `width` and `height`. A `font-size` set on the avatar itself now resizes the whole avatar, so set `--cs-avatar-size` for the avatar, or style `::part(initials)` or `::part(icon)` for what is inside.
