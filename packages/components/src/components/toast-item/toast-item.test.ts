@@ -342,24 +342,68 @@ describe('<cs-toast-item>', () => {
 
         it('should ignore a second hide, and hover ending, while it is hiding', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
-          const hideHandler = sinon.spy(() => void el.hide());
+          const hideHandler = sinon.spy();
 
           el.addEventListener('cs-hide', hideHandler);
           const clock = useFakeFrameClock();
           try {
             await startTimerSettled(el);
             el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true }));
-            const hidden = Promise.all([el.hide(), el.hide()]);
+            void el.hide();
+            const secondHide = el.hide();
 
             el.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true }));
             clock.tick(50);
             expect(hideHandler.callCount).to.equal(1);
             expect(el.timeLeft, 'no countdown').to.equal(100);
 
-            // Both wait for it to be gone.
+            // The second call waits for it to be gone too.
             finishAnimations(el);
-            await hidden;
+            await secondHide;
             expect(el.isConnected).to.be.false;
+          } finally {
+            clock.restore();
+          }
+        });
+
+        it('should hide when a cs-hide listener cancels it, then hides it itself', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="0">Test message</cs-toast-item>`);
+          let asked = false;
+
+          el.addEventListener('cs-hide', (event) => {
+            if (!asked) {
+              asked = true;
+              event.preventDefault();
+              void el.hide();
+            }
+          });
+          const removed = oneEvent(el, 'cs-after-hide');
+          await el.hide();
+          finishAnimations(el);
+          await removed;
+          await aTimeout(0);
+
+          expect(el.isConnected).to.be.false;
+        });
+
+        it('should count down again when focus leaves during a hide that is cancelled', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
+          const closeButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
+          const hideHandler = sinon.spy((event: Event) => {
+            event.preventDefault();
+            closeButton.blur();
+          });
+
+          el.addEventListener('cs-hide', hideHandler);
+          const clock = useFakeFrameClock();
+          try {
+            await startTimerSettled(el);
+            closeButton.focus();
+            await el.hide();
+            expect(hideHandler.callCount).to.equal(1);
+
+            clock.tick(120);
+            expect(hideHandler.callCount).to.equal(2);
           } finally {
             clock.restore();
           }
