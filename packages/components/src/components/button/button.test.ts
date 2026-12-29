@@ -12,6 +12,8 @@ import type CsDropdown from '../dropdown/dropdown.js';
 import type CsTooltip from '../tooltip/tooltip.js';
 import type CsButton from './button.js';
 
+const isFirefox = navigator.userAgent.includes('Firefox');
+
 const variants = ['brand', 'highlight', 'information', 'success', 'neutral', 'warning', 'danger'];
 
 interface AccessibilityNode {
@@ -371,11 +373,11 @@ describe('<cs-button>', () => {
             expect(el.hasAttribute('aria-pressed')).to.equal(false);
 
             const node = await axNodeInTree('cs-button button');
-            // Firefox and WebKit call a button with `aria-pressed` a toggle button.
-            expect(['button', 'toggle button']).to.include(node.role);
+            // Only Firefox gives a button with `aria-pressed` its own role.
+            expect(node.role).to.equal(isFirefox ? 'toggle button' : 'button');
             expect(node.name).to.equal('Subscribe');
-            // WebKit's snapshot has no pressed state, so there the role above and the attribute stand for it. The
-            // others may leave `false` out.
+            // WebKit's snapshot shows nothing about the pressed state, so there only the attribute check above covers it.
+            // The others may leave `false` out.
             if (!isWebkit) {
               expect(node.pressed ?? false).to.equal(value === 'true');
             }
