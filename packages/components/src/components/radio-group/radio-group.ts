@@ -4,6 +4,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { RequiredValidator } from '../../internal/validators/required-validator.js';
@@ -37,6 +38,7 @@ import styles from './radio-group.styles.js';
  * @csspart hint - The hint's wrapper.
  */
 @customElement('cs-radio-group')
+@warnsOnHostAria()
 export default class CsRadioGroup extends CornerstoneFormAssociatedElement {
   static css = [sizeStyles, formControlStyles, styles];
 

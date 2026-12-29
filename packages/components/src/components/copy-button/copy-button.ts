@@ -7,6 +7,7 @@ import { animateWithClass } from '../../internal/animate.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { announce } from '../../internal/live-announcer.js';
 import { uniqueId } from '../../internal/math.js';
 import { watch } from '../../internal/watch.js';
@@ -50,6 +51,7 @@ const ASSIGNED_ID_PROP = '__waCopyButtonAssignedId';
  * @csspart feedback - The internal `<cs-tooltip>` element.
  */
 @customElement('cs-copy-button')
+@warnsOnHostAria('Use the copy-label attribute.')
 export default class CsCopyButton extends CornerstoneElement {
   static css = [hostStyles, visuallyHidden, styles];
 

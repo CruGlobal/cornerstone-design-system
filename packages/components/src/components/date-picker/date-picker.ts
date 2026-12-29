@@ -5,6 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { CsChangeEvent } from '../../events/change.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { announce } from '../../internal/live-announcer.js';
 import { HasSlotController } from '../../internal/slot.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -115,6 +116,7 @@ interface Constraints {
  * @csspart day-disabled - Added to a day that can't be picked.
  */
 @customElement('cs-date-picker')
+@warnsOnHostAria()
 export default class CsDatePicker extends CornerstoneElement {
   static css = [sizeStyles, visuallyHidden, styles];
 

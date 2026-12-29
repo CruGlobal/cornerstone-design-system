@@ -5,6 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { submitOnEnter } from '../../internal/submit-on-enter.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
@@ -53,6 +54,7 @@ import styles from './number-input.styles.js';
  * @cssstate focused - The input has focus.
  */
 @customElement('cs-number-input')
+@warnsOnHostAria()
 export default class CsNumberInput extends CornerstoneFormAssociatedElement {
   static css = [sizeStyles, formControlStyles, styles];
 

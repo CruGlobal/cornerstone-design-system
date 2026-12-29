@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import '../../components/popup/popup.js';
 import type CsPopup from '../../components/popup/popup.js';
 import { CsAfterHideEvent } from '../../events/after-hide.js';
@@ -122,6 +123,7 @@ const SINGLE_GROUP = 'single';
  * @cssstate disabled - The time picker is disabled.
  */
 @customElement('cs-time-input')
+@warnsOnHostAria()
 export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   static css = [sizeStyles, formControlStyles, segmentedFieldStyles, styles];
 

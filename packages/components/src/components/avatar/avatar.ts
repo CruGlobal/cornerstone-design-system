@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { CsErrorEvent } from '../../events/error.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { watch } from '../../internal/watch.js';
 import '../icon/icon.js';
 import styles from './avatar.styles.js';
@@ -28,6 +29,7 @@ import styles from './avatar.styles.js';
  * @cssproperty [--cs-avatar-size=3rem] - The size of the avatar.
  */
 @customElement('cs-avatar')
+@warnsOnHostAria()
 export default class CsAvatar extends CornerstoneElement {
   static css = styles;
 

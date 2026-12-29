@@ -11,6 +11,7 @@ import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { allowLibraryAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
 import { watch } from '../../internal/watch.js';
 import CsPopup from '../popup/popup.js';
@@ -326,7 +327,10 @@ export default class CsTooltip extends CornerstoneElement {
     } else if (!isLibraryElement || anchor.hasAttribute('role')) {
       const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
       if (!ids.includes(this.id)) {
-        anchor.setAttribute('aria-describedby', [...ids, this.id].join(' '));
+        const value = [...ids, this.id].join(' ');
+        // A wrapper host the app gave a `role` gets here, and must not warn about the tooltip's own write.
+        allowLibraryAria(anchor, 'aria-describedby', value);
+        anchor.setAttribute('aria-describedby', value);
       }
     }
   }

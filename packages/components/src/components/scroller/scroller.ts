@@ -2,6 +2,7 @@ import { html, isServer } from 'lit';
 import { eventOptions, property, query, state } from 'lit/decorators.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import styles from './scroller.styles.js';
 
@@ -22,6 +23,7 @@ import styles from './scroller.styles.js';
  * @csspart end-shadow - The scroll shadow shown at the end edge when more content is available, unless `without-shadow` is set.
  */
 @customElement('cs-scroller')
+@warnsOnHostAria('This component has no way to set that name yet, so open an issue if you need it.')
 export default class CsScroller extends CornerstoneElement {
   static css = [styles];
 

@@ -57,6 +57,11 @@ Sometimes you want a form control to have a cleaner, more minimal appearance by 
 
 Instead, you can hide them visually while keeping them available to screen readers by adding the `cs-visually-hidden-label` or `cs-visually-hidden-hint` class.
 
+Hide a field's label only where something visible already labels it, such as a search field next to a "Search"
+button, and include that visible text in the label. Never use `aria-label` on the `cs-*` element instead: it does not
+reach the field. A label passed in the `label` slot also needs `ssr-label` on a server-rendered page, or the field has
+no name until it hydrates in some browsers.
+
 ```html {.example}
 <div class="cs-stack">
   <cs-input

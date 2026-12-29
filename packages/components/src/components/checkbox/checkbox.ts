@@ -6,6 +6,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { RequiredValidator } from '../../internal/validators/required-validator.js';
 import { watch } from '../../internal/watch.js';
@@ -50,6 +51,7 @@ import styles from './checkbox.styles.js';
  *
  */
 @customElement('cs-checkbox')
+@warnsOnHostAria()
 export default class CsCheckbox extends CornerstoneFormAssociatedElement {
   static css = [formControlStyles, sizeStyles, styles];
 

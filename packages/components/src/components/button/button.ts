@@ -13,6 +13,7 @@ import {
 } from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -63,6 +64,7 @@ import styles from './button.styles.js';
  *  padding. Applies only to a vertical button that isn't icon-only.
  */
 @customElement('cs-button')
+@warnsOnHostAria()
 export default class CsButton extends CornerstoneFormAssociatedElement implements AriaContract {
   static shadowRootOptions = { ...CornerstoneFormAssociatedElement.shadowRootOptions, delegatesFocus: true };
   static css = [styles, variantStyles, sizeStyles];

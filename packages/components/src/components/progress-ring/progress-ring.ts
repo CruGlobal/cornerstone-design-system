@@ -4,6 +4,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import styles from './progress-ring.styles.js';
 
@@ -30,6 +31,7 @@ import styles from './progress-ring.styles.js';
  * @cssproperty [--cs-progress-ring-indicator-transition-duration=0.35s] - The duration of the indicator's transition when the value changes.
  */
 @customElement('cs-progress-ring')
+@warnsOnHostAria()
 export default class CsProgressRing extends CornerstoneElement {
   static css = styles;
 
