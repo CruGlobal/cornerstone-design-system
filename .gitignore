@@ -12,6 +12,11 @@ desktop.ini
 # Dependencies
 node_modules/
 
+# Local secrets
+.env
+.env.*
+!.env.example
+
 # Build files
 build/
 storybook-static/

@@ -41,6 +41,8 @@ These hold everywhere. Hooks back some of them up in a local session, but a clou
   messages, never with an `@`: strangers own those handles, and a mention notifies them for good.
 - Commits carry no Claude attribution: no `Co-Authored-By: Claude` line.
 - Never push to a branch after its pull request merges: start a new one from `origin/main`.
+- Never throw away uncommitted work in bulk, since git cannot bring it back: no hard reset, no restoring or cleaning a
+  whole tree, no dropping a stash, no forced worktree removal. Never force a push either; `--force-with-lease` is fine.
 - Never edit a generated file by hand: `packages/components/src/react/`, a package's `CHANGELOG.md`, or the released
   entries on the docs changelog page. Change what it is generated from.
 - Load the `figma:figma-use` skill before the first `use_figma` call.
