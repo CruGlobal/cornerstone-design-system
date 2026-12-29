@@ -189,3 +189,11 @@ plain command by itself, or the hook refuses it. It does not check `CI gate` or 
 through is not permission. A cloud thread runs neither.
 
 Commits carry no Claude attribution: no `Co-Authored-By: Claude` line.
+
+Never push to a branch after its pull request merges: start a new one from `origin/main`.
+
+Never edit a generated file by hand: `packages/components/src/react/`, a package's `CHANGELOG.md`, or the released
+entries on the docs changelog page. Change what it is generated from.
+
+Load the `figma:figma-use` skill before the first `use_figma` call. In a local session, a hook
+(`packages/build-tools/workspace-guard.js`) checks these three as well.

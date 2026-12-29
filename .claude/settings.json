@@ -37,6 +37,21 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/packages/build-tools/mention-guard.js\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/build-tools/workspace-guard.js\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|mcp__.*use_figma",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/build-tools/workspace-guard.js\"",
+            "timeout": 30
           }
         ]
       }
