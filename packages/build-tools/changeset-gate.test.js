@@ -42,6 +42,51 @@ describe("changesetVerdict", () => {
       assert.equal(result.ok, true);
     });
 
+    const described = (summary) =>
+      verdict([".changeset/a.md"], {
+        changesets: [
+          {
+            path: ".changeset/a.md",
+            content: `---\n'@cruglobal/cornerstone-components': patch\n---\n\n${summary}\n`,
+          },
+        ],
+      });
+    const words = (count) => Array(count).fill("word").join(" ");
+
+    it("fails when the description does not start with a category", () => {
+      for (const summary of [
+        "Update the button.",
+        "Improved: the button.",
+        "The button. Fixed: it.",
+        "**Fixed:** the button.",
+      ]) {
+        const { ok, reason } = described(summary);
+        assert.equal(ok, false, summary);
+        assert.match(reason, /start with its category: `Breaking:`, `Added:`/);
+      }
+    });
+
+    it("fails when a second category is folded in", () => {
+      for (const summary of [
+        "Added: a thing.\n\nFixed: another.",
+        "Added: a thing.\n\n- Fixed: another.",
+      ]) {
+        const { ok, reason } = described(summary);
+        assert.equal(ok, false, summary);
+        assert.match(reason, /its own changeset/);
+      }
+      assert.equal(described("Fixed: these.\n\n- One.\n- Two.").ok, true);
+    });
+
+    it("fails when the description runs long, not counting table rows", () => {
+      assert.equal(described(`Fixed: ${words(74)}`).ok, true);
+      const { ok, reason } = described(`Fixed: ${words(75)}`);
+      assert.equal(ok, false);
+      assert.match(reason, /76 words, and 75 is the limit/);
+      const table = Array(60).fill("| `old` | `new` |").join("\n");
+      assert.equal(described(`Breaking: renamed.\n\n${table}`).ok, true);
+    });
+
     // Changesets reads the frontmatter as YAML, where `@` cannot start an unquoted key. A changeset like
     // this one would pass here, merge, and then fail `changeset version` on `main`.
     it("fails when a scoped package name is not quoted, which changesets cannot parse", () => {

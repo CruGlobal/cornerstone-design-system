@@ -63,8 +63,9 @@ branch before merge. A `devDependencies` bump never does.
 
 CI's `Changeset present` job runs `packages/build-tools/changeset-gate.js`, which checks what a script
 can and has a test for each check: that the pull request adds a changeset changesets can read, naming a
-workspace package with a patch, minor or major bump and a description, and the two exceptions above with
-the moved-range rule. Whether the bump level and the package are the right ones is still the reviewer's call.
+workspace package with a patch, minor or major bump, that its description starts with one category and runs to
+75 words at most, and the two exceptions above with the moved-range rule. Whether the bump level and the
+package are the right ones is still the reviewer's call.
 
 **Keep the description to the change, not the reasoning behind it.** A changeset body is copied verbatim
 into `CHANGELOG.md`, which npm, GitHub and the docs changelog all render, so an essay here is an essay on
@@ -82,8 +83,8 @@ here.
 causes, and a bump level is not a category: `patch` covers a bug fix, a chore and a tooling tweak alike. The
 prefix is what sorts the release: `npm run version` runs `packages/build-tools/sort-changelog.js` after
 `changeset version`, which files each entry under a `### Fixed`-style heading and drops the prefix the
-heading now states, so the release PR, GitHub, npm and the docs changelog all read by category. An entry
-without one still publishes fine — it lands under `### Other changes` rather than being guessed at.
+heading now states, so the release PR, GitHub, npm and the docs changelog all read by category. A pull
+request that adds and fixes takes two changesets, since an entry is filed under one heading.
 
 Both packages release through changesets; `.changeset/config.json` ignores neither. The documentation
 site is not published, but its pages are compiled into the agent skills the component library ships, so a

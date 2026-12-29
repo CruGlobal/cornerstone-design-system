@@ -152,7 +152,7 @@ repeated defect in this repository's history.
 - **AI failure mode: the changeset essay.** A `.changeset/*.md` body is one or two lines or a short bullet
   list, leads with its category prefix, and carries no rationale paragraph, no "Verified" line, no contrast
   ratios, no table beyond a removed-to-replacement mapping, and no recap of review rounds. Flag a body over
-  roughly 60 words. One category per file: a PR that both adds and fixes writes two changesets rather than
+  roughly 60 words; `changeset-gate.js` fails one over 75, a missing category and a second one. One category per file: a PR that both adds and fixes writes two changesets rather than
   nesting one under the other, because the version step files a whole entry by its first line's prefix.
   Twenty-two changesets in this range ran 150 to 500 words and were trimmed after release, several within a
   day of the rule landing in `CLAUDE.md`.
