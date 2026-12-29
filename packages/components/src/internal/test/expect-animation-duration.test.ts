@@ -12,6 +12,7 @@ class ExpectAnimationDurationTestHost extends HTMLElement {
         .box { width: 10px; height: 10px; border: 1px solid rgb(0, 0, 0); outline: 1px solid rgb(0, 0, 0); }
         .box.show { animation: expect-duration-fade var(--test-duration); }
         .box.long { animation: expect-duration-fade 3s; }
+        .box.reverse { animation: expect-duration-fade var(--test-duration) reverse; }
         .box.instant { animation: expect-duration-fade 0ms; }
         .box.delayed { animation: expect-duration-fade var(--test-duration) 50ms; }
         .box.spin { animation: expect-duration-fade var(--test-duration), expect-duration-fade 1s infinite; }
@@ -177,6 +178,41 @@ describe('expectAnimationDuration (client-only)', () => {
     it('should fail when the class never arrives, rather than pass on nothing', async () => {
       const el = await createHost();
       expect(await failureOf(expectNoMotion(el.box, 'show'))).to.include('should take on .show');
+    });
+
+    it('should fail when the element is displayed after the class arrives and then takes time', async () => {
+      const el = await createHost();
+      el.box.style.display = 'none';
+      el.box.classList.add('show');
+      const check = failureOf(expectNoMotion(el.box, 'show'));
+      await Promise.resolve();
+      el.box.style.display = '';
+      expect(await check).to.include('should not move, but expect-duration-fade runs 120ms');
+    });
+
+    it('should fail when the class reuses the keyframes of one that has just finished and then takes time', async () => {
+      const el = await createHost();
+      el.box.classList.add('show');
+      el.box.getAnimations().forEach((animation) => animation.finish());
+      el.box.classList.remove('show');
+      const check = failureOf(expectNoMotion(el.box, 'reverse'));
+      await Promise.resolve();
+      el.box.classList.add('reverse');
+      expect(await check).to.include('should not move, but expect-duration-fade runs 120ms');
+    });
+
+    it('should fail when a parent hides the element, rather than pass on nothing', async () => {
+      const el = await createHost();
+      el.style.display = 'none';
+      el.box.classList.add('show');
+      expect(await failureOf(expectNoMotion(el.box, 'show'))).to.include('should be displayed with .show');
+    });
+
+    it('should fail when the element is never displayed, rather than pass on nothing', async () => {
+      const el = await createHost();
+      el.box.style.display = 'none';
+      el.box.classList.add('show');
+      expect(await failureOf(expectNoMotion(el.box, 'show'))).to.include('should be displayed with .show');
     });
   });
 });

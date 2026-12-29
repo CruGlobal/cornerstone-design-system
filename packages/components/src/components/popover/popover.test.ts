@@ -1,5 +1,5 @@
 import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys } from '@web/test-runner-commands';
+import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import {
@@ -7,7 +7,7 @@ import {
   frames,
   startDescendantAnimation,
 } from '../../internal/test/descendant-animation.js';
-import { expectAnimationDuration } from '../../internal/test/expect-animation-duration.js';
+import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
@@ -139,6 +139,11 @@ describe('<cs-popover>', () => {
       });
 
       describe('animation', () => {
+        // Here rather than in the test, so one that times out cannot leave the next in reduced motion.
+        afterEach(async () => {
+          await emulateMedia({ reducedMotion: 'no-preference' });
+        });
+
         it('should run the show and hide animations for --cs-transition-fast', async () => {
           const el = await fixture<HTMLDivElement>(html`
             <div>
@@ -156,6 +161,29 @@ describe('<cs-popover>', () => {
           popover.open = false;
           await expectAnimationDuration(panel, '--cs-transition-fast');
           await settleAnimations(popover);
+        });
+
+        // A page can lengthen the shared durations; reduced motion must still win.
+        it('should show and hide without motion when the user prefers reduced motion', async () => {
+          const el = await fixture<HTMLDivElement>(html`
+            <div style="--cs-show-duration: 400ms; --cs-hide-duration: 400ms">
+              <cs-button id="anchor">Anchor</cs-button>
+              <cs-popover for="anchor">Content</cs-popover>
+            </div>
+          `);
+          const popover = el.querySelector<CsPopover>('cs-popover')!;
+          const panel = popover.popup.popup;
+
+          await emulateMedia({ reducedMotion: 'reduce' });
+          const shown = oneEvent(popover, 'cs-after-show');
+          popover.open = true;
+          await expectNoMotion(panel, 'show-with-scale');
+          await shown;
+
+          const hidden = oneEvent(popover, 'cs-after-hide');
+          popover.open = false;
+          await expectNoMotion(panel, 'hide-with-scale');
+          await hidden;
         });
 
         // Animation events bubble. Slotted content that stopped animating mid-show used to end the popover's own
