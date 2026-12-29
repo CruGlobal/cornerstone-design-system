@@ -12,7 +12,18 @@ import type CsPopover from '../popover/popover.js';
 import type CsColorPicker from './color-picker.js';
 
 describe('<cs-color-picker>', () => {
-  runFormControlBaseTests({ tagName: 'cs-color-picker', formValue: { dirtyValue: '#ff0000' } });
+  describe('as a form control', () => {
+    // A base test that calls `reportValidity()` can end with the browser's validation bubble showing. Firefox keeps the
+    // bubble after its field is removed, and a later test's click that lands on it never returns. Typing closes it.
+    afterEach(async () => {
+      const el = document.querySelector<CsColorPicker>('cs-color-picker');
+      if (el?.open && !el.validity.valid) {
+        await sendKeys({ press: '1' });
+      }
+    });
+
+    runFormControlBaseTests({ tagName: 'cs-color-picker', formValue: { dirtyValue: '#ff0000' } });
+  });
 
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
@@ -118,6 +129,83 @@ describe('<cs-color-picker>', () => {
           el.open = false;
           await expectNoMotion(panel, 'hide-with-scale');
           await hidden;
+        });
+      });
+
+      describe('closing and reopening mid-change', () => {
+        it('should stay shown when reopened during the hide animation', async () => {
+          const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+          const afterHideSpy = sinon.spy();
+          await el.show();
+          el.addEventListener('cs-after-hide', afterHideSpy);
+
+          // Start closing, then reopen before the hide animation ends.
+          el.open = false;
+          await el.updateComplete;
+          expect(el.popup.popup.classList.contains('hide-with-scale')).to.be.true;
+          const afterShow = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await afterShow;
+
+          expect(el.open).to.be.true;
+          expect(el.base.hidden).to.be.false;
+          expect(el.popup.active).to.be.true;
+          expect(afterHideSpy.callCount).to.equal(0);
+        });
+
+        it('should stay hidden when closed during the show animation', async () => {
+          const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+          const afterShowSpy = sinon.spy();
+          el.addEventListener('cs-after-show', afterShowSpy);
+
+          // Start opening, then close before the show animation ends.
+          el.open = true;
+          await waitUntil(() => el.popup.popup.classList.contains('show-with-scale'));
+          const afterHide = oneEvent(el, 'cs-after-hide');
+          el.open = false;
+          await afterHide;
+
+          expect(el.base.hidden).to.be.true;
+          expect(el.popup.active).to.be.false;
+          expect(afterShowSpy.callCount).to.equal(0);
+        });
+
+        it('should drop a pending validity report when closed during the show animation', async () => {
+          const el = await fixture<CsColorPicker>(html` <cs-color-picker required></cs-color-picker> `);
+
+          // Opens the panel, to report again once it is shown. The second report is stubbed, so a failure here shows no
+          // browser bubble for a later test to click on.
+          el.reportValidity();
+          const secondReport = sinon.stub(el, 'reportValidity');
+          await waitUntil(() => el.popup.popup.classList.contains('show-with-scale'));
+          const afterHide = oneEvent(el, 'cs-after-hide');
+          el.open = false;
+          await afterHide;
+
+          expect(el.open).to.be.false;
+          expect(el.base.hidden).to.be.true;
+
+          // Someone opening the picker later did not ask for a report.
+          await el.show();
+          expect(secondReport.callCount).to.equal(0);
+        });
+
+        it('should not show the panel when a cs-show listener closes it', async () => {
+          const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+          const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+          el.addEventListener('cs-show', () => (el.open = false), { once: true });
+
+          el.open = true;
+          await el.updateComplete;
+          await el.updateComplete;
+
+          expect(el.popup.active).to.be.false;
+          expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+
+          // The next open still works.
+          await el.show();
+          expect(el.base.hidden).to.be.false;
+          expect(el.popup.active).to.be.true;
         });
       });
 

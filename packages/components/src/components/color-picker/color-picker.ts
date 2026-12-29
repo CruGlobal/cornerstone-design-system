@@ -1136,6 +1136,8 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
     document.removeEventListener('keydown', this.handleDocumentKeyDown);
     document.removeEventListener('mousedown', this.handleDocumentMouseDown);
     unregisterDismissible(this);
+    // Closed before it was shown: a `reportValidity()` still waiting for `cs-after-show` must not run on a later open.
+    this.removeEventListener('cs-after-show', this.reportValidityAfterShow);
   }
 
   @watch('open', { waitUntilFirstUpdate: true })
@@ -1153,9 +1155,24 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
 
       this.addOpenListeners();
       await this.updateComplete;
+
+      // Closed before the panel was shown. A `cs-show` listener that sets `open` to false starts no hide of its own, so
+      // undo what was done for the show here.
+      if (!this.open) {
+        this.removeOpenListeners();
+        this.updateAccessibleTrigger();
+        return;
+      }
+
       this.base.hidden = false;
       this.popup.active = true;
       await animateWithClass(this.popup.popup, 'show-with-scale');
+
+      // Closed during the show animation: the hide that closed it owns the final state.
+      if (!this.open) {
+        return;
+      }
+
       this.dispatchEvent(new CustomEvent('cs-after-show'));
     } else {
       // Hide
@@ -1163,6 +1180,12 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
 
       this.removeOpenListeners();
       await animateWithClass(this.popup.popup, 'hide-with-scale');
+
+      // Reopened during the hide animation: the show branch owns the panel now.
+      if (this.open) {
+        return;
+      }
+
       this.base.hidden = true;
       this.popup.active = false;
       this.dispatchEvent(new CustomEvent('cs-after-hide'));
