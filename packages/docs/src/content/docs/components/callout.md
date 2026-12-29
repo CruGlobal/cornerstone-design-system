@@ -150,13 +150,21 @@ Icons are optional. Omit the `icon` slot for a text-only callout.
 
 ### Moving Focus to a Callout
 
-A callout never takes focus by itself. When your app needs to send people to one, such as a list of errors after a failed submit, add `tabindex="-1"` and call `focus()` on it. The callout shows the focus ring whenever the browser would show one, which is always the case for people using a keyboard.
+A callout never takes focus by itself. When a submit fails, your app can send people to one that says what went wrong:
+
+- Give the callout `tabindex="-1"`, `role="group"`, and an `aria-labelledby` that points to its heading, so a screen reader has a name to say.
+- Move focus after every failed submit, and never while someone is typing.
+- Don't add `role="alert"` as well. A screen reader may then read the message twice.
+
+Call `focus({ preventScroll: true })`, then `scrollIntoView()`. Used alone, `focus()` leaves a callout that is already on screen where it is, even when a sticky header covers it.
+
+Press <kbd>Enter</kbd> on the button to see the focus ring. After a mouse click, most browsers move focus without showing one.
 
 ```html {.example}
 <div class="callout-focus">
-  <cs-callout variant="danger" tabindex="-1">
+  <cs-callout variant="danger" tabindex="-1" role="group" aria-labelledby="callout-focus-title">
     <cs-icon slot="icon" name="error" variant="fill"></cs-icon>
-    <strong>Your changes weren't saved</strong><br />
+    <strong id="callout-focus-title">Your changes weren't saved</strong><br />
     Enter an email address, then try again.
   </cs-callout>
   <br />
@@ -167,15 +175,18 @@ A callout never takes focus by itself. When your app needs to send people to one
   const container = document.querySelector('.callout-focus');
   const callout = container.querySelector('cs-callout');
 
-  container.querySelector('cs-button').addEventListener('click', () => callout.focus());
+  container.querySelector('cs-button').addEventListener('click', () => {
+    callout.focus({ preventScroll: true });
+    callout.scrollIntoView();
+  });
 </script>
 ```
 
-If your page has its own sticky header, set `--cs-callout-scroll-margin-block-start` to the header's height so it doesn't cover the callout. Inside [Page](/components/page), its headers are already cleared.
+[Page](/components/page) keeps space for its own headers, so `scrollIntoView()` clears them with nothing else to set. If your app has its own sticky header and no Page, set `--cs-callout-scroll-margin-block-start` to the header's height plus a little room for the focus ring. The property has no effect inside Page. For a sticky bar of your own there, set `scroll-margin-block-start` on the callout.
 
 ```css
 cs-callout {
-  --cs-callout-scroll-margin-block-start: 4rem;
+  --cs-callout-scroll-margin-block-start: calc(4rem + 0.5em);
 }
 ```
 

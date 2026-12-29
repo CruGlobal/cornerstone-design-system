@@ -198,6 +198,53 @@ describe('<cs-callout>', () => {
           expect(getComputedStyle(plain).scrollMarginBlockStart).to.equal('0px');
           expect(getComputedStyle(set).scrollMarginBlockStart).to.equal('48px');
         });
+
+        it('should leave the scroll margin to cs-page inside one', async () => {
+          const page = await fixture<HTMLElement>(html`
+            <cs-page>
+              <cs-callout style="--cs-callout-scroll-margin-block-start: 48px">In a page</cs-callout>
+              <p>Beside it</p>
+            </cs-page>
+          `);
+          const own = getComputedStyle(page.querySelector('cs-callout')!).scrollMarginBlockStart;
+
+          expect(own).to.not.equal('48px');
+          expect(own).to.equal(getComputedStyle(page.querySelector('p')!).scrollMarginBlockStart);
+        });
+
+        // The two steps the docs give. focus() alone leaves a callout that is already on screen under the header.
+        for (const [name, height] of [
+          ['short', '60px'],
+          ['taller than its scroller', '500px'],
+        ]) {
+          it(`should clear a sticky header when a ${name} callout is focused, then scrolled into view`, async () => {
+            const scroller = await fixture<HTMLDivElement>(html`
+              <div style="height: 300px; overflow: auto">
+                <div class="header" style="position: sticky; top: 0; height: 64px; z-index: 1"></div>
+                <div style="height: 200px"></div>
+                <cs-callout
+                  tabindex="-1"
+                  style="height: ${height}; box-sizing: border-box; --cs-callout-scroll-margin-block-start: 72px"
+                >
+                  Enter an email address
+                </cs-callout>
+                <div style="height: 2000px"></div>
+              </div>
+            `);
+            const el = scroller.querySelector<CsCallout>('cs-callout')!;
+            const gap = () =>
+              el.getBoundingClientRect().top - scroller.querySelector('.header')!.getBoundingClientRect().bottom;
+            scroller.scrollTop = 240;
+            expect(gap(), 'the header should start over the callout').to.equal(-40);
+
+            el.focus({ preventScroll: true });
+            el.scrollIntoView();
+
+            expect(document.activeElement).to.equal(el);
+            // The 72px margin less the 64px header.
+            expect(gap()).to.be.closeTo(8, 1);
+          });
+        }
       });
 
       describe('CSS parts', () => {
