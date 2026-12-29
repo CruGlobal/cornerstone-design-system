@@ -12,7 +12,8 @@
  *     under `src/components/<name>/`.
  *  2. Every attribute cited alongside those tags exists on that component per the CEM.
  *  3. Every relative markdown link in `agent-skill/**.md`, `design-skill/**.md` and the built skill
- *     resolves to a file that exists, and every absolute link in the sources names a page the site builds.
+ *     resolves to a file that exists, and every absolute docs link in those and in the built `llms.txt` names a
+ *     page the site builds.
  *  4. No file asserts a claim known to be false: a domain Cru does not own, a Pro product that does not
  *     exist, a mangled third-party host, or a component count that is wrong.
  *  5. The build wrote the agent files whole: each skill's `SKILL.md`, a reference file per component,
@@ -22,8 +23,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { DOCS_URL } from '@cruglobal/cornerstone-build-tools/site-url.js';
-import { docsDir } from '@cruglobal/cornerstone-build-tools/workspace.js';
+import { checkDocsLinks } from './agent-skill-links.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
@@ -442,17 +442,6 @@ if (builtFilesToScan.length === 0) {
   }
 }
 
-// An absolute docs link is resolved against the docs source rather than fetched, so the check stays offline.
-// A route is a page when the content collection holds `<route>.md` or `<route>/index.md`, or an asset when
-// `public/` holds that file. A redirect source in `astro.config.mjs` does not count: a skill should link the
-// page itself.
-const DOCS_CONTENT_DIR = path.join(docsDir(), 'src', 'content', 'docs');
-const DOCS_PUBLIC_DIR = path.join(docsDir(), 'public');
-const docsUrlRegex = new RegExp(`${DOCS_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\s)>\`"']*`, 'g');
-let docsLinksChecked = 0;
-
-// The built skill gets the relative-link half only. Its absolute docs links are not checked yet: two of them
-// name no page today, and fixing those pages is its own change.
 for (const [file, generated] of [...filesToScan.map((f) => [f, false]), ...builtFilesToScan.map((f) => [f, true])]) {
   const content = fs.readFileSync(file, 'utf-8');
   const lines = content.split('\n');
@@ -487,24 +476,25 @@ for (const [file, generated] of [...filesToScan.map((f) => [f, false]), ...built
         );
       }
     }
-    if (generated) {
-      return;
-    }
-    for (const [url] of line.matchAll(docsUrlRegex)) {
-      docsLinksChecked += 1;
-      const route = url
-        .slice(DOCS_URL.length)
-        .split('#')[0]
-        .replace(/[.,;:]+$/, '')
-        .replace(/^\/+|\/+$/g, '');
-      const page = ['.md', '.mdx', '/index.md', '/index.mdx'].some((ext) =>
-        fs.existsSync(path.join(DOCS_CONTENT_DIR, (route || 'index') + ext)),
-      );
-      if (!page && !fs.statSync(path.join(DOCS_PUBLIC_DIR, route), { throwIfNoEntry: false })?.isFile()) {
-        errors.push(`${path.relative(PACKAGE_ROOT, file)}:${idx + 1}: '${url}' names no page on the docs site`);
-      }
-    }
   });
+}
+
+// `llms.txt` is generated too and is not Markdown by extension, so it is added by name. When it is missing after a
+// build, the required-file check above says so.
+const LLMS_TXT = path.join(BUILT_DIR, 'llms.txt');
+const docsLinkFiles = [
+  ...filesToScan.map((f) => [f, false]),
+  ...[...builtFilesToScan, ...(fs.existsSync(LLMS_TXT) ? [LLMS_TXT] : [])].map((f) => [f, true]),
+];
+let docsLinksChecked = 0;
+
+for (const [file, generated] of docsLinkFiles) {
+  const { checked, broken } = checkDocsLinks(fs.readFileSync(file, 'utf-8'));
+  docsLinksChecked += checked;
+  for (const { line, url } of broken) {
+    const label = generated ? '[generated] ' : '';
+    errors.push(`${label}${path.relative(PACKAGE_ROOT, file)}:${line}: '${url}' names no page on the docs site`);
+  }
 }
 
 // --- Prose claims ---
@@ -577,7 +567,9 @@ console.log(`  ${seenTags.size} <cs-*> tags checked against ${components.size} c
 console.log(
   `  ${filesToScan.length} skill source(s) and ${builtFilesToScan.length} generated file(s) scanned for broken relative links`,
 );
-console.log(`  ${docsLinksChecked} absolute docs link(s) checked against the docs site's pages`);
+console.log(
+  `  ${docsLinksChecked} absolute docs link(s) in ${docsLinkFiles.length} source and generated file(s) checked against the docs site's pages`,
+);
 console.log(
   `  ${attrValuesChecked} closed-set attribute value(s) checked against the CEM across ${attrCheckFiles} skill source(s)`,
 );
