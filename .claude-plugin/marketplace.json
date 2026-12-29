@@ -31,11 +31,6 @@
       "description": "The contributor tier — Cornerstone's front door plus the engineering skills and Figma tooling its contributor personas rely on. Install this if you work on Cornerstone itself."
     },
     {
-      "name": "cornerstone-designer",
-      "source": "./plugins/cornerstone-designer",
-      "description": "The designer tier — Cornerstone's front door plus Figma tooling and a Figma-only prototyping skill. Install this if you design with Cornerstone and don't write code."
-    },
-    {
       "name": "mattpocock-skills",
       "source": {
         "source": "github",
@@ -45,5 +40,8 @@
       },
       "description": "Matt Pocock's engineering and productivity skills, installed from mattpocock/skills at the release Cornerstone has tested. It arrives as a dependency of `cornerstone-dev`."
     }
-  ]
+  ],
+  "renames": {
+    "cornerstone-designer": "cornerstone"
+  }
 }
