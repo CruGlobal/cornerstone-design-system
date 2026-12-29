@@ -203,6 +203,12 @@ export default css`
       font-size: 0.875em;
       line-height: 1;
     }
+
+    /* An avatar takes its width from its font size, which the rule above replaces. */
+    ::slotted(cs-avatar) {
+      width: var(--cs-avatar-size, 3rem);
+      height: var(--cs-avatar-size, 3rem);
+    }
   }
 
   .horizontal {
