@@ -190,6 +190,11 @@ export default class CsToastItem extends CornerstoneElement {
 
     this.stopTimer();
 
+    // A cs-show listener can hide it before its first render, when there is nothing to animate yet
+    if (!this.hasUpdated) {
+      await this.updateComplete;
+    }
+
     // Animate out
     await animateWithClass(this.toastItemElement, 'hide');
     this.dispatchEvent(new CsAfterHideEvent());

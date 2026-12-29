@@ -324,6 +324,20 @@ describe('<cs-toast-item>', () => {
           }
         });
 
+        it('should go away when a cs-show listener hides it before its first render', async () => {
+          const container = await fixture<HTMLDivElement>(html`<div></div>`);
+          const el = document.createElement('cs-toast-item');
+          const removed = oneEvent(el, 'cs-after-hide');
+
+          el.addEventListener('cs-show', () => void el.hide());
+          container.append(el);
+          void el.startTimer();
+          await removed;
+          await aTimeout(0);
+
+          expect(el.isConnected).to.be.false;
+        });
+
         it('should hide once when dismissed during the show animation', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="100">Test message</cs-toast-item>`);
           const hideHandler = sinon.spy();
@@ -609,7 +623,9 @@ describe('<cs-toast-item>', () => {
           try {
             await startShowing(el);
             el.remove();
-            // Removing it ends the animation at once in some engines and never in others, so there is no end to await.
+            // A frame lets the show finish, since a removed toast has no animation left to wait for. Only then could the
+            // countdown begin, so it takes a second tick to see one end.
+            clock.tick(50);
             await aTimeout(0);
             clock.tick(1000);
 
