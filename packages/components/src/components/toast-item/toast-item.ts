@@ -32,7 +32,8 @@ import styles from './toast-item.styles.js';
  *   `cs-after-show`, but the toast item still appears. The auto-dismiss countdown does not start on show, yet it
  *   starts once the pointer leaves the toast item or focus leaves its close button. Set `duration="0"` for a toast
  *   item that must stay open.
- * @event cs-after-show - Emitted after the toast item has finished showing.
+ * @event cs-after-show - Emitted after the toast item has finished showing. Not emitted when it is dismissed
+ *   or removed before then.
  * @event cs-hide - Emitted when the toast item begins to hide. Cancelable: a cancel keeps the toast item in place.
  * @event cs-after-hide - Emitted after the toast item has finished hiding.
  *
@@ -65,6 +66,15 @@ export default class CsToastItem extends CornerstoneElement {
   private startTime: number | null = null;
   private isHovering = false;
   private isFocused = false;
+  // The show animation is running, so the countdown has not begun and nothing may begin it early.
+  private isShowing = false;
+  // The timer was stopped since it was last started, so the countdown must not begin once the toast has shown.
+  private isStopped = false;
+  // A hide went ahead and is running, so nothing may show it, start its countdown or hide it a second time.
+  private isHiding = false;
+  private hidePromise: Promise<void> = Promise.resolve();
+  // The cs-hide event being sent, if one is.
+  private hideEvent: CsHideEvent | null = null;
 
   @query('.toast-item') toastItemElement: HTMLElement;
 
@@ -98,36 +108,69 @@ export default class CsToastItem extends CornerstoneElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.stopTimer();
+    // Not stopTimer(): a toast item that is only being moved still has to count down once it has shown.
+    this.cancelCountdown();
+    this.isHovering = false;
+    this.isFocused = false;
     this.removeEventListener('pointerenter', this.handlePointerEnter);
     this.removeEventListener('pointerleave', this.handlePointerLeave);
   }
 
   /** @internal Starts the toast item's timer and shows it. Called by the parent toast component. */
   async startTimer() {
+    this.isStopped = false;
+
     // Dispatch show event
     const showEvent = new CsShowEvent();
     this.dispatchEvent(showEvent);
 
-    if (showEvent.defaultPrevented) {
+    // A listener can also have hidden it, which is already done if it had not rendered yet
+    if (showEvent.defaultPrevented || this.isHiding || !this.isConnected) {
       return;
     }
 
     // Animate in
+    this.isShowing = true;
     await this.updateComplete;
     await animateWithClass(this.toastItemElement, 'show');
+    this.isShowing = false;
+
+    // Dismissed or removed before it finished showing
+    if (this.isHiding || !this.isConnected) {
+      return;
+    }
+
     this.dispatchEvent(new CsAfterShowEvent());
 
-    // Start the countdown if there's a duration
-    if (this.duration > 0 && Number.isFinite(this.duration)) {
-      this.startTime = performance.now();
-      this.timeLeft = 100;
-      this.tick();
+    if (!this.isStopped) {
+      this.startCountdown();
     }
   }
 
-  /** @internal Stops the toast item's timer. */
+  /** @internal Stops the toast item's timer, including one that is waiting for the toast item to finish showing. */
   stopTimer() {
+    this.isStopped = true;
+    this.cancelCountdown();
+  }
+
+  /** Counts down from the full duration, unless there is none or hover or focus is holding the toast item open. */
+  private startCountdown() {
+    // Listeners run just before this, and one may have removed it
+    if (!this.isConnected) {
+      return;
+    }
+
+    if (this.isHovering || this.isFocused || this.duration <= 0 || !Number.isFinite(this.duration)) {
+      return;
+    }
+
+    this.cancelCountdown();
+    this.startTime = performance.now();
+    this.timeLeft = 100;
+    this.tick();
+  }
+
+  private cancelCountdown() {
     if (this.animationFrame !== null) {
       cancelAnimationFrame(this.animationFrame);
       this.animationFrame = null;
@@ -152,18 +195,40 @@ export default class CsToastItem extends CornerstoneElement {
 
   /** Hides the toast item with animation and removes it from the DOM. */
   async hide() {
-    this.stopTimer();
-
-    // Dispatch hide event
-    const hideEvent = new CsHideEvent();
-    this.dispatchEvent(hideEvent);
-
-    if (hideEvent.defaultPrevented) {
-      return;
+    // A listener that calls hide() again adds nothing, unless it has cancelled this hide and means to do its own.
+    if (this.isHiding || (this.hideEvent && !this.hideEvent.defaultPrevented)) {
+      return this.hidePromise;
     }
 
-    // Animate out
-    await animateWithClass(this.toastItemElement, 'hide');
+    this.cancelCountdown();
+
+    // Dispatch hide event
+    const outerEvent = this.hideEvent;
+    const hideEvent = new CsHideEvent();
+    this.hideEvent = hideEvent;
+    this.dispatchEvent(hideEvent);
+    this.hideEvent = outerEvent;
+
+    if (hideEvent.defaultPrevented) {
+      return undefined;
+    }
+
+    // Unless a listener's own hide() already went ahead
+    if (!this.isHiding) {
+      this.isHiding = true;
+      this.stopTimer();
+      this.hidePromise = this.animateOut();
+    }
+
+    return this.hidePromise;
+  }
+
+  private async animateOut() {
+    // There is nothing to animate when it is hidden before its first render
+    if (this.hasUpdated) {
+      await animateWithClass(this.toastItemElement, 'hide');
+    }
+    this.isHiding = false;
     this.dispatchEvent(new CsAfterHideEvent());
 
     // Remove from DOM
@@ -175,15 +240,14 @@ export default class CsToastItem extends CornerstoneElement {
   }
 
   private pauseTimer() {
-    this.stopTimer();
+    this.cancelCountdown();
     this.timeLeft = 100;
   }
 
   private resumeTimer() {
-    // Only resume if neither hover nor focus is keeping it paused
-    if (!this.isHovering && !this.isFocused && this.duration > 0) {
-      this.startTime = performance.now();
-      this.tick();
+    // While the toast item is still showing, startTimer() begins the countdown once it has shown
+    if (!this.isShowing && !this.isHiding) {
+      this.startCountdown();
     }
   }
 
