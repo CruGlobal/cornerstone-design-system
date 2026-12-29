@@ -95,6 +95,18 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/build-tools/stop-check.js\"",
+            "timeout": 420,
+            "statusMessage": "Checking the files that changed"
+          }
+        ]
+      }
     ]
   }
 }
