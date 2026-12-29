@@ -83,6 +83,11 @@ concern. What this document protects here is the **release**, the **CI**, the **
   (`SKILL_PAGES` in `packages/components/scripts/agent-skill.js`) and from every `components/*.md`. A
   change to those pages is package output.
 
+`packages/build-tools/release-check.js` fails CI's `What changed` job on an `.npmrc`, an npm token, provenance
+outside that manifest, a publish script that does more than build, a `pull_request` branch filter, and a
+`github.event` or `github.head_ref` value written straight into a script. Do not re-flag what it checks. It reads
+YAML by its lines, so a workflow written in another style still needs reading.
+
 **CI permissions and triggers**
 
 - `ci.yml` runs with `contents: read`. `release.yml` is the only workflow with
