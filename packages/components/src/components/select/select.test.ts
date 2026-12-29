@@ -1,4 +1,4 @@
-import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
@@ -989,10 +989,15 @@ describe('<cs-select>', () => {
           el.requestUpdate();
           await el.updateComplete;
           const appleTag = () => el.shadowRoot!.querySelector<CsTag>('cs-tag[data-value="apple"]')!;
-          await appleTag().updateComplete;
-          // Every render of the select makes new custom tags, and one may have run during that wait
-          const tag = appleTag();
-          await tag.updateComplete;
+          let tag = appleTag();
+          // Every render of the select makes new custom tags, so wait until it has stopped replacing this one
+          await waitUntil(async () => {
+            tag = appleTag();
+            await tag.updateComplete;
+            await nextFrame();
+            await nextFrame();
+            return appleTag() === tag;
+          }, 'the select stops replacing the tag');
 
           await expectEvent(el, ['input', 'change'], async () => {
             await clickOnElement(tag.shadowRoot!.querySelector('[part~="remove-button"]')!, 'center', 1, 1);
