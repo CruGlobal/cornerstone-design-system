@@ -73,6 +73,8 @@ export default class CsToastItem extends CornerstoneElement {
   // A hide went ahead and is running, so nothing may show it, start its countdown or hide it a second time.
   private isHiding = false;
   private hidePromise: Promise<void> = Promise.resolve();
+  // The cs-hide event being sent, if one is.
+  private hideEvent: CsHideEvent | null = null;
 
   @query('.toast-item') toastItemElement: HTMLElement;
 
@@ -193,21 +195,25 @@ export default class CsToastItem extends CornerstoneElement {
 
   /** Hides the toast item with animation and removes it from the DOM. */
   async hide() {
-    if (this.isHiding) {
+    // A listener that calls hide() again adds nothing, unless it has cancelled this hide and means to do its own.
+    if (this.isHiding || (this.hideEvent && !this.hideEvent.defaultPrevented)) {
       return this.hidePromise;
     }
 
     this.cancelCountdown();
 
     // Dispatch hide event
+    const outerEvent = this.hideEvent;
     const hideEvent = new CsHideEvent();
+    this.hideEvent = hideEvent;
     this.dispatchEvent(hideEvent);
+    this.hideEvent = outerEvent;
 
     if (hideEvent.defaultPrevented) {
       return undefined;
     }
 
-    // Not before the event: a listener can cancel this hide and call hide() again, such as after asking the user.
+    // Unless a listener's own hide() already went ahead
     if (!this.isHiding) {
       this.isHiding = true;
       this.stopTimer();

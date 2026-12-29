@@ -366,6 +366,19 @@ describe('<cs-toast-item>', () => {
           }
         });
 
+        it('should fire cs-hide once when a cs-hide listener calls hide() without cancelling', async () => {
+          const el = await fixture<CsToastItem>(html`<cs-toast-item duration="0">Test message</cs-toast-item>`);
+          const hideHandler = sinon.spy(() => void el.hide());
+
+          el.addEventListener('cs-hide', hideHandler);
+          const hidden = el.hide();
+          finishAnimations(el);
+          await hidden;
+
+          expect(hideHandler.callCount).to.equal(1);
+          expect(el.isConnected).to.be.false;
+        });
+
         it('should hide when a cs-hide listener cancels it, then hides it itself', async () => {
           const el = await fixture<CsToastItem>(html`<cs-toast-item duration="0">Test message</cs-toast-item>`);
           let asked = false;
