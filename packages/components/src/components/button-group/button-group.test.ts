@@ -242,6 +242,50 @@ describe('<cs-button-group>', () => {
           expect(button.classList.contains('button-hover')).to.be.false;
         });
       });
+
+      describe('stacking', () => {
+        // Joined buttons overlap by a border, so the active one has to sit above the button after it. Hover is not
+        // covered here, because `:hover` needs a real pointer.
+        it('should stack a button with the checked attribute above an idle one', async () => {
+          const el = await fixture<CsButtonGroup>(html`
+            <cs-button-group label="Alignment">
+              <cs-button checked>Left</cs-button>
+              <cs-button>Right</cs-button>
+            </cs-button-group>
+          `);
+          const [checked, idle] = el.querySelectorAll('cs-button');
+
+          expect(getComputedStyle(checked).zIndex).to.equal('2');
+          expect(getComputedStyle(idle).zIndex).to.equal('auto');
+        });
+
+        it('should stack a button with aria-checked="true" above one with aria-checked="false"', async () => {
+          const el = await fixture<CsButtonGroup>(html`
+            <cs-button-group label="Alignment">
+              <button role="switch" aria-checked="true">Left</button>
+              <button role="switch" aria-checked="false">Right</button>
+            </cs-button-group>
+          `);
+          const [checked, idle] = el.querySelectorAll('button');
+
+          expect(getComputedStyle(checked).zIndex).to.equal('2');
+          expect(getComputedStyle(idle).zIndex).to.equal('auto');
+        });
+
+        it('should stack a focused button above an idle one', async () => {
+          const el = await fixture<CsButtonGroup>(html`
+            <cs-button-group label="Alignment">
+              <button>Left</button>
+              <button>Right</button>
+            </cs-button-group>
+          `);
+          const [focused, idle] = el.querySelectorAll('button');
+          focused.focus();
+
+          expect(getComputedStyle(focused).zIndex).to.equal('2');
+          expect(getComputedStyle(idle).zIndex).to.equal('auto');
+        });
+      });
     });
   }
 });
