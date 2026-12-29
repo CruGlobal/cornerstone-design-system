@@ -1,6 +1,9 @@
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures } from '../../internal/test/fixture.js';
+import { isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsCallout from './callout.js';
 
 describe('<cs-callout>', () => {
@@ -136,6 +139,146 @@ describe('<cs-callout>', () => {
           // The gap belongs to the icon, so with nothing slotted the message starts where the container does.
           expect(container.getBoundingClientRect().right).to.equal(message.getBoundingClientRect().left);
         });
+      });
+
+      describe('focus', () => {
+        it('should never take focus by default', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <input aria-label="Email" />
+              <cs-callout variant="danger" hidden>Enter an email address</cs-callout>
+            </div>
+          `);
+          const input = wrapper.querySelector('input')!;
+          const el = wrapper.querySelector<CsCallout>('cs-callout')!;
+          input.focus();
+          expect(document.activeElement).to.equal(input);
+
+          // The moments an app might expect it to: when it shows, when its content changes, and when asked to.
+          el.hidden = false;
+          await el.updateComplete;
+          expect(document.activeElement, 'after it shows').to.equal(input);
+
+          el.append(' and a name');
+          await el.updateComplete;
+          expect(document.activeElement, 'after its content changes').to.equal(input);
+
+          el.focus();
+          expect(document.activeElement, 'after focus()').to.equal(input);
+          expect(el.hasAttribute('tabindex')).to.be.false;
+        });
+
+        it('should take the role, name and description an app gives it', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-callout
+                id="named"
+                tabindex="-1"
+                role="group"
+                aria-labelledby="named-title"
+                aria-describedby="named-text"
+              >
+                <strong id="named-title">Your changes weren't saved</strong>
+                <span id="named-text">Enter an email address</span>
+              </cs-callout>
+            </div>
+          `);
+          const el = wrapper.querySelector('cs-callout')!;
+
+          if (isWebkit) {
+            // Linux WebKit reads a cs-* host as missing from its tree, so check what the names point at instead.
+            expect(el.getAttribute('role')).to.equal('group');
+            expect(document.getElementById(el.getAttribute('aria-labelledby')!)).to.exist;
+            expect(document.getElementById(el.getAttribute('aria-describedby')!)).to.exist;
+          } else {
+            const node = await axNodeInTree('#named');
+            expect(node.role).to.equal('group');
+            expect(node.name).to.equal("Your changes weren't saved");
+            expect(node.description).to.equal('Enter an email address');
+          }
+
+          await expect(wrapper).to.be.accessible();
+        });
+
+        it('should show the focus ring when the app makes it focusable and moves focus to it', async () => {
+          const el = await fixture<CsCallout>(html`
+            <cs-callout tabindex="-1" style="--cs-focus-ring: solid 5px rgb(1, 2, 3); --cs-focus-ring-offset: 7px">
+              Enter an email address
+            </cs-callout>
+          `);
+          expect(getComputedStyle(el).outlineStyle).to.equal('none');
+
+          // A key press puts the page in keyboard mode so :focus-visible matches, whatever ran before.
+          await sendKeys({ press: 'Shift' });
+          el.focus();
+          await waitUntil(() => el.matches(':focus-visible'), 'the callout never matched :focus-visible');
+          const style = getComputedStyle(el);
+
+          expect(style.outlineStyle).to.equal('solid');
+          expect(style.outlineWidth).to.equal('5px');
+          expect(style.outlineColor).to.equal('rgb(1, 2, 3)');
+          expect(style.outlineOffset).to.equal('7px');
+        });
+
+        it('should take its scroll margin from --cs-callout-scroll-margin-block-start', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-callout>Default</cs-callout>
+              <div style="--cs-callout-scroll-margin-block-start: 48px"><cs-callout>Set</cs-callout></div>
+            </div>
+          `);
+          const [plain, set] = wrapper.querySelectorAll<CsCallout>('cs-callout');
+
+          expect(getComputedStyle(plain).scrollMarginBlockStart).to.equal('0px');
+          expect(getComputedStyle(set).scrollMarginBlockStart).to.equal('48px');
+        });
+
+        it('should leave the scroll margin to cs-page inside one', async () => {
+          const page = await fixture<HTMLElement>(html`
+            <cs-page>
+              <cs-callout style="--cs-callout-scroll-margin-block-start: 48px">In a page</cs-callout>
+              <p>Beside it</p>
+            </cs-page>
+          `);
+          const own = getComputedStyle(page.querySelector('cs-callout')!).scrollMarginBlockStart;
+
+          expect(own).to.not.equal('48px');
+          expect(own).to.equal(getComputedStyle(page.querySelector('p')!).scrollMarginBlockStart);
+        });
+
+        // The two steps the docs give. focus() alone leaves a callout that is already on screen under the header.
+        for (const [name, height] of [
+          ['short', '60px'],
+          ['taller than its scroller', '500px'],
+        ]) {
+          it(`should clear a sticky header when a ${name} callout is focused, then scrolled into view`, async () => {
+            const scroller = await fixture<HTMLDivElement>(html`
+              <div style="height: 300px; overflow: auto">
+                <div class="header" style="position: sticky; top: 0; height: 64px; z-index: 1"></div>
+                <div style="height: 200px"></div>
+                <cs-callout
+                  tabindex="-1"
+                  style="height: ${height}; box-sizing: border-box; --cs-callout-scroll-margin-block-start: 72px"
+                >
+                  Enter an email address
+                </cs-callout>
+                <div style="height: 2000px"></div>
+              </div>
+            `);
+            const el = scroller.querySelector<CsCallout>('cs-callout')!;
+            const gap = () =>
+              el.getBoundingClientRect().top - scroller.querySelector('.header')!.getBoundingClientRect().bottom;
+            scroller.scrollTop = 240;
+            expect(gap(), 'the header should start over the callout').to.equal(-40);
+
+            el.focus({ preventScroll: true });
+            el.scrollIntoView();
+
+            expect(document.activeElement).to.equal(el);
+            // The 72px margin less the 64px header.
+            expect(gap()).to.be.closeTo(8, 1);
+          });
+        }
       });
 
       describe('CSS parts', () => {

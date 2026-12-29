@@ -12,6 +12,13 @@ export default css`
     border-width: var(--cs-panel-border-width);
     color: var(--cs-color-text-normal);
     padding: 1em;
+    scroll-margin-block-start: var(--cs-callout-scroll-margin-block-start, 0px);
+  }
+
+  /* A callout takes focus only when the app gives it a tabindex and moves focus to it, as an error summary does. */
+  :host(:focus-visible) {
+    outline: var(--cs-focus-ring);
+    outline-offset: var(--cs-focus-ring-offset);
   }
 
   /* Appearance modifiers */
