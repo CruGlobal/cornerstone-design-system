@@ -198,6 +198,7 @@ const translation: Translation = {
   },
   readonly: 'Лише для читання',
   remove: 'Видалити',
+  removeItem: (label) => `Видалити ${label}`,
   resetColumns: 'Скинути стовпці',
   resize: 'Змінити розмір',
   resizeColumn: 'Змінити розмір стовпця',

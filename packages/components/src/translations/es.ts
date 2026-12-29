@@ -144,6 +144,7 @@ const translation: Translation = {
   },
   readonly: 'Solo lectura',
   remove: 'Eliminar',
+  removeItem: (label) => `Eliminar ${label}`,
   resetColumns: 'Restablecer columnas',
   resize: 'Cambiar el tamaño',
   resizeColumn: 'Cambiar el tamaño de la columna',

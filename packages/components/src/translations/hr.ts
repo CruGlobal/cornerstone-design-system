@@ -193,6 +193,7 @@ const translation: Translation = {
   },
   readonly: 'Samo za čitanje',
   remove: 'Makni',
+  removeItem: (label) => `Makni ${label}`,
   resetColumns: 'Vrati zadane stupce',
   resize: 'Promijeni veličinu',
   resizeColumn: 'Promijeni veličinu stupca',

@@ -134,6 +134,7 @@ const translation: Translation = {
   },
   readonly: 'Salt okunur',
   remove: 'Kaldır',
+  removeItem: (label) => `${label} öğesini kaldır`,
   resetColumns: 'Sütunları sıfırla',
   resize: 'Yeniden boyutlandır',
   resizeColumn: 'Sütunu yeniden boyutlandır',

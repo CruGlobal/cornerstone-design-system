@@ -120,6 +120,7 @@ const translation: Translation = {
   },
   readonly: '読み取り専用',
   remove: '削除',
+  removeItem: (label) => `${label}を削除`,
   resetColumns: '列をリセット',
   resize: 'サイズ変更',
   resizeColumn: '列のサイズを変更',

@@ -2,6 +2,7 @@ import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
@@ -673,6 +674,20 @@ describe('<cs-select>', () => {
       });
 
       describe('tags', () => {
+        it("should name each tag's remove button for its option", async () => {
+          await fixture<CsSelect>(html`
+            <cs-select id="fruit" label="Fruit" multiple>
+              <cs-option value="apple" selected>Apple</cs-option>
+              <cs-option value="banana" selected>Banana</cs-option>
+            </cs-select>
+          `);
+          const name = async (value: string) =>
+            (await axNodeInTree(`#fruit cs-tag[data-value="${value}"] [part~="button"]`)).name;
+
+          expect(await name('apple')).to.equal('Remove Apple');
+          expect(await name('banana')).to.equal('Remove Banana');
+        });
+
         it("should show a copy of each option's start content in its tag", async () => {
           const el = await fixture<CsSelect>(html`
             <cs-select multiple>
@@ -817,10 +832,11 @@ describe('<cs-select>', () => {
           expect(withStart.getBoundingClientRect().width).to.be.closeTo(without.getBoundingClientRect().width, 0.5);
         });
 
-        // What a screen reader gets from a tag: its text, then one button named Remove. The inert copy adds neither.
+        // What a screen reader gets from a tag: its text, then one button named for that text. The inert copy adds
+        // nothing.
         // Checked in the DOM they come from: Playwright's accessibility snapshot of a tag is empty on Linux WebKit, and
         // shows an inert avatar's initials on macOS WebKit.
-        it("should leave a tag's text and remove button as they were", async () => {
+        it("should keep a tag's text as it was and name its remove button for it", async () => {
           const el = await fixture<CsSelect>(html`
             <cs-select label="People" multiple>
               <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
@@ -837,34 +853,39 @@ describe('<cs-select>', () => {
 
           expect(copy.inert, 'the copy is inert').to.be.true;
           expect(text.join('').trim()).to.equal('Ana Bell');
-          expect(buttons.map((button) => button.querySelector('cs-icon')?.label)).to.deep.equal(['Remove']);
+          expect(buttons.map((button) => button.querySelector('cs-icon')?.label)).to.deep.equal(['Remove Ana Bell']);
         });
 
         // The same, read from the accessibility tree. Playwright's snapshot of a tag is empty on Linux WebKit and shows an
         // inert avatar's initials on macOS WebKit, so this runs where the tree is complete.
-        (isWebkit ? it.skip : it)("should leave a tag's accessible text and remove button as they were", async () => {
-          const el = await fixture<CsSelect>(html`
-            <cs-select label="People" multiple>
-              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
-            </cs-select>
-          `);
-          await el.updateComplete;
-          type AccessibilityNode = { role: string; name?: string; children?: AccessibilityNode[] };
-          const nodes: AccessibilityNode[] = [];
-          const walk = (node: AccessibilityNode) => {
-            nodes.push(node);
-            node.children?.forEach(walk);
-          };
+        (isWebkit ? it.skip : it)(
+          "should keep a tag's accessible text as it was and name its remove button for it",
+          async () => {
+            const el = await fixture<CsSelect>(html`
+              <cs-select label="People" multiple>
+                <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+              </cs-select>
+            `);
+            await el.updateComplete;
+            type AccessibilityNode = { role: string; name?: string; children?: AccessibilityNode[] };
+            const nodes: AccessibilityNode[] = [];
+            const walk = (node: AccessibilityNode) => {
+              nodes.push(node);
+              node.children?.forEach(walk);
+            };
 
-          walk((await a11ySnapshot({})) as unknown as AccessibilityNode);
+            walk((await a11ySnapshot({})) as unknown as AccessibilityNode);
 
-          expect(
-            nodes.some((node) => node.name === 'Ana Bell'),
-            'Ana Bell',
-          ).to.be.true;
-          expect(nodes.filter((node) => node.role === 'button').map((node) => node.name)).to.deep.equal(['Remove']);
-          expect(nodes.filter((node) => node.name === 'AB').length, 'AB nodes').to.equal(0);
-        });
+            expect(
+              nodes.some((node) => node.name === 'Ana Bell'),
+              'Ana Bell',
+            ).to.be.true;
+            expect(nodes.filter((node) => node.role === 'button').map((node) => node.name)).to.deep.equal([
+              'Remove Ana Bell',
+            ]);
+            expect(nodes.filter((node) => node.name === 'AB').length, 'AB nodes').to.equal(0);
+          },
+        );
 
         // A select lists an option among its tags without marking it selected when defaultValue names a disabled one.
         it('should show start content added to a tag whose option is not marked selected', async () => {
@@ -967,7 +988,10 @@ describe('<cs-select>', () => {
           };
           el.requestUpdate();
           await el.updateComplete;
-          const tag = el.shadowRoot!.querySelector<CsTag>('cs-tag[data-value="apple"]')!;
+          const appleTag = () => el.shadowRoot!.querySelector<CsTag>('cs-tag[data-value="apple"]')!;
+          await appleTag().updateComplete;
+          // Every render of the select makes new custom tags, and one may have run during that wait
+          const tag = appleTag();
           await tag.updateComplete;
 
           await expectEvent(el, ['input', 'change'], async () => {

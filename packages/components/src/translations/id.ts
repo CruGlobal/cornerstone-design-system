@@ -133,6 +133,7 @@ const translation: Translation = {
   },
   readonly: 'Hanya-baca',
   remove: 'Hapus',
+  removeItem: (label) => `Hapus ${label}`,
   resetColumns: 'Atur ulang kolom',
   resize: 'Ubah ukuran',
   resizeColumn: 'Ubah ukuran kolom',

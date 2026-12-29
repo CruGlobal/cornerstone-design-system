@@ -133,6 +133,7 @@ const translation: Translation = {
   },
   readonly: 'Csak olvasható',
   remove: 'Eltávolítás',
+  removeItem: (label) => `${label} eltávolítása`,
   resetColumns: 'Oszlopok visszaállítása',
   resize: 'Átméretezés',
   resizeColumn: 'Oszlop átméretezése',

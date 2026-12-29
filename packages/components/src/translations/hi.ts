@@ -133,6 +133,7 @@ const translation: Translation = {
   },
   readonly: 'केवल-पढ़ने योग्य',
   remove: 'हटाएं',
+  removeItem: (label) => `${label} हटाएं`,
   resetColumns: 'कॉलम रीसेट करें',
   resize: 'आकार बदलें',
   resizeColumn: 'कॉलम का आकार बदलें',

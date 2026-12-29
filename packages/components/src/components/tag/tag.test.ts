@@ -1,8 +1,16 @@
 import { expect } from '@open-wc/testing';
 import { html } from 'lit';
+import '../../../dist/bundled/translations/es.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import type CsTag from './tag.js';
+
+/** The name the browser gives the remove button of the tag with this id */
+async function removeButtonName(id: string) {
+  const node = await axNodeInTree(`#${id} [part~="remove-button"] [part~="button"]`);
+  return node.name;
+}
 
 describe('<cs-tag>', () => {
   for (const fixture of fixtures) {
@@ -32,6 +40,66 @@ describe('<cs-tag>', () => {
             html`<cs-tag with-remove><cs-icon slot="start" name="check" library="system"></cs-icon>Test</cs-tag>`,
           );
           await expect(el).to.be.accessible();
+        });
+      });
+
+      describe('remove button name', () => {
+        it('should include the tag text, so sibling tags have different names', async () => {
+          await fixture(
+            html`<div>
+              <cs-tag id="marketing" with-remove>Marketing</cs-tag>
+              <cs-tag id="finance" with-remove>Finance</cs-tag>
+            </div>`,
+          );
+
+          expect(await removeButtonName('marketing')).to.equal('Remove Marketing');
+          expect(await removeButtonName('finance')).to.equal('Remove Finance');
+        });
+
+        it('should read text in child elements and leave out start content', async () => {
+          await fixture<CsTag>(
+            html`<cs-tag id="rich" with-remove>
+              <span slot="start">New</span>
+              Fall <strong>retreat</strong>
+            </cs-tag>`,
+          );
+
+          expect(await removeButtonName('rich')).to.equal('Remove Fall retreat');
+        });
+
+        it('should be "Remove" when the tag has no text', async () => {
+          await fixture<CsTag>(html`<cs-tag id="empty" with-remove></cs-tag>`);
+
+          expect(await removeButtonName('empty')).to.equal('Remove');
+        });
+
+        it('should follow a change to the text', async () => {
+          const el = await fixture<CsTag>(html`<cs-tag id="changing" with-remove><span>Marketing</span></cs-tag>`);
+
+          // Edits the text node itself, which fires no slotchange
+          (el.querySelector('span')!.firstChild as Text).data = 'Finance';
+          expect(await removeButtonName('changing')).to.equal('Remove Finance');
+
+          el.textContent = 'Events';
+          expect(await removeButtonName('changing')).to.equal('Remove Events');
+        });
+
+        it('should follow a change made while the tag was out of the document', async () => {
+          const el = await fixture<CsTag>(html`<cs-tag id="moved" with-remove>Marketing</cs-tag>`);
+          const parent = el.parentElement!;
+
+          el.remove();
+          el.textContent = 'Finance';
+          parent.append(el);
+
+          expect(await removeButtonName('moved')).to.equal('Remove Finance');
+        });
+
+        // cspell:ignore Eliminar
+        it('should use the language of the tag', async () => {
+          await fixture<CsTag>(html`<cs-tag id="spanish" lang="es" with-remove>Marketing</cs-tag>`);
+
+          expect(await removeButtonName('spanish')).to.equal('Eliminar Marketing');
         });
       });
 
