@@ -133,6 +133,7 @@ const translation: Translation = {
   },
   readonly: 'Vain luku',
   remove: 'Poista',
+  removeItem: (label) => `Poista ${label}`,
   resetColumns: 'Palauta sarakkeet',
   resize: 'Muuta kokoa',
   resizeColumn: 'Muuta sarakkeen kokoa',

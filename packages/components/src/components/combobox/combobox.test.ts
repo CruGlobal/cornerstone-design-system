@@ -3,6 +3,7 @@ import { a11ySnapshot, emulateMedia, sendKeys } from '@web/test-runner-commands'
 import { html, nothing, render } from 'lit';
 import sinon from 'sinon';
 import type { CsOptionsRequestEvent } from '../../events/options-request.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
@@ -10,6 +11,7 @@ import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsAvatar from '../avatar/avatar.js';
+import type CsIcon from '../icon/icon.js';
 import type CsOption from '../option/option.js';
 import type CsTag from '../tag/tag.js';
 import type CsCombobox from './combobox.js';
@@ -895,6 +897,31 @@ describe('<cs-combobox>', () => {
       });
 
       describe('multiple', () => {
+        it("should name each tag's remove button for its option", async () => {
+          const el = await fixture<CsCombobox>(html`
+            <cs-combobox id="fruit" label="Fruit" multiple>
+              <cs-option value="apple" selected>Apple</cs-option>
+              <cs-option value="banana" selected>Banana</cs-option>
+            </cs-combobox>
+          `);
+
+          for (const [value, name] of [
+            ['apple', 'Remove Apple'],
+            ['banana', 'Remove Banana'],
+          ]) {
+            const tag = `cs-tag[data-value="${value}"]`;
+            // Linux WebKit has no accessibility node for this button, so in WebKit only check the DOM
+            if (!isWebkit) {
+              expect((await axNodeInTree(`#fruit ${tag} [part~="button"]`)).name).to.equal(name);
+            }
+
+            await waitUntil(() => el.shadowRoot!.querySelector<CsTag>(tag)?.hasUpdated, `the ${value} tag renders`);
+            const shown = el.shadowRoot!.querySelector<CsTag>(tag)!;
+            await shown.updateComplete;
+            expect(shown.shadowRoot!.querySelector<CsIcon>('[part~="remove-button"] cs-icon')!.label).to.equal(name);
+          }
+        });
+
         it('should turn picks into tags, clear the field after each and stay open', async () => {
           const el = await fixture<CsCombobox>(
             html`<cs-combobox label="Fruit" multiple>
@@ -1125,10 +1152,11 @@ describe('<cs-combobox>', () => {
           expect(withStart.getBoundingClientRect().width).to.be.closeTo(without.getBoundingClientRect().width, 0.5);
         });
 
-        // What a screen reader gets from a tag: its text, then one button named Remove. The inert copy adds neither.
+        // What a screen reader gets from a tag: its text, then one button named for that text. The inert copy adds
+        // nothing.
         // Checked in the DOM they come from: Playwright's accessibility snapshot of a tag is empty on Linux WebKit, and
         // shows an inert avatar's initials on macOS WebKit.
-        it("should leave a tag's text and remove button as they were", async () => {
+        it("should keep a tag's text as it was and name its remove button for it", async () => {
           const el = await fixture<CsCombobox>(html`
             <cs-combobox label="People" multiple>
               <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
@@ -1145,34 +1173,39 @@ describe('<cs-combobox>', () => {
 
           expect(copy.inert, 'the copy is inert').to.be.true;
           expect(text.join('').trim()).to.equal('Ana Bell');
-          expect(buttons.map((button) => button.querySelector('cs-icon')?.label)).to.deep.equal(['Remove']);
+          expect(buttons.map((button) => button.querySelector('cs-icon')?.label)).to.deep.equal(['Remove Ana Bell']);
         });
 
         // The same, read from the accessibility tree. Playwright's snapshot of a tag is empty on Linux WebKit and shows an
         // inert avatar's initials on macOS WebKit, so this runs where the tree is complete.
-        (isWebkit ? it.skip : it)("should leave a tag's accessible text and remove button as they were", async () => {
-          const el = await fixture<CsCombobox>(html`
-            <cs-combobox label="People" multiple>
-              <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
-            </cs-combobox>
-          `);
-          await el.updateComplete;
-          type AccessibilityNode = { role: string; name?: string; children?: AccessibilityNode[] };
-          const nodes: AccessibilityNode[] = [];
-          const walk = (node: AccessibilityNode) => {
-            nodes.push(node);
-            node.children?.forEach(walk);
-          };
+        (isWebkit ? it.skip : it)(
+          "should keep a tag's accessible text as it was and name its remove button for it",
+          async () => {
+            const el = await fixture<CsCombobox>(html`
+              <cs-combobox label="People" multiple>
+                <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
+              </cs-combobox>
+            `);
+            await el.updateComplete;
+            type AccessibilityNode = { role: string; name?: string; children?: AccessibilityNode[] };
+            const nodes: AccessibilityNode[] = [];
+            const walk = (node: AccessibilityNode) => {
+              nodes.push(node);
+              node.children?.forEach(walk);
+            };
 
-          walk((await a11ySnapshot({})) as unknown as AccessibilityNode);
+            walk((await a11ySnapshot({})) as unknown as AccessibilityNode);
 
-          expect(
-            nodes.some((node) => node.name === 'Ana Bell'),
-            'Ana Bell',
-          ).to.be.true;
-          expect(nodes.filter((node) => node.role === 'button').map((node) => node.name)).to.deep.equal(['Remove']);
-          expect(nodes.filter((node) => node.name === 'AB').length, 'AB nodes').to.equal(0);
-        });
+            expect(
+              nodes.some((node) => node.name === 'Ana Bell'),
+              'Ana Bell',
+            ).to.be.true;
+            expect(nodes.filter((node) => node.role === 'button').map((node) => node.name)).to.deep.equal([
+              'Remove Ana Bell',
+            ]);
+            expect(nodes.filter((node) => node.name === 'AB').length, 'AB nodes').to.equal(0);
+          },
+        );
 
         // A copy made fresh each render would fetch a broken image again every time, and its error would leave the
         // control as if the page's own avatar had failed again.

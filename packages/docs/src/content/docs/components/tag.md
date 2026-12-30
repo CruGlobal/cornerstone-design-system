@@ -138,7 +138,7 @@ Use the `pill` attribute to give tags rounded edges.
 
 ### Removable
 
-Use the `with-remove` attribute to add a remove button to the tag. The button carries a built-in `Remove` label for assistive technology, and activating it emits the `cs-remove` event so you can handle the removal.
+Use the `with-remove` attribute to add a remove button to the tag. The button's accessible name includes the tag's text, such as "Remove Marketing", so people using a screen reader can tell one tag's button from another's. A tag with no text gets `Remove`. Activating the button emits the `cs-remove` event so you can handle the removal.
 
 ```html {.example}
 <div class="tags-removable">

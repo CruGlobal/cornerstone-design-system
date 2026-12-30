@@ -1,8 +1,17 @@
-import { expect } from '@open-wc/testing';
+import { expect, nextFrame } from '@open-wc/testing';
 import { html } from 'lit';
+import '../../../dist/bundled/translations/es.js';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
+import { isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsTag from './tag.js';
+
+/** The name the browser gives the remove button of the tag with this id */
+async function removeButtonName(id: string) {
+  const node = await axNodeInTree(`#${id} [part~="remove-button"] [part~="button"]`);
+  return node.name;
+}
 
 describe('<cs-tag>', () => {
   for (const fixture of fixtures) {
@@ -30,6 +39,80 @@ describe('<cs-tag>', () => {
             html`<cs-tag with-remove><cs-icon slot="start" name="check" library="system"></cs-icon>Test</cs-tag>`,
           );
           await expect(el).to.be.accessible();
+        });
+      });
+
+      describe('remove button name', () => {
+        it('should include the tag text, so sibling tags have different names', async () => {
+          await fixture(
+            html`<div>
+              <cs-tag id="marketing" with-remove>Marketing</cs-tag>
+              <cs-tag id="finance" with-remove>Finance</cs-tag>
+            </div>`,
+          );
+
+          expect(await removeButtonName('marketing')).to.equal('Remove Marketing');
+          expect(await removeButtonName('finance')).to.equal('Remove Finance');
+        });
+
+        it('should read text in child elements and leave out start content', async () => {
+          await fixture<CsTag>(
+            html`<cs-tag id="rich" with-remove>
+              <span slot="start">New</span>
+              Fall <strong>retreat</strong>
+            </cs-tag>`,
+          );
+
+          expect(await removeButtonName('rich')).to.equal('Remove Fall retreat');
+        });
+
+        it('should put a space between elements the tag shows apart', async () => {
+          await fixture<CsTag>(html`<cs-tag id="apart" with-remove><span>Status</span><span>Open</span></cs-tag>`);
+
+          expect(await removeButtonName('apart')).to.equal('Remove Status Open');
+        });
+
+        it('should add no space inside text a framework split into several nodes', async () => {
+          const el = await fixture<CsTag>(html`<cs-tag id="split" with-remove>5</cs-tag>`);
+
+          el.append(document.createTextNode('px'));
+          expect(await removeButtonName('split')).to.equal('Remove 5px');
+        });
+
+        it('should be "Remove" when the tag has no text', async () => {
+          await fixture<CsTag>(html`<cs-tag id="empty" with-remove></cs-tag>`);
+
+          expect(await removeButtonName('empty')).to.equal('Remove');
+        });
+
+        it('should follow a change to the text', async () => {
+          const el = await fixture<CsTag>(html`<cs-tag id="changing" with-remove><span>Marketing</span></cs-tag>`);
+
+          // Edits the text node itself, which fires no slotchange
+          (el.querySelector('span')!.firstChild as Text).data = 'Finance';
+          expect(await removeButtonName('changing')).to.equal('Remove Finance');
+
+          el.textContent = 'Events';
+          expect(await removeButtonName('changing')).to.equal('Remove Events');
+        });
+
+        it('should follow a change made while the tag was out of the document', async () => {
+          const el = await fixture<CsTag>(html`<cs-tag id="moved" with-remove><span>Marketing</span></cs-tag>`);
+          const parent = el.parentElement!;
+
+          el.remove();
+          // Edits the text node itself, which fires no slotchange
+          (el.querySelector('span')!.firstChild as Text).data = 'Finance';
+          parent.append(el);
+
+          expect(await removeButtonName('moved')).to.equal('Remove Finance');
+        });
+
+        // cspell:ignore Eliminar
+        it('should use the language of the tag', async () => {
+          await fixture<CsTag>(html`<cs-tag id="spanish" lang="es" with-remove>Marketing</cs-tag>`);
+
+          expect(await removeButtonName('spanish')).to.equal('Eliminar Marketing');
         });
       });
 
@@ -180,4 +263,56 @@ describe('<cs-tag>', () => {
       });
     });
   }
+
+  // The wrapper builds its shadow root in the browser, so there is no server render to compare
+  describe('text a wrapper forwards through its own slot (client-only)', () => {
+    let host: HTMLElement;
+
+    /** Puts a removable tag around `slot` in the shadow root of an element that holds `content` */
+    async function wrap(slot: string, content: string) {
+      host = document.createElement('div');
+      host.id = 'wrapper';
+      host.innerHTML = content;
+      host.attachShadow({ mode: 'open' }).innerHTML = `<cs-tag with-remove>${slot}</cs-tag>`;
+      document.body.append(host);
+      await host.shadowRoot!.querySelector('cs-tag')!.updateComplete;
+    }
+
+    async function expectRemoveButtonName(name: string) {
+      // Linux WebKit has no accessibility node for the button of a tag in a select, so in WebKit only check the DOM
+      if (!isWebkit) {
+        expect(await removeButtonName('wrapper')).to.equal(name);
+      }
+      await nextFrame();
+      const button = host.shadowRoot!.querySelector('cs-tag')!.shadowRoot!.querySelector('[part~="remove-button"]')!;
+      expect(button.querySelector('cs-icon')!.label).to.equal(name);
+    }
+
+    afterEach(() => host.remove());
+
+    it('should follow an edit to the text', async () => {
+      // In a span, because WebKit reads the name again when a slotted text node itself is edited
+      await wrap('<slot></slot>', '<span>Marketing</span>');
+      await expectRemoveButtonName('Remove Marketing');
+
+      (host.querySelector('span')!.firstChild as Text).data = 'Finance';
+      await expectRemoveButtonName('Remove Finance');
+    });
+
+    it('should follow new content, and then an edit to it', async () => {
+      await wrap('<slot></slot>', 'Marketing');
+
+      host.innerHTML = '<span>Finance</span>';
+      await expectRemoveButtonName('Remove Finance');
+
+      (host.querySelector('span')!.firstChild as Text).data = 'Events';
+      await expectRemoveButtonName('Remove Events');
+    });
+
+    it('should read text forwarded through a named slot', async () => {
+      await wrap('<slot name="label"></slot>', '<span slot="label">Marketing</span>');
+
+      await expectRemoveButtonName('Remove Marketing');
+    });
+  });
 });

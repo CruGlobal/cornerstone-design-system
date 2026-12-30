@@ -219,6 +219,7 @@ const translation: Translation = {
   },
   readonly: 'للقراءة فقط',
   remove: 'حذف',
+  removeItem: (label) => `حذف ${label}`,
   resetColumns: 'إعادة تعيين الأعمدة',
   resize: 'تغيير الحجم',
   resizeColumn: 'تغيير حجم العمود',
