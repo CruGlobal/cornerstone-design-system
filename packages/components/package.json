@@ -111,7 +111,7 @@
     "composed-offset-position": "^0.0.6",
     "lit": "^3.2.1",
     "marked": "^11.2.0",
-    "nanoid": "^5.1.5"
+    "nanoid": "^6.0.2"
   },
   "devDependencies": {
     "@ast-grep/cli": "0.45.0",
