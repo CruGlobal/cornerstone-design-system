@@ -1,7 +1,7 @@
 import { ssrNonHydratedFixture } from '@lit-labs/testing/fixtures.js';
 import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
-import { html } from 'lit';
+import { html, type TemplateResult } from 'lit';
 import sinon from 'sinon';
 import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { fixtures, serverModulesFor } from '../../internal/test/fixture.js';
@@ -1148,6 +1148,155 @@ describe('<cs-button>', () => {
         });
       });
     }
+  });
+
+  // Not in the fixtures loop: these look at the server's markup before it hydrates.
+  describe('icon button before hydration', () => {
+    // Each template is flat, since the server render can't be sent one nested in another.
+    async function serverRender(template: TemplateResult) {
+      const el = await ssrNonHydratedFixture<CsButton>(template, {
+        base: import.meta.url,
+        modules: serverModulesFor(template),
+      });
+      expect(el.hasUpdated).to.equal(false);
+      return el;
+    }
+
+    async function hydrate(el: CsButton) {
+      el.removeAttribute('defer-hydration');
+      await waitUntil(() => el.hasUpdated);
+      await el.updateComplete;
+    }
+
+    function sizeOf(el: CsButton) {
+      const { width, height } = partOf(el, 'button').getBoundingClientRect();
+      return { width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10 };
+    }
+
+    for (const { title, template } of [
+      {
+        title: 'an icon',
+        template: html`<cs-button defer-hydration
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      {
+        title: 'an icon with space around it',
+        template: html`<cs-button defer-hydration>
+          <cs-icon library="system" name="settings" label="Settings"></cs-icon>
+        </cs-button>`,
+      },
+      {
+        title: 'an extra small icon',
+        template: html`<cs-button defer-hydration size="xs"
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      {
+        title: 'an extra large icon',
+        template: html`<cs-button defer-hydration size="xl"
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      {
+        title: 'a link',
+        template: html`<cs-button defer-hydration href="some/path"
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      {
+        title: 'a vertical button',
+        template: html`<cs-button defer-hydration orientation="vertical"
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      {
+        title: 'an icon with a badge in end',
+        template: html`<cs-button defer-hydration
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+          ><cs-badge slot="end" aria-hidden="true">3</cs-badge></cs-button
+        >`,
+      },
+      {
+        title: 'a stretched button',
+        template: html`<cs-button defer-hydration style="display: block; width: 300px"
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+    ]) {
+      it(`should already be its final square with ${title}`, async () => {
+        const el = await serverRender(template);
+        const height = Math.round(formControlHeight(partOf(el, 'button')) * 10) / 10;
+        const before = sizeOf(el);
+        expect(before).to.deep.equal({ width: height, height });
+
+        await hydrate(el);
+        expect(el.matches(':state(icon-button)')).to.equal(true);
+        expect(sizeOf(el)).to.deep.equal(before);
+      });
+    }
+
+    for (const { title, template } of [
+      {
+        title: 'an icon with a caret',
+        template: html`<cs-button defer-hydration with-caret
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      {
+        title: 'a vertical icon with a caret',
+        template: html`<cs-button defer-hydration orientation="vertical" with-caret
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+        ></cs-button>`,
+      },
+      { title: 'text', template: html`<cs-button defer-hydration>Settings</cs-button>` },
+      {
+        title: 'an icon beside text',
+        template: html`<cs-button defer-hydration
+          ><cs-icon library="system" name="settings"></cs-icon> Settings</cs-button
+        >`,
+      },
+      {
+        title: 'an icon beside an element',
+        template: html`<cs-button defer-hydration
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon><span>Settings</span></cs-button
+        >`,
+      },
+      {
+        title: 'a labelled start icon and text',
+        template: html`
+          <cs-button defer-hydration>
+            <cs-icon slot="start" library="system" name="settings" label="New"></cs-icon>Settings
+          </cs-button>
+        `,
+      },
+    ]) {
+      it(`should already be its final size with ${title}`, async () => {
+        const el = await serverRender(template);
+        const before = sizeOf(el);
+        expect(before.width).to.be.above(before.height + 1);
+
+        await hydrate(el);
+        expect(sizeOf(el)).to.deep.equal(before);
+      });
+    }
+
+    // CSS can't see text, so this one is drawn as an icon button until it hydrates.
+    it('should hold a labelled icon and text without spilling, then grow to its padded size', async () => {
+      const el = await serverRender(
+        html`<cs-button defer-hydration
+          ><cs-icon library="system" name="settings" label="Settings"></cs-icon> Settings</cs-button
+        >`,
+      );
+      const button = partOf(el, 'button').getBoundingClientRect();
+      const text = labelTextRect(el);
+      expect(text.left).to.be.at.least(button.left);
+      expect(text.right).to.be.at.most(button.right);
+
+      await hydrate(el);
+      expect(el.matches(':state(icon-button)')).to.equal(false);
+      expect(sizeOf(el).width).to.be.above(button.width + 1);
+    });
   });
 
   // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.

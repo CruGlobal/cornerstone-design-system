@@ -21,7 +21,7 @@ import { LocalizeController } from '../../utilities/localize.js';
 import '../icon/icon.js';
 import type CsIcon from '../icon/icon.js';
 import '../spinner/spinner.js';
-import styles from './button.styles.js';
+import styles, { GRAPHICS } from './button.styles.js';
 
 /**
  * @summary Buttons represent actions the user can take, such as submitting a form, opening a dialog, or navigating to
@@ -81,6 +81,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   @state() invalid = false;
   @state() isIconButton = false;
+  @state() private labelRead = false;
 
   @property() title = ''; // make reactive to pass through
 
@@ -247,7 +248,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       if (node.nodeType === Node.ELEMENT_NODE) {
         const element = node as HTMLElement;
 
-        if (element.localName === 'cs-icon') {
+        if (GRAPHICS.includes(element.localName)) {
           hasIcon = true;
           if (!hasIconLabel) {
             const iconLabel = (element as CsIcon).label;
@@ -268,6 +269,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
     // It's only an icon button if there's an icon and nothing else
     this.isIconButton = hasIcon && !hasText && !hasOtherElements;
+    this.labelRead = true;
     this.customStates.set('icon-button', this.isIconButton);
 
     if (this.isIconButton && !hasIconLabel) {
@@ -387,6 +389,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
           loading: this.loading,
           rtl: this.localize.dir() === 'rtl',
           'is-icon-button': this.isIconButton,
+          'is-label-unread': !this.labelRead,
         })}
         ?disabled=${ifDefined(isLink ? undefined : this.disabled)}
         type=${ifDefined(isLink ? undefined : this.type)}

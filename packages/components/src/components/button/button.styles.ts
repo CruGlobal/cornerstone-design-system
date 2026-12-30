@@ -1,4 +1,44 @@
-import { css } from 'lit';
+import { css, unsafeCSS } from 'lit';
+
+/** The elements that make an icon button when they are all the label holds. */
+export const GRAPHICS = ['cs-icon'];
+
+const graphics = unsafeCSS(GRAPHICS.join(', '));
+
+/*
+ * The server can't see a button's children, so until the button hydrates and reads its label, CSS picks out the icon
+ * buttons. It uses the same rule as handleLabelSlotChange(), except that CSS can't see text. A graphic's label stands in
+ * for that: an icon button needs one, and a graphic beside text rarely has one.
+ */
+const looksLikeIconButton = css`:has(> :is(${graphics})[label]:not([label=''], [slot])):not(:has(> :not(${graphics}, [slot])))`;
+
+/* The width is a minimum, so a labelled graphic beside text loses its side padding for a moment but never spills out. */
+const unreadIconButton = css`
+  .button.is-label-unread {
+    flex-direction: row;
+    justify-content: center;
+    width: auto;
+    min-width: var(--cs-form-control-height);
+    height: var(--cs-form-control-height);
+    min-height: var(--_button-min-height, auto);
+    padding: 0;
+    outline-offset: calc(var(--cs-focus-ring-offset) * 2);
+  }
+
+  .button.is-label-unread.caret {
+    padding: 0 var(--cs-form-control-padding-inline);
+  }
+
+  .is-label-unread .label {
+    display: flex;
+    justify-content: center;
+  }
+
+  .button.is-label-unread [part='caret'] {
+    margin-block-start: 0 !important;
+    margin-inline-start: 0.75em !important;
+  }
+`;
 
 export default css`
   @layer cs-component {
@@ -422,5 +462,16 @@ export default css`
   :host([orientation='vertical']) .button:not(.is-icon-button) [part='caret'] {
     margin-inline-start: 0 !important;
     margin-block-start: var(--_button-stacked-gap) !important;
+  }
+
+  /* Icon buttons before they hydrate. Chrome only takes the nested form, and Firefox and Safari only the other. */
+  :host {
+    &${looksLikeIconButton} {
+      ${unreadIconButton}
+    }
+  }
+
+  :host(${looksLikeIconButton}) {
+    ${unreadIconButton}
   }
 `;
