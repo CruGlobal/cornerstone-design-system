@@ -191,6 +191,111 @@ describe('<cs-avatar>', () => {
         });
       });
 
+      describe('size', () => {
+        const expectInside = (inner: DOMRect, outer: DOMRect) => {
+          expect(inner.width).to.be.above(0);
+          expect(inner.left).to.be.at.least(outer.left - 0.5);
+          expect(inner.right).to.be.at.most(outer.right + 0.5);
+          expect(inner.top).to.be.at.least(outer.top - 0.5);
+          expect(inner.bottom).to.be.at.most(outer.bottom + 0.5);
+        };
+
+        // The initials and the icon are 0.4 of the avatar, for a size in em, rem or px.
+        for (const [size, pixels] of [
+          ['2em', 40],
+          ['1em', 20],
+          ['8em', 160],
+          ['2rem', 32],
+          ['24px', 24],
+        ] as const) {
+          it(`should draw initials at ${size} with the text inside`, async () => {
+            const wrapper = await fixture<HTMLDivElement>(
+              html`<div style="font-size: 20px; --cs-avatar-size: ${size}">
+                <cs-avatar initials="WW" label="Avatar"></cs-avatar>
+              </div>`,
+            );
+            const el = wrapper.querySelector('cs-avatar')!;
+            await el.updateComplete;
+
+            const box = el.getBoundingClientRect();
+            const initials = el.shadowRoot!.querySelector('[part~="initials"]')!;
+            expect(box.width).to.be.closeTo(pixels, 0.5);
+            expect(box.height).to.be.closeTo(pixels, 0.5);
+            expect(parseFloat(getComputedStyle(initials).fontSize)).to.be.closeTo(pixels * 0.4, 0.1);
+
+            // The text itself, which can be wider than the box that holds it
+            const range = document.createRange();
+            range.selectNodeContents(initials);
+            expectInside(range.getBoundingClientRect(), box);
+          });
+
+          it(`should draw the default icon at ${size} inside the avatar`, async () => {
+            const wrapper = await fixture<HTMLDivElement>(
+              html`<div style="font-size: 20px; --cs-avatar-size: ${size}">
+                <cs-avatar label="Avatar"></cs-avatar>
+              </div>`,
+            );
+            const el = wrapper.querySelector('cs-avatar')!;
+            await el.updateComplete;
+
+            const box = el.getBoundingClientRect();
+            const icon = el.shadowRoot!.querySelector('cs-icon')!;
+            await icon.updateComplete;
+            expect(box.width).to.be.closeTo(pixels, 0.5);
+            expect(box.height).to.be.closeTo(pixels, 0.5);
+            expect(icon.getBoundingClientRect().height).to.be.closeTo(pixels * 0.4, 0.5);
+            expectInside(icon.getBoundingClientRect(), box);
+          });
+
+          it(`should size slotted icon content from the avatar at ${size}`, async () => {
+            const wrapper = await fixture<HTMLDivElement>(
+              html`<div style="font-size: 20px; --cs-avatar-size: ${size}">
+                <cs-avatar label="Avatar"><span slot="icon">X</span></cs-avatar>
+              </div>`,
+            );
+            const span = wrapper.querySelector('span')!;
+            expect(parseFloat(getComputedStyle(span).fontSize)).to.be.closeTo(pixels * 0.4, 0.1);
+          });
+        }
+
+        it('should scale an em font size on the initials part with the avatar', async () => {
+          const wrapper = await fixture<HTMLDivElement>(
+            html`<div>
+              <style>
+                .scaled::part(initials) {
+                  font-size: 1.25em;
+                }
+              </style>
+              <cs-avatar class="scaled" initials="AB" label="Avatar" style="--cs-avatar-size: 100px"></cs-avatar>
+            </div>`,
+          );
+          const initials = wrapper.querySelector('cs-avatar')!.shadowRoot!.querySelector('[part~="initials"]')!;
+          expect(parseFloat(getComputedStyle(initials).fontSize)).to.be.closeTo(50, 0.1);
+        });
+
+        // These containers set the gap beside slotted content in em, so it follows the avatar's own font size.
+        for (const [size, pixels] of [
+          ['3rem', 48],
+          ['1.5rem', 24],
+        ] as const) {
+          it(`should keep the gap beside a ${size} avatar in proportion to it in other components`, async () => {
+            const wrapper = await fixture<HTMLDivElement>(
+              html`<div style="--cs-avatar-size: ${size}">
+                <cs-option value="a"><cs-avatar slot="start" label="Avatar"></cs-avatar>Option</cs-option>
+                <cs-button><cs-avatar slot="start" label="Avatar"></cs-avatar>Button</cs-button>
+                <cs-badge><cs-avatar slot="start" label="Avatar"></cs-avatar>Badge</cs-badge>
+              </div>`,
+            );
+            const gap = (parent: string) =>
+              parseFloat(getComputedStyle(wrapper.querySelector(`${parent} cs-avatar`)!).marginInlineEnd);
+
+            expect(gap('cs-option')).to.be.closeTo(pixels * 0.4 * 0.5, 0.1);
+            expect(gap('cs-button')).to.be.closeTo(pixels * 0.4 * 0.75, 0.1);
+            expect(gap('cs-badge')).to.be.closeTo(pixels * 0.4 * 0.375, 0.1);
+          });
+        }
+      });
+
       describe('slots', () => {
         it('should render a default icon when no image or initials are provided', async () => {
           const el = await fixture<CsAvatar>(html`<cs-avatar label="Avatar"></cs-avatar>`);

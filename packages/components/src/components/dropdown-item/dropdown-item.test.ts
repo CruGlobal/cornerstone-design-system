@@ -219,6 +219,29 @@ describe('<cs-dropdown-item>', () => {
           expect(assignedNodes.length).to.equal(1);
         });
 
+        for (const [size, pixels] of [
+          ['3rem', 48],
+          ['1.5rem', 24],
+        ] as const) {
+          it(`should draw a ${size} avatar in the icon slot at that size, with text at the icon size`, async () => {
+            const el = await fixture<CsDropdownItem>(html`
+              <cs-dropdown-item style="--cs-avatar-size: ${size}">
+                <cs-avatar slot="icon" initials="AB" label="Avatar"></cs-avatar>
+                <cs-icon slot="icon" name="settings"></cs-icon>
+                Profile
+              </cs-dropdown-item>
+            `);
+            const avatar = el.querySelector('cs-avatar')!;
+            const box = avatar.getBoundingClientRect();
+            const initials = avatar.shadowRoot!.querySelector('[part~="initials"]')!;
+            expect(box.width).to.be.closeTo(pixels, 0.5);
+            expect(box.height).to.be.closeTo(pixels, 0.5);
+            expect(getComputedStyle(initials).fontSize).to.equal(
+              getComputedStyle(el.querySelector('cs-icon')!).fontSize,
+            );
+          });
+        }
+
         it('should accept content in the details slot', async () => {
           const el = await fixture<CsDropdownItem>(html`
             <cs-dropdown-item>

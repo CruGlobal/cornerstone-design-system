@@ -160,6 +160,9 @@ describe('<cs-tag>', () => {
             expect(avatar.height).to.be.closeTo(avatar.width, 0.5);
             expect(avatar.top).to.be.above(tag.top);
             expect(avatar.bottom).to.be.below(tag.bottom);
+
+            const initials = el.querySelector('cs-avatar')!.shadowRoot!.querySelector('[part~="initials"]')!;
+            expect(parseFloat(getComputedStyle(initials).fontSize)).to.be.closeTo(textSize * 1.75 * 0.4, 0.1);
           });
         }
       });

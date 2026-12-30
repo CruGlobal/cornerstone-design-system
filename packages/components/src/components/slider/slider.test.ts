@@ -101,6 +101,25 @@ describe('<cs-slider>', () => {
         });
       });
 
+      describe('slots', () => {
+        it('should draw an avatar in the reference slot at its own size, with text at the reference size', async () => {
+          const el = await fixture<CsSlider>(html`
+            <cs-slider label="Mood" ssr-reference>
+              <cs-avatar slot="reference" initials="AB" label="Avatar"></cs-avatar>
+              <span slot="reference">Good</span>
+            </cs-slider>
+          `);
+          const avatar = el.querySelector('cs-avatar')!;
+          const box = avatar.getBoundingClientRect();
+          const initials = avatar.shadowRoot!.querySelector('[part~="initials"]')!;
+          expect(box.width).to.be.closeTo(48, 0.5);
+          expect(box.height).to.be.closeTo(48, 0.5);
+          expect(getComputedStyle(initials).fontSize).to.equal(
+            getComputedStyle(el.querySelector('span[slot="reference"]')!).fontSize,
+          );
+        });
+      });
+
       describe('events', () => {
         it('should emit change and input when pressing ArrowRight', async () => {
           const el = await fixture<CsSlider>(html`<cs-slider value="50"></cs-slider>`);
