@@ -2,6 +2,7 @@ import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
@@ -22,6 +23,26 @@ describe('<cs-color-picker>', () => {
             html`<cs-color-picker label="Brand colour" value="#000000"></cs-color-picker>`,
           );
           await expect(el).to.be.accessible();
+        });
+
+        it('should name the value field and the format button in the open panel', async () => {
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker label="Brand colour" value="#000000"></cs-color-picker>`,
+          );
+          await el.show();
+          await settleAnimations(el);
+
+          const field = await axNodeInTree('cs-color-picker cs-input input');
+          const formatButton = await axNodeInTree('cs-color-picker [part~="format-button"] button');
+
+          expect(field.name).to.equal('Current value');
+          expect(formatButton.name.replace(/\s+/g, ' ').trim()).to.equal('hex Toggle color format');
+
+          // The field's name is for a screen reader, so it takes no room in the panel.
+          const label = el
+            .shadowRoot!.querySelector('cs-input')!
+            .shadowRoot!.querySelector('[part~="form-control-label"]')!;
+          expect(label.getBoundingClientRect().width).to.equal(1);
         });
       });
 

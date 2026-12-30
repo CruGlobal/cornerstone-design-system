@@ -50,6 +50,8 @@ Reach for a combobox when the list is long enough that people would rather type 
 
 Use the `label` attribute to give the combobox an accessible label. For labels that contain HTML, use the `label` slot instead.
 
+Every field needs a label, even when it doesn't show. To hide one, see [Visually Hidden Input Parts](/utilities/visually-hidden#visually-hidden-input-parts).
+
 ```html {.example}
 <cs-combobox label="Language">
   <cs-option value="en">English</cs-option>

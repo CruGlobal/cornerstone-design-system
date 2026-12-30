@@ -2,7 +2,6 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import '../../components/popup/popup.js';
 import type CsPopup from '../../components/popup/popup.js';
 import { CsAfterHideEvent } from '../../events/after-hide.js';
@@ -15,6 +14,7 @@ import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-for
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { SegmentedFieldController } from '../../internal/segmented-field/segmented-field-controller.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';

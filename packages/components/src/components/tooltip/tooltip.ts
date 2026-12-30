@@ -348,7 +348,9 @@ export default class CsTooltip extends CornerstoneElement {
 
     const others = ids.filter((id) => id !== this.id);
     if (others.length > 0) {
-      anchor.setAttribute('aria-describedby', others.join(' '));
+      const value = others.join(' ');
+      allowLibraryAria(anchor, 'aria-describedby', value);
+      anchor.setAttribute('aria-describedby', value);
     } else {
       anchor.removeAttribute('aria-describedby');
     }

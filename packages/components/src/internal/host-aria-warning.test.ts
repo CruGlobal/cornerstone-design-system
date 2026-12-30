@@ -70,10 +70,11 @@ const quietAttributes = ['aria-hidden', 'aria-live', 'aria-atomic', 'aria-releva
 const markup = (names: string[]) => unsafeStatic(names.map((name) => `${name}="x"`).join(' '));
 
 describe('warning about ARIA on a wrapper host', () => {
-  let warn: sinon.SinonSpy;
+  let warn: sinon.SinonStub;
 
   beforeEach(() => {
-    warn = sinon.spy(console, 'warn');
+    // A stub, since a spy would print every warning into the run's output.
+    warn = sinon.stub(console, 'warn');
   });
 
   afterEach(() => {
@@ -187,8 +188,7 @@ describe('warning about ARIA on a wrapper host', () => {
             <cs-checkbox id="box">Box</cs-checkbox><cs-tooltip for="box">Tip</cs-tooltip>
             <cs-select label="Fruit" multiple with-clear><cs-option value="a" selected>A</cs-option></cs-select>
             <cs-combobox label="Fruit" multiple with-clear><cs-option value="a" selected>A</cs-option></cs-combobox>
-            <cs-color-picker label="Color"></cs-color-picker>
-            <cs-color-picker label="Color" inline></cs-color-picker>
+            <cs-color-picker label="Color" open></cs-color-picker>
             <cs-date-input label="Date" with-clear></cs-date-input>
             <cs-time-input label="Time" with-clear></cs-time-input>
             <cs-number-input label="Count"></cs-number-input>
@@ -213,6 +213,22 @@ describe('warning about ARIA on a wrapper host', () => {
         await aTimeout(100);
 
         expect(warnedAbout('role').length).to.equal(1);
+        expect(warnedAbout('aria-describedby').length).to.equal(0);
+      });
+
+      it('stays silent when one of two tooltips on that wrapper goes away', async () => {
+        const el = await fixture(html`
+          <div>
+            <cs-checkbox id="with-two" role="group">Box</cs-checkbox>
+            <cs-tooltip id="first" for="with-two">One</cs-tooltip
+            ><cs-tooltip id="second" for="with-two">Two</cs-tooltip>
+          </div>
+        `);
+        await aTimeout(100);
+        el.querySelector('#first')!.remove();
+        await aTimeout(100);
+
+        expect(el.querySelector('cs-checkbox')!.getAttribute('aria-describedby')).to.equal('second');
         expect(warnedAbout('aria-describedby').length).to.equal(0);
       });
 
