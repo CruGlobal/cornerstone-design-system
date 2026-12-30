@@ -177,6 +177,7 @@ const translation: Translation = {
   },
   readonly: 'Jen pro čtení',
   remove: 'Odstranit',
+  removeItem: (label) => `Odstranit ${label}`,
   resetColumns: 'Obnovit sloupce',
   resize: 'Změnit velikost',
   resizeColumn: 'Změnit šířku sloupce',

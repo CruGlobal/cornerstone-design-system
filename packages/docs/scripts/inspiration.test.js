@@ -18,10 +18,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { loadComponents } from '@cruglobal/cornerstone-build-tools/component-api.js';
 import { DOCS_BASE_PATH } from '@cruglobal/cornerstone-build-tools/site-url.js';
 import matter from 'gray-matter';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import remarkDirective from 'remark-directive';
 import { defaultPaths, loadInspiration, stripPatternMarkers } from '../src/inspiration.js';
 import { buildShell, headerNodes } from '../src/plugins/remark-inspiration.js';
 
@@ -521,7 +523,8 @@ describe('required sections', () => {
     );
   });
 
-  it('every fixture and every real entry builds from its own markdown', () => {
+  it('every fixture and every real entry builds from its own markdown, and no fixture warns', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
     const roots = [
       { ...paths, entries: library },
       { ...defaultPaths, entries: loadInspiration({ ...defaultPaths, components }) },
@@ -533,9 +536,198 @@ describe('required sections', () => {
 
         assert.doesNotThrow(() => buildShell(entry, fromMarkdown(content).children, { contentDir }), entry.where);
       }
+
+      // A real draft may be half written, and that must not fail CI.
+      if (entries === library) {
+        assert.deepEqual(
+          warn.mock.calls.map((call) => call.arguments[0]),
+          [],
+        );
+      }
     }
 
     assert.ok(roots[1].entries.size >= 3, 'the three seed entries are read');
+  });
+});
+
+describe('empty sections', () => {
+  const callout = () => fence('<cs-callout></cs-callout>');
+  /** `required()` with the body of one section swapped for `body`. */
+  const withBody = (title, body) => {
+    const children = required();
+    const at = children.findIndex((node) => node.type === 'heading' && node.children[0].value === title);
+    children.splice(at + 1, 1, ...body);
+    return [callout(), ...children];
+  };
+  const parsed = (markdown) => fromMarkdown(markdown).children;
+
+  for (const title of ['When to use', 'When not to use', 'Why it works', 'Rules']) {
+    it(`fails on an empty "${title}", naming the entry and the section, and passes once filled`, () => {
+      assert.throws(() => shell('patterns/stable', withBody(title, [])), {
+        message: new RegExp(`^inspiration/patterns/stable\\.md: nothing written under "${title}"\\.`),
+      });
+      assert.doesNotThrow(() => shell('patterns/stable', withBody(title, [paragraph('Filled.')])));
+    });
+  }
+
+  it('names every empty section at once', () => {
+    const children = [callout(), ...required().filter((node) => node.type === 'heading')];
+
+    assert.throws(
+      () => shell('patterns/stable', children),
+      /nothing written under "When to use", "When not to use", "Why it works" and "Rules"/,
+    );
+  });
+
+  it('does not count a comment, a subheading, a code block, a divider or an empty list item', () => {
+    for (const markdown of ['<!-- TODO -->', '### A heading', '```js\nconst a = 1;\n```', '---', '-']) {
+      assert.throws(
+        () => shell('patterns/stable', withBody('Rules', parsed(markdown))),
+        /nothing written under "Rules"/,
+        markdown,
+      );
+    }
+  });
+
+  it('counts a list item, a quote and words under a subheading', () => {
+    for (const markdown of ['- A rule', '> A rule.', '### Group\n\nA rule.', '- `cs-input`']) {
+      assert.doesNotThrow(() => shell('patterns/stable', withBody('Rules', parsed(markdown))), markdown);
+    }
+  });
+});
+
+describe('States headings', () => {
+  const states = (...body) => [...required(), heading(2, 'States'), ...body];
+  const state = (label) => [heading(3, label), paragraph('When it shows.')];
+
+  it('fails on a State with no heading, naming the entry and the State, and passes once added', () => {
+    for (const body of [[], [paragraph('An intro.')], [heading(4, 'Just saved'), paragraph('Too deep.')]]) {
+      assert.throws(
+        () => shell('screens/overview', states(...body)),
+        /^Error: inspiration\/screens\/overview\.md: "States" has no "### Just saved" heading\./,
+      );
+    }
+
+    assert.doesNotThrow(() => shell('screens/overview', states(...state('Just saved'))));
+  });
+
+  it('fails on a heading that matches no State, naming it', () => {
+    assert.throws(
+      () => shell('screens/overview', states(...state('Just saved'), ...state('Default'))),
+      /"### Default" under "States" matches no State in `states:`/,
+    );
+  });
+
+  it('matches the label exactly, so a different case is both missing and extra', () => {
+    assert.throws(
+      () => shell('screens/overview', states(...state('just saved'))),
+      /no "### Just saved" heading.*"### just saved" under "States" matches no State/,
+    );
+  });
+
+  it('fails on a State headed twice', () => {
+    assert.throws(
+      () => shell('screens/overview', states(...state('Just saved'), ...state('Just saved'))),
+      /"### Just saved" appears twice under "States"/,
+    );
+  });
+
+  it('fails on a State heading with nothing under it, naming the State', () => {
+    assert.throws(
+      () => shell('screens/overview', states(paragraph('An intro.'), heading(3, 'Just saved'))),
+      /nothing written under "### Just saved" in "States"/,
+    );
+  });
+
+  // The site's parser changes a heading before this plugin runs, and leaves front matter alone: Astro curls quotes
+  // and joins dots, and remark-directive reads the `:30` in `10:30` as a directive.
+  for (const { what, label, shown = label, changed } of [
+    {
+      what: 'quotes and dots',
+      label: 'Can\'t save -- "it"...',
+      shown: 'Can\u2019t save \u2014 \u201Cit\u201D\u2026',
+      changed: [['text', 'Can\u2019t save \u2014 \u201Cit\u201D\u2026']],
+    },
+    {
+      what: 'a colon before a digit',
+      label: 'Signed out at 10:30 today',
+      changed: [
+        ['text', 'Signed out at 10'],
+        ['textDirective', '30'],
+        ['text', ' today'],
+      ],
+    },
+    {
+      what: 'a colon before a word and brackets',
+      label: 'Status:locked[by admin]',
+      changed: [
+        ['text', 'Status'],
+        ['textDirective', 'locked'],
+      ],
+    },
+  ]) {
+    it(`matches and shows a label with ${what} after the site's own parser has changed the heading`, async (t) => {
+      // The entry is a draft, which only warns, so the warnings are what would show a mismatch.
+      const warn = t.mock.method(console, 'warn', () => {});
+      const entries = load({
+        'inspiration/screens/s.md': screenMd(`title: S\ndraft: true\nstates:\n  one: ${JSON.stringify(label)}`),
+        'screens/s.html': stateFile('<cs-callout>x</cs-callout>'),
+        'screens/s.one.html': stateFile('<cs-callout>x</cs-callout>'),
+      });
+      let seen;
+      const check = () => (tree) => {
+        seen = tree.children.at(-2).children.map((node) => [node.type, node.value ?? node.name]);
+        tree.children = buildShell(entries.get('screens/s'), tree.children);
+      };
+      const processor = await createMarkdownProcessor({
+        remarkPlugins: [remarkDirective, check],
+        syntaxHighlight: false,
+      });
+
+      const { code } = await processor.render(`${SECTIONS_MD}\n## States\n\n### ${label}\n\nWhen it shows.\n`);
+      assert.deepEqual(seen, changed, 'the heading really was changed');
+      assert.ok(
+        code.includes(`>${shown}</h2>`),
+        `the page shows the whole heading, not ${code.match(/>[^<]*<\/h2>/g)}`,
+      );
+      assert.deepEqual(
+        warn.mock.calls.map((call) => call.arguments[0]),
+        [],
+      );
+    });
+  }
+});
+
+describe('a half-written draft', () => {
+  const screen = (fields) =>
+    load({
+      'inspiration/screens/s.md': screenMd(`title: S\n${fields}states:\n  saved: Just saved`),
+      'screens/s.html': stateFile('<cs-callout>x</cs-callout>'),
+      'screens/s.saved.html': stateFile('<cs-callout>x</cs-callout>'),
+    }).get('screens/s');
+  // Rules is empty, and the State has no heading.
+  const children = () => [...required().slice(0, -1), heading(2, 'States'), paragraph('An intro.')];
+
+  it('warns about an empty section and an unmatched State, and still builds the page', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const nodes = buildShell(screen('draft: true\n'), children(), paths);
+    const messages = warn.mock.calls.map((call) => call.arguments[0]);
+
+    assert.equal(messages.length, 2);
+    assert.match(messages[0], /^inspiration\/screens\/s\.md: nothing written under "Rules"\./);
+    assert.match(messages[1], /^inspiration\/screens\/s\.md: "States" has no "### Just saved" heading\./);
+    assert.match(html(nodes), /<cs-tab-panel name="rules">\n<\/cs-tab-panel>/);
+  });
+
+  it('fails once the same entry is published', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+
+    assert.throws(() => buildShell(screen(''), children(), paths), /nothing written under "Rules"/);
+    assert.equal(warn.mock.callCount(), 0);
+  });
+
+  it('still fails on a missing section, as a published entry does', () => {
+    assert.throws(() => buildShell(screen('draft: true\n'), required(), paths), /missing "States"/);
   });
 });
 

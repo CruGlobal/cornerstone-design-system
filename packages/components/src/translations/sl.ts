@@ -216,6 +216,7 @@ const translation: Translation = {
   },
   readonly: 'Samo za branje',
   remove: 'Odstrani',
+  removeItem: (label) => `Odstrani ${label}`,
   resetColumns: 'Ponastavi stolpce',
   resize: 'Spremeni velikost',
   resizeColumn: 'Spremeni velikost stolpca',

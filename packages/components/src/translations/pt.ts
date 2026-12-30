@@ -134,6 +134,7 @@ const translation: Translation = {
   },
   readonly: 'Somente leitura',
   remove: 'Remover',
+  removeItem: (label) => `Remover ${label}`,
   resetColumns: 'Repor colunas',
   resize: 'Mudar o tamanho',
   resizeColumn: 'Redimensionar coluna',

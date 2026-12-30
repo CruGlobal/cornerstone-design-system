@@ -171,7 +171,8 @@ describe('warning about ARIA on a wrapper host', () => {
         expect(await replacement('cs-checkbox', 'aria-describedby')).to.contain('Use the hint attribute or slot.');
         expect(await replacement('cs-dialog', 'aria-describedby')).to.contain('not supported yet');
         expect(await replacement('cs-button', 'aria-current')).to.contain('not supported yet, so open an issue');
-        expect(await replacement('cs-button', 'aria-pressed')).to.contain('not supported yet, so open an issue');
+        expect(await replacement('cs-button', 'aria-pressed')).to.contain('Use the pressed attribute.');
+        expect(await replacement('cs-input', 'aria-pressed')).to.contain('not supported yet, so open an issue');
         expect(await replacement('cs-button', 'aria-expanded')).to.contain('<cs-dropdown>');
         expect(await replacement('cs-button', 'aria-controls')).to.contain('not supported yet, so open an issue');
         expect(await replacement('cs-button', 'aria-disabled')).to.contain('Use the disabled attribute.');

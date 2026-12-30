@@ -1,7 +1,8 @@
 import { isServer, type LitElement, type ReactiveController } from 'lit';
 import { hasAriaContract } from './aria-contract.js';
 
-// The accessibility page lists these for app developers, so change it with this list. Its test compares the two.
+// The accessibility page lists these for app developers, so change it with this list. The docs package's
+// `test:host-aria` compares the two.
 const warnedAttributes = [
   'aria-controls',
   'aria-current',
@@ -49,7 +50,8 @@ class HostAriaWarningController implements ReactiveController {
   }
 
   hostConnected() {
-    // A server render can be set to connect components, and it has no MutationObserver and no console to help an app.
+    // A server render can be set to connect components, and it has no MutationObserver. The browser logs the same
+    // warning when the element connects there.
     if (isServer) {
       return;
     }
@@ -114,10 +116,12 @@ class HostAriaWarningController implements ReactiveController {
         );
       case 'aria-disabled':
         return 'disabled' in host ? 'Use the disabled attribute.' : unsupported;
+      case 'aria-pressed':
+        return 'pressed' in host ? 'Use the pressed attribute.' : unsupported;
       case 'role':
         return 'A role applies to the wrapper and never reaches the control. Remove it if you meant it for the control.';
       default:
-        // `aria-controls`, `aria-current` and `aria-pressed` have no way in yet.
+        // `aria-controls` and `aria-current` have no way in yet.
         return unsupported;
     }
   }

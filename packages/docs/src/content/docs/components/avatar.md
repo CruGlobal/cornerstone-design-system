@@ -18,13 +18,15 @@ description: "Avatars represent a person or object with an image, initials, or i
 <cs-avatar label="User avatar"></cs-avatar>
 ```
 
-By default, a generic icon will be shown. You can personalize avatars by adding [images](#image), [initials](#initials), and [custom icons](#custom-icon). You should always provide a `label` for assistive devices.
+By default, a generic icon will be shown. You can personalize avatars by adding [images](#image), [initials](#initials), and [custom icons](#custom-icon). Give an avatar a `label` when it is the only thing that says who or what it shows. When the text beside it already does, leave the `label` out: an avatar with no `label` is decorative, and assistive technology is meant to skip it. WebKit still exposes its text; see [Known gaps](/resources/accessibility#known-gaps).
+
+An avatar that is all a button or link holds needs a `label`, because the avatar is then the control's only name. Put the name on the avatar, not on a slotted icon: without a `label` on the avatar, the icon's own `label` is hidden too.
 
 ## Examples
 
 ### Image
 
-To use an image for the avatar, set the `image` and `label` attributes. This will take priority and be shown over initials and icons.
+To use an image for the avatar, set the `image` attribute, and a `label` when nothing beside the avatar names it. The image will take priority and be shown over initials and icons.
 Avatar images can be lazily loaded by setting the `loading` attribute to `lazy`.
 
 ```html {.example}

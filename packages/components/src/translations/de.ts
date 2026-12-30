@@ -134,6 +134,7 @@ const translation: Translation = {
   },
   readonly: 'Schreibgeschützt',
   remove: 'Entfernen',
+  removeItem: (label) => `${label} entfernen`,
   resetColumns: 'Spalten zurücksetzen',
   resize: 'Größe ändern',
   resizeColumn: 'Spaltenbreite ändern',

@@ -60,7 +60,6 @@ declare const EyeDropper: EyeDropperConstructor;
  * @dependency cs-icon
  * @dependency cs-input
  * @dependency cs-popup
- * @dependency cs-visually-hidden
  *
  * @slot label - The color picker's form label. Alternatively, you can use the `label` attribute.
  * @slot hint - The color picker's form hint. Alternatively, you can use the `hint` attribute.

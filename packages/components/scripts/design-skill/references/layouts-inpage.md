@@ -97,7 +97,7 @@ size with `--cs-flank-size`.
 
 ```html
 <div class="cs-flank cs-gap-s" style="--cs-flank-size: 3rem;">
-  <cs-avatar label="Ada Lovelace"></cs-avatar>
+  <cs-avatar></cs-avatar>
   <div class="cs-stack cs-gap-3xs">
     <strong>Ada Lovelace</strong>
     <span class="cs-caption-m">Founder</span>

@@ -115,14 +115,14 @@ Put an icon or an avatar in the `start` slot to show it before the tag's text. T
 ```
 
 ```html {.example}
-<cs-tag size="xs" pill><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-tag>
-<cs-tag size="s" pill><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-tag>
-<cs-tag size="m" pill><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-tag>
-<cs-tag size="l" pill><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-tag>
-<cs-tag size="xl" pill><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-tag>
+<cs-tag size="xs" pill><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>
+<cs-tag size="s" pill><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>
+<cs-tag size="m" pill><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>
+<cs-tag size="l" pill><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>
+<cs-tag size="xl" pill><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>
 ```
 
-The tag's text already names what the icon or avatar shows, so keep them decorative. A `<cs-icon>` with no `label` is hidden from assistive technology already. Give a `<cs-avatar>` `aria-hidden="true"`, which hides it in Chromium and Firefox; WebKit still exposes its initials (see [Known gaps](/resources/accessibility#known-gaps)).
+The tag's text already names what the icon or avatar shows, so keep them decorative. A `<cs-icon>` or `<cs-avatar>` with no `label` is hidden from assistive technology already, though WebKit still exposes an avatar's initials (see [Known gaps](/resources/accessibility#known-gaps)).
 
 ### Pill
 
@@ -138,7 +138,7 @@ Use the `pill` attribute to give tags rounded edges.
 
 ### Removable
 
-Use the `with-remove` attribute to add a remove button to the tag. The button carries a built-in `Remove` label for assistive technology, and activating it emits the `cs-remove` event so you can handle the removal.
+Use the `with-remove` attribute to add a remove button to the tag. The button's accessible name includes the tag's text, such as "Remove Marketing", so people using a screen reader can tell one tag's button from another's. A tag with no text gets `Remove`. Activating the button emits the `cs-remove` event so you can handle the removal.
 
 ```html {.example}
 <div class="tags-removable">

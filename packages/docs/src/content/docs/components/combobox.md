@@ -142,17 +142,16 @@ When an option has an icon or avatar in its `start` slot, its tag shows a copy o
 
 ```html {.example}
 <cs-combobox class="assignees" label="Assignees" placeholder="Add a person" multiple>
-  <cs-option value="ana" selected><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-option>
+  <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
   <cs-option value="cy" selected>
     <cs-avatar
       slot="start"
       initials="CR"
-      aria-hidden="true"
       style="background-color: var(--cs-color-success-fill-loud); color: var(--cs-color-success-on-loud)"
     ></cs-avatar>
     Cy Reed
   </cs-option>
-  <cs-option value="mo"><cs-avatar slot="start" initials="MO" aria-hidden="true"></cs-avatar>Mo Ortiz</cs-option>
+  <cs-option value="mo"><cs-avatar slot="start" initials="MO"></cs-avatar>Mo Ortiz</cs-option>
 </cs-combobox>
 
 <style>

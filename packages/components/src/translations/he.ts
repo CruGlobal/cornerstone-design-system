@@ -143,6 +143,7 @@ const translation: Translation = {
   },
   readonly: 'לקריאה בלבד',
   remove: 'לְהַסִיר',
+  removeItem: (label) => `להסיר ${label}`,
   resetColumns: 'אפס עמודות',
   resize: 'שנה גודל',
   resizeColumn: 'שנה רוחב עמודה',
