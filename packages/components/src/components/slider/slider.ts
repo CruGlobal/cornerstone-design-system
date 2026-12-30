@@ -7,6 +7,7 @@ import { activeElements } from '../../internal/active-elements.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { DraggableElement } from '../../internal/drag.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { clamp } from '../../internal/math.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { submitOnEnter } from '../../internal/submit-on-enter.js';
@@ -68,6 +69,7 @@ import styles from './slider.styles.js';
  * @cssproperty [--cs-slider-thumb-height=1.4em] - The height of the thumb.
  */
 @customElement('cs-slider')
+@warnsOnHostAria()
 export default class CsSlider extends CornerstoneFormAssociatedElement {
   static formAssociated = true;
   static observeSlots = true;

@@ -11,6 +11,7 @@ import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
 import { watch } from '../../internal/watch.js';
 import CsPopup from '../popup/popup.js';
@@ -48,6 +49,7 @@ const openPopovers = new Set<CsPopover>();
  * @cssstate open - Applied when the popover is open.
  */
 @customElement('cs-popover')
+@warnsOnHostAria('This component has no way to set that name yet, so open an issue if you need it.')
 export default class CsPopover extends CornerstoneElement {
   static css = styles;
   static dependencies = { 'cs-popup': CsPopup };

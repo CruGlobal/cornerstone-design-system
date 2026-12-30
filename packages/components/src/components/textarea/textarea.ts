@@ -6,6 +6,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
@@ -40,6 +41,7 @@ import styles from './textarea.styles.js';
  * @cssstate blank - The textarea is empty.
  */
 @customElement('cs-textarea')
+@warnsOnHostAria()
 export default class CsTextarea extends CornerstoneFormAssociatedElement {
   static css = [styles, formControlStyles, sizeStyles, visuallyHidden];
 

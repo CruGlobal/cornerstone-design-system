@@ -5,6 +5,7 @@ import { CsErrorEvent } from '../../events/error.js';
 import { CsLoadEvent } from '../../events/load.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { watch } from '../../internal/watch.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import '../icon/icon.js';
@@ -33,6 +34,7 @@ import styles from './animated-image.styles.js';
  * @ssr - Due to browser limitations, `<cs-animated-image>` can't render during SSR. As a fallback you can use a `<video>` tag, but its controls won't work, and the gif or webp will always auto-play.
  */
 @customElement('cs-animated-image')
+@warnsOnHostAria('Use the alt attribute.')
 export default class CsAnimatedImage extends CornerstoneElement {
   static css = styles;
 

@@ -6,6 +6,7 @@ import { CsClearEvent } from '../../events/clear.js';
 import { CsCompleteEvent } from '../../events/complete.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { scrollIntoView } from '../../internal/scroll.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { submitForm, submitOnEnter } from '../../internal/submit-on-enter.js';
@@ -52,6 +53,7 @@ import styles from './otp-input.styles.js';
  *   in empty segments when `with-mask` is set.
  */
 @customElement('cs-otp-input')
+@warnsOnHostAria()
 export default class CsOtpInput extends CornerstoneFormAssociatedElement {
   static shadowRootOptions = { ...CornerstoneFormAssociatedElement.shadowRootOptions, delegatesFocus: true };
   static css = [sizeStyles, formControlStyles, styles];

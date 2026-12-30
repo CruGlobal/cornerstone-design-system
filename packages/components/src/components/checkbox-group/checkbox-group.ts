@@ -4,6 +4,7 @@ import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { HasSlotController } from '../../internal/slot.js';
 import formControlStyles from '../../styles/component/form-control.styles.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -34,6 +35,7 @@ import styles from './checkbox-group.styles.js';
  *  horizontal.
  */
 @customElement('cs-checkbox-group')
+@warnsOnHostAria()
 export default class CsCheckboxGroup extends CornerstoneElement {
   static css = [sizeStyles, formControlStyles, styles];
 

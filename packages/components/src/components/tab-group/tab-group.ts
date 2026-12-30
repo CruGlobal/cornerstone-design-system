@@ -5,6 +5,7 @@ import { CsTabHideEvent } from '../../events/tab-hide.js';
 import { CsTabShowEvent } from '../../events/tab-show.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { scrollIntoView } from '../../internal/scroll.js';
 import { watch } from '../../internal/watch.js';
 import { LocalizeController } from '../../utilities/localize.js';
@@ -49,6 +50,7 @@ import styles from './tab-group.styles.js';
  * @ssr - During SSR, `<cs-tab-group>` can't access its children to determine which tab is active. To render the correct panel, manually set the `active` attribute on the matching `<cs-tab>` and `<cs-tab-panel>`.
  */
 @customElement('cs-tab-group')
+@warnsOnHostAria('This component has no way to set that name yet, so open an issue if you need it.')
 export default class CsTabGroup extends CornerstoneElement {
   static css = styles;
 

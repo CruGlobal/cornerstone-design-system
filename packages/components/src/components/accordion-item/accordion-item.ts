@@ -8,6 +8,7 @@ import { animate, getCustomProperty, parseDuration, prefersReducedMotion } from 
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { watch } from '../../internal/watch.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import '../icon/icon.js';
@@ -41,6 +42,7 @@ import styles from './accordion-item.styles.js';
  * @cssstate animating - Applied while the panel is animating.
  */
 @customElement('cs-accordion-item')
+@warnsOnHostAria()
 export default class CsAccordionItem extends CornerstoneElement {
   static css = styles;
 

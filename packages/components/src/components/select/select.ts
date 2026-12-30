@@ -15,6 +15,7 @@ import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-for
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { scrollIntoView } from '../../internal/scroll.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { RequiredValidator } from '../../internal/validators/required-validator.js';
@@ -86,6 +87,7 @@ import styles from './select.styles.js';
  * @cssstate blank - The select is empty.
  */
 @customElement('cs-select')
+@warnsOnHostAria()
 export default class CsSelect extends CornerstoneFormAssociatedElement {
   static css = [styles, formControlStyles, sizeStyles];
 

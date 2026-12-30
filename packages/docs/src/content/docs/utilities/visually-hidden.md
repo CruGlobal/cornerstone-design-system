@@ -57,16 +57,26 @@ Sometimes you want a form control to have a cleaner, more minimal appearance by 
 
 Instead, you can hide them visually while keeping them available to screen readers by adding the `cs-visually-hidden-label` or `cs-visually-hidden-hint` class.
 
+Hide a label only where something visible already labels the field or group, such as a "Search" button next to a
+search field, and include that visible text in the label. Otherwise, let the label show. Don't use `aria-label` on the `cs-*`
+element instead, because [it does not reach the control](/resources/accessibility#aria-on-a-cs--element).
+
+On a server-rendered page, a label passed in the `label` slot also needs the `ssr-label` attribute. Without it, the
+field has no name in Chromium and Firefox until it hydrates.
+
 ```html {.example}
 <div class="cs-stack">
-  <cs-input
-    label="Search Articles"
-    type="search"
-    placeholder="Search for..."
-    class="cs-visually-hidden-label"
-  >
-    <cs-icon slot="start" name="search"></cs-icon>
-  </cs-input>
+  <div class="cs-flank:end cs-gap-xs">
+    <cs-input
+      label="Search Articles"
+      type="search"
+      placeholder="Search for..."
+      class="cs-visually-hidden-label"
+    >
+      <cs-icon slot="start" name="search"></cs-icon>
+    </cs-input>
+    <cs-button appearance="filled">Search</cs-button>
+  </div>
 
   <cs-input
     label="Phone Number"
@@ -94,16 +104,6 @@ Instead, you can hide them visually while keeping them available to screen reade
     <cs-option value="elbonia">Elbonia</cs-option>
     <cs-icon slot="start" name="public"></cs-icon>
   </cs-select>
-
-  <cs-input
-    label="Email Address"
-    type="email"
-    hint="We'll never share your email or secret identity"
-    placeholder="e.g. miles.morales@brooklynvisions.edu"
-    class="cs-visually-hidden-label cs-visually-hidden-hint"
-  >
-    <cs-icon slot="start" name="mail"></cs-icon>
-  </cs-input>
 </div>
 ```
 

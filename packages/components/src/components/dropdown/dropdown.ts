@@ -14,6 +14,7 @@ import { type AriaContract, ariaContractOf } from '../../internal/aria-contract.
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
 import sizeStyles from '../../styles/component/size.styles.js';
 import { LocalizeController } from '../../utilities/localize.js';
@@ -57,6 +58,7 @@ const openDropdowns = new Set<CsDropdown>();
  * @cssproperty [--cs-hide-duration=var(--cs-transition-fast)] - The duration of the hide animation.
  */
 @customElement('cs-dropdown')
+@warnsOnHostAria('This component has no way to set that name yet, so open an issue if you need it.')
 export default class CsDropdown extends CornerstoneElement {
   static css = [sizeStyles, styles];
 

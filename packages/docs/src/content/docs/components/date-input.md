@@ -44,6 +44,8 @@ Set `value` to a date as `YYYY-MM-DD`. A value that isn't a real date, such as `
 Use the `label` attribute to give the date input an accessible label. For labels that contain HTML, use the `label`
 slot instead.
 
+Every field needs a label, even when it doesn't show. To hide one, see [Visually Hidden Input Parts](/utilities/visually-hidden#visually-hidden-input-parts).
+
 ```html {.example}
 <cs-date-input label="When does the trip start?"></cs-date-input>
 ```

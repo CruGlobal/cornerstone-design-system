@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import styles from './spinner.styles.js';
 
@@ -19,6 +20,7 @@ import styles from './spinner.styles.js';
  * @cssproperty [--cs-spinner-speed=2s] - The time it takes for the spinner to complete one animation cycle.
  */
 @customElement('cs-spinner')
+@warnsOnHostAria('This component has no way to set that name yet, so open an issue if you need it.')
 export default class CsSpinner extends CornerstoneElement {
   static css = styles;
 

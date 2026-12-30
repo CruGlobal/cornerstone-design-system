@@ -4,6 +4,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { CsErrorEvent } from '../../events/error.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { watch } from '../../internal/watch.js';
 import '../icon/icon.js';
 import styles from './avatar.styles.js';
@@ -30,6 +31,7 @@ import styles from './avatar.styles.js';
  *  text around the avatar. The value always needs a unit, even for zero (`0px`). Percentages are not supported.
  */
 @customElement('cs-avatar')
+@warnsOnHostAria()
 export default class CsAvatar extends CornerstoneElement {
   static css = styles;
 

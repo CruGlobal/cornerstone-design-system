@@ -12,6 +12,7 @@ import {
 } from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { submitOnEnter } from '../../internal/submit-on-enter.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
@@ -58,6 +59,7 @@ import styles from './input.styles.js';
  * @cssstate blank - The input is empty.
  */
 @customElement('cs-input')
+@warnsOnHostAria()
 export default class CsInput extends CornerstoneFormAssociatedElement implements AriaContract {
   static css = [sizeStyles, formControlStyles, styles];
 

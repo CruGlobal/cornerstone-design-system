@@ -68,7 +68,11 @@ when the shadow root also renders elements with roles of their own.
     element, such as a native `<button>` trigger, takes the attribute on itself.
   - A wrapper that has not taken the contract gets nothing from another component, never host ARIA instead. That
     is a known gap until it takes the contract, and the accessibility page's known-gaps table names each one.
-  - UIUX-218 will add a console warning for ARIA left on a wrapper host, naming the replacement.
+  - A wrapper host warns about ARIA left on it. A new wrapper takes `@warnsOnHostAria()` from
+    `packages/components/src/internal/host-aria-warning.ts`, and joins the list in its test.
+    `cs-split-panel` and `cs-comparison` stay out: the host is a layout container, so ARIA on it would describe
+    the container and not the handle inside. So does a component whose button is only a small part of it, such
+    as `cs-tag`.
 - **`cs-tooltip` describes its anchor and never names it.** Its text describes the anchor while the tooltip is
   closed as well as open, and a closed tooltip is out of the tree. A library component whose own tooltip only
   repeats text its anchor already exposes, such as `cs-copy-button`'s label or `cs-slider`'s value, does not wire

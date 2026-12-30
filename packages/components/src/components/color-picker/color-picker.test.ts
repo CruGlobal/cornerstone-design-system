@@ -2,17 +2,29 @@ import { aTimeout, expect, oneEvent, waitUntil } from '@open-wc/testing';
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
-import { clickOnElement, dragElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, dragElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import { serialize } from '../../utilities/form.js';
 import type CsPopover from '../popover/popover.js';
 import type CsColorPicker from './color-picker.js';
 
 describe('<cs-color-picker>', () => {
-  runFormControlBaseTests({ tagName: 'cs-color-picker', formValue: { dirtyValue: '#ff0000' } });
+  describe('as a form control', () => {
+    // A base test that calls `reportValidity()` can end with the browser's validation bubble showing. Firefox keeps the
+    // bubble after its field is removed, and a later test's click that lands on it never returns. Typing closes it.
+    afterEach(async () => {
+      const el = document.querySelector<CsColorPicker>('cs-color-picker');
+      if (el?.open && !el.validity.valid) {
+        await sendKeys({ press: '1' });
+      }
+    });
+
+    runFormControlBaseTests({ tagName: 'cs-color-picker', formValue: { dirtyValue: '#ff0000' } });
+  });
 
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
@@ -22,6 +34,31 @@ describe('<cs-color-picker>', () => {
             html`<cs-color-picker label="Brand colour" value="#000000"></cs-color-picker>`,
           );
           await expect(el).to.be.accessible();
+        });
+
+        it('should name the value field and the format button in the open panel', async () => {
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker label="Brand colour" value="#000000"></cs-color-picker>`,
+          );
+          await el.show();
+          await settleAnimations(el);
+
+          const input = el.shadowRoot!.querySelector('cs-input')!;
+          const label = input.shadowRoot!.querySelector('[part~="form-control-label"]')!;
+          const formatButton = el.shadowRoot!.querySelector('[part~="format-button"]')!;
+          const tidy = (text: string | null) => text?.replace(/\s+/g, ' ').trim();
+
+          // Linux WebKit has no accessibility node for these, so in WebKit only check the DOM the names come from
+          if (!isWebkit) {
+            expect((await axNodeInTree('cs-color-picker cs-input input')).name).to.equal('Current value');
+            const { name } = await axNodeInTree('cs-color-picker [part~="format-button"] button');
+            expect(tidy(name)).to.equal('hex Toggle color format');
+          }
+          expect(tidy(label.textContent)).to.equal('Current value');
+          expect(tidy(formatButton.textContent)).to.equal('hex Toggle color format');
+
+          // The field's name is for a screen reader, so it takes no room in the panel.
+          expect(label.getBoundingClientRect().width).to.equal(1);
         });
       });
 
@@ -118,6 +155,230 @@ describe('<cs-color-picker>', () => {
           el.open = false;
           await expectNoMotion(panel, 'hide-with-scale');
           await hidden;
+        });
+      });
+
+      describe('closing and reopening mid-change', () => {
+        it('should stay shown when reopened during the hide animation', async () => {
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker style="--cs-show-duration: 400ms; --cs-hide-duration: 400ms"></cs-color-picker>`,
+          );
+          const afterHideSpy = sinon.spy();
+          await el.show();
+          // Both classes use the same keyframes, so the hide would count as the finished show. `getAnimations()` applies
+          // pending styles, which ends the show first.
+          expect(el.popup.popup.getAnimations().length).to.equal(0);
+          el.addEventListener('cs-after-hide', afterHideSpy);
+
+          // Start closing, then reopen before the hide animation ends.
+          el.open = false;
+          await el.updateComplete;
+          expect(el.popup.popup.classList.contains('hide-with-scale')).to.be.true;
+          expect(el.popup.popup.getAnimations().length).to.be.greaterThan(0);
+          const afterShow = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await afterShow;
+
+          expect(el.open).to.be.true;
+          expect(el.base.hidden).to.be.false;
+          expect(el.popup.active).to.be.true;
+          expect(afterHideSpy.callCount).to.equal(0);
+        });
+
+        it('should stay hidden when closed during the show animation', async () => {
+          // Longer than the 50ms between polls below, so a slow machine cannot miss the class.
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker style="--cs-show-duration: 400ms"></cs-color-picker>`,
+          );
+          const afterShowSpy = sinon.spy();
+          el.addEventListener('cs-after-show', afterShowSpy);
+
+          // Start opening, then close before the show animation ends.
+          el.open = true;
+          await waitUntil(() => el.popup.popup.classList.contains('show-with-scale'));
+          const afterHide = oneEvent(el, 'cs-after-hide');
+          el.open = false;
+          await afterHide;
+
+          expect(el.base.hidden).to.be.true;
+          expect(el.popup.active).to.be.false;
+          expect(afterShowSpy.callCount).to.equal(0);
+        });
+
+        it('should drop a pending validity report when closed during the show animation', async () => {
+          const el = await fixture<CsColorPicker>(
+            html`<cs-color-picker required style="--cs-show-duration: 400ms"></cs-color-picker>`,
+          );
+
+          // Opens the panel, to report again once it is shown. The second report is stubbed, so a failure here shows no
+          // browser bubble for a later test to click on.
+          el.reportValidity();
+          const secondReport = sinon.stub(el, 'reportValidity');
+          await waitUntil(() => el.popup.popup.classList.contains('show-with-scale'));
+          const afterHide = oneEvent(el, 'cs-after-hide');
+          el.open = false;
+          await afterHide;
+
+          expect(el.open).to.be.false;
+          expect(el.base.hidden).to.be.true;
+          // The picker still failed the check, so it keeps its error state.
+          expect(el.customStates.has('user-invalid')).to.be.true;
+
+          // Someone opening the picker later did not ask for a report.
+          await el.show();
+          expect(secondReport.callCount).to.equal(0);
+        });
+
+        it('should not show the panel when a cs-show listener closes it', async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="cancelled-show-anchor">Open popover</cs-button>
+              <cs-popover for="cancelled-show-anchor">Popover content</cs-popover>
+              <cs-color-picker></cs-color-picker>
+            </div>
+          `);
+          const popover = wrapper.querySelector<CsPopover>('cs-popover')!;
+          const el = wrapper.querySelector<CsColorPicker>('cs-color-picker')!;
+          const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+          await popover.show();
+          el.addEventListener('cs-show', () => (el.open = false), { once: true });
+
+          el.open = true;
+          await el.updateComplete;
+          await el.updateComplete;
+
+          expect(el.popup.active).to.be.false;
+          expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+
+          // Escape goes to the popover, not to the picker that never opened.
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+
+          // The next open still works.
+          await el.show();
+          expect(el.base.hidden).to.be.false;
+          expect(el.popup.active).to.be.true;
+        });
+
+        describe('when a cs-hide listener keeps it open', () => {
+          it('should stay shown and expanded', async () => {
+            const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+            const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+            const hideSpy = sinon.spy(() => (el.open = true));
+            await el.show();
+            el.addEventListener('cs-hide', hideSpy, { once: true });
+
+            await sendKeys({ press: 'Escape' });
+            await el.updateComplete;
+
+            expect(hideSpy.callCount).to.equal(1);
+            expect(el.open).to.be.true;
+            expect(el.base.hidden).to.be.false;
+            expect(el.popup.active).to.be.true;
+            expect(trigger.getAttribute('aria-expanded')).to.equal('true');
+          });
+
+          it('should still close on the next Escape', async () => {
+            const el = await fixture<CsColorPicker>(html` <cs-color-picker></cs-color-picker> `);
+            const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+            await el.show();
+            el.addEventListener('cs-hide', () => (el.open = true), { once: true });
+            await sendKeys({ press: 'Escape' });
+            await el.updateComplete;
+            expect(el.open).to.be.true;
+
+            const afterHide = oneEvent(el, 'cs-after-hide');
+            await sendKeys({ press: 'Escape' });
+            expect(el.open).to.be.false;
+            await afterHide;
+
+            expect(el.base.hidden).to.be.true;
+            expect(el.popup.active).to.be.false;
+            expect(trigger.getAttribute('aria-expanded')).to.equal('false');
+          });
+        });
+      });
+
+      describe('leaving the page while open', () => {
+        const withPopover = async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="removed-picker-anchor">Open popover</cs-button>
+              <cs-popover for="removed-picker-anchor">Popover content</cs-popover>
+              <cs-color-picker></cs-color-picker>
+            </div>
+          `);
+          const popover = wrapper.querySelector<CsPopover>('cs-popover')!;
+          const el = wrapper.querySelector<CsColorPicker>('cs-color-picker')!;
+          await popover.show();
+          return { wrapper, popover, el };
+        };
+
+        it('should not catch Escape once removed, even when a cs-hide listener always reopens it', async () => {
+          const { popover, el } = await withPopover();
+          await el.show();
+          el.addEventListener('cs-hide', () => (el.open = true));
+
+          el.remove();
+          await sendKeys({ press: 'Escape' });
+
+          expect(popover.open).to.be.false;
+        });
+
+        it('should not catch Escape when opened while off the page', async () => {
+          const { popover, el } = await withPopover();
+
+          el.remove();
+          el.open = true;
+          await el.updateComplete;
+          await el.updateComplete;
+          await sendKeys({ press: 'Escape' });
+
+          expect(popover.open).to.be.false;
+        });
+
+        it('should close on one Escape once it is back on the page', async () => {
+          const { wrapper, popover, el } = await withPopover();
+          el.remove();
+          el.open = true;
+          await el.updateComplete;
+          await el.updateComplete;
+
+          wrapper.append(el);
+          await sendKeys({ press: 'Escape' });
+          expect(el.open).to.be.false;
+          expect(popover.open).to.be.true;
+
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+        });
+
+        it('should stay under what opened after it when it is moved', async () => {
+          const { wrapper, popover, el } = await withPopover();
+          await popover.hide();
+          await el.show();
+          await popover.show();
+
+          wrapper.prepend(el);
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+          expect(el.open).to.be.true;
+
+          await sendKeys({ press: 'Escape' });
+          expect(el.open).to.be.false;
+        });
+
+        it('should still close on one Escape after it is moved', async () => {
+          const { wrapper, popover, el } = await withPopover();
+          await el.show();
+
+          wrapper.prepend(el);
+          await sendKeys({ press: 'Escape' });
+          expect(el.open).to.be.false;
+          expect(popover.open).to.be.true;
+
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
         });
       });
 
