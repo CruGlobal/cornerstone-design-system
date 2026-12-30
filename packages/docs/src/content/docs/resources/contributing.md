@@ -468,7 +468,8 @@ fallback at all, so the slot is reported empty on the server whatever the consum
 **Every slot gated by `HasSlotController` must expose an `ssr-*` attribute the consumer can set.** A bare
 `test(name)` in `render()` is not a style choice — it leaves the consumer no way to produce correct
 server-rendered markup, because nothing outside the component can reach the guard. All `ssr-*` properties
-must include a JSDoc comment that clearly states the property is only required for SSR.
+must include a JSDoc comment that clearly states the property is only required for SSR. The one exception to the
+name is `<cs-card>`, whose header, media and footer slots use `has-header`, `has-media` and `has-footer`.
 
 #### Which mechanism collapses an empty slot
 

@@ -28,51 +28,63 @@ If you're using the `cornerstone.loader.js` file which automatically loads, make
 + <script type="module" src="/dist/cornerstone.ssr-loader.js"></script>
 ```
 
-If you're using a bundler and **NOT** using the autoloader, make sure `@lit-labs/ssr-client/lit-element-hydrate-support.js` comes _before_ any components are imported.
+If you're using a bundler and **NOT** using the autoloader, make sure `@lit-labs/ssr-client/lit-element-hydrate-support.js` runs _before_ any component loads. Import it at the top of the file, and load the components with `import()`, which always runs after it. If both are plain imports, a bundler that splits code can run them in the wrong order, and each component then shows its content twice.
+
+Your own code imports that package, so install it yourself. The loader above needs no extra install.
+
+```bash
+npm install @lit-labs/ssr-client
+```
 
 ```js
-// Make sure this import is first.
 import '@lit-labs/ssr-client/lit-element-hydrate-support.js';
 
-import '@cruglobal/cornerstone-components/components/button/button.js';
-import '@cruglobal/cornerstone-components/components/input/input.js';
+import('@cruglobal/cornerstone-components/components/button/button.js');
+import('@cruglobal/cornerstone-components/components/input/input.js');
 ```
 
 ## Enable Server Rendering
 
-To render components in Node with our `renderString` function, install Lit's SSR package. Cornerstone doesn't install it for you, because only apps that render on the server need it.
+To render components in Node with our `renderString` function, install Lit's two SSR packages:
 
 ```bash
-npm install @lit-labs/ssr
+npm install @lit-labs/ssr @lit-labs/ssr-client
 ```
 
-Without it, Node stops with `Cannot find package '@lit-labs/ssr'`. The package for hydration, `@lit-labs/ssr-client`, still comes with Cornerstone.
+`@lit-labs/ssr` renders on the server. Cornerstone doesn't install it for you, because only apps that render on the server need it. Without it, Node stops with `Cannot find package '@lit-labs/ssr'`. `@lit-labs/ssr-client` hydrates in the browser, and you install it because the example below imports it.
 
 Then, in your server code, import each component you use and pass your HTML to `renderString`. A component you don't import is left as a plain tag, with no error. Here is a whole page in [Astro](https://astro.build/), with no plugin or integration:
 
 ```jsx
 ---
+import '@cruglobal/cornerstone-components/styles/cornerstone.css';
 import '@cruglobal/cornerstone-components/components/button/button.js';
 import { renderString } from '@cruglobal/cornerstone-components/ssr/render-string.js';
 
 const html = renderString('<cs-button appearance="filled">Save</cs-button>');
 ---
 
-<Fragment set:html={html} />
+<html lang="en">
+  <head>
+    <title>My page</title>
+  </head>
+  <body>
+    <Fragment set:html={html} />
 
-<script>
-  // Make sure this import is first.
-  import '@lit-labs/ssr-client/lit-element-hydrate-support.js';
+    <script>
+      import '@lit-labs/ssr-client/lit-element-hydrate-support.js';
 
-  import '@cruglobal/cornerstone-components/components/button/button.js';
-</script>
+      import('@cruglobal/cornerstone-components/components/button/button.js');
+    </script>
+  </body>
+</html>
 ```
 
-The top part renders the button when Astro builds the page. The `<script>` hydrates it in the browser. We tested this as a static build, not with Astro's on-demand rendering.
+The top part loads Cornerstone's styles and renders the button when Astro builds the page. Keep the `<head>`, because Astro puts the link to the styles there and leaves it out if there is none. The `<script>` hydrates it in the browser. We tested this as a static build, not with Astro's on-demand rendering.
 
 Don't put text from users into the string without escaping it first. Neither `renderString` nor `set:html` escapes it for you.
 
-If `npm install` stops with `ERESOLVE`, check which `@types/node` your app lists. `@lit-labs/ssr` 4.1.0 only accepts versions below 25. That limit is on the types, not on Node itself. To keep a newer version, add this to the `package.json` that lists `@types/node`, then install again:
+If `npm install` stops with `ERESOLVE`, check which `@types/node` your app lists. `@lit-labs/ssr` 4.1.0 only accepts versions below 25. That limit is on the types, not on Node itself. To keep a newer version, add this to your project's root `package.json`, then install again. npm ignores `overrides` anywhere else. `$@types/node` means the version listed in that same file, so list `@types/node` there too.
 
 ```json
 "overrides": {
@@ -89,8 +101,6 @@ How to implement SSR on the backend is largely dependent on what stack you're us
 :::info
 As SSR becomes more stable, we'll work to add more instructions for various frameworks and meta frameworks.
 :::
-
-Checkout our [Frameworks](/frameworks) page for specific frameworks as they tend to have SSR-specific sections.
 
 ## Helpful Tips
 
