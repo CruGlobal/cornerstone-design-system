@@ -12,6 +12,7 @@ import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-for
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
 import { SegmentedFieldController } from '../../internal/segmented-field/segmented-field-controller.js';
 import { HasSlotController } from '../../internal/slot.js';
@@ -143,6 +144,7 @@ function toIsoValue(value: unknown): string {
  * @cssstate disabled - The date input is disabled.
  */
 @customElement('cs-date-input')
+@warnsOnHostAria()
 export default class CsDateInput extends CornerstoneFormAssociatedElement {
   static css = [sizeStyles, formControlStyles, segmentedFieldStyles, visuallyHidden, styles];
 

@@ -6,6 +6,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
@@ -43,6 +44,7 @@ import styles from './switch.styles.js';
  * @cssproperty [--cs-switch-thumb-size=0.75em] - The size of the thumb.
  */
 @customElement('cs-switch')
+@warnsOnHostAria()
 export default class CsSwitch extends CornerstoneFormAssociatedElement {
   static shadowRootOptions = { ...CornerstoneFormAssociatedElement.shadowRootOptions, delegatesFocus: true };
   static css = [formControlStyles, sizeStyles, styles];

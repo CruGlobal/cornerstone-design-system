@@ -7,6 +7,7 @@ import { CsPageChangeEvent } from '../../events/page-change.js';
 import { getDeepestActiveElement } from '../../internal/active-elements.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { announce } from '../../internal/live-announcer.js';
 import { clamp } from '../../internal/math.js';
 import { watch } from '../../internal/watch.js';
@@ -152,6 +153,7 @@ function getPaginationRange(options: PaginationRangeOptions): PaginationRangeIte
  * @cssstate disabled - Applied when the pagination is disabled.
  */
 @customElement('cs-pagination')
+@warnsOnHostAria()
 export default class CsPagination extends CornerstoneElement {
   static css = styles;
 

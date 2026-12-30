@@ -12,6 +12,7 @@ import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { drag } from '../../internal/drag.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { clamp } from '../../internal/math.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { RequiredValidator } from '../../internal/validators/required-validator.js';
@@ -110,6 +111,7 @@ declare const EyeDropper: EyeDropperConstructor;
  * @cssproperty [--cs-hide-duration=var(--cs-transition-fast)] - The duration of the panel's hide animation.
  */
 @customElement('cs-color-picker')
+@warnsOnHostAria()
 export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   static css = [visuallyHidden, sizeStyles, formControlStyles, styles];
 
@@ -1377,7 +1379,8 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
             value=${isEmpty ? '' : this.inputValue}
             ?required=${this.required}
             ?disabled=${this.disabled}
-            aria-label=${this.localize.term('currentValue')}
+            class="cs-visually-hidden-label"
+            label=${this.localize.term('currentValue')}
             @keydown=${this.handleInputKeyDown}
             @change=${this.handleInputChange}
             @input=${this.handleInputInput}
@@ -1393,7 +1396,6 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
                       part="format-button"
                       size="s"
                       appearance="outlined"
-                      aria-label=${this.localize.term('toggleColorFormat')}
                       exportparts="
                       button:format-button__button,
                       start:format-button__start,
@@ -1406,6 +1408,7 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
                       @focus=${this.stopNestedEventPropagation}
                     >
                       ${this.setLetterCase(this.format)}
+                      <span class="cs-visually-hidden">${this.localize.term('toggleColorFormat')}</span>
                     </cs-button>
                   `
                 : ''

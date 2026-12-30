@@ -2,6 +2,7 @@ import { html } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { allowLibraryAria, warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import type CsBreadcrumbItem from '../breadcrumb-item/breadcrumb-item.js';
 import '../icon/icon.js';
@@ -22,6 +23,7 @@ import styles from './breadcrumb.styles.js';
  * @csspart breadcrumb - The component's outer wrapper.
  */
 @customElement('cs-breadcrumb')
+@warnsOnHostAria()
 export default class CsBreadcrumb extends CornerstoneElement {
   static css = styles;
 
@@ -70,6 +72,7 @@ export default class CsBreadcrumb extends CornerstoneElement {
 
       // The last breadcrumb item is the "current page"
       if (index === items.length - 1) {
+        allowLibraryAria(item, 'aria-current', 'page');
         item.setAttribute('aria-current', 'page');
       } else {
         item.removeAttribute('aria-current');

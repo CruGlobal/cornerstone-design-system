@@ -20,6 +20,7 @@ import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-for
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { announce } from '../../internal/live-announcer.js';
 import { scrollIntoView } from '../../internal/scroll.js';
 import { HasSlotController } from '../../internal/slot.js';
@@ -161,6 +162,7 @@ function toValues(value: string | readonly string[] | null | undefined): string[
  * @cssstate showing-loading-row - The open listbox shows its loading row, so the spinner in the field is hidden.
  */
 @customElement('cs-combobox')
+@warnsOnHostAria()
 export default class CsCombobox extends CornerstoneFormAssociatedElement {
   static css = [styles, formControlStyles, sizeStyles];
 

@@ -165,24 +165,36 @@ ARIA you put on a `cs-*` element works only when that element owns its role.
 and `cs-rating`. The real control sits inside the component's shadow root, and the host around it has no role. ARIA
 meant for the control, such as `aria-label`, `aria-describedby` or `aria-current`, stays on that wrapper and never
 reaches the control. Cornerstone does not copy it inward, because a copy either leaves the same ARIA on two elements
-or goes stale when your app changes the original. Use these instead:
+or goes stale when your app changes the original.
+
+A wrapper logs a console warning when it carries a `role` or one of these: `aria-label`, `aria-labelledby`,
+`aria-describedby`, `aria-description`, `aria-current`, `aria-pressed`, `aria-disabled`, `aria-expanded`,
+`aria-haspopup` or `aria-controls`. The warning names what to use, or says that nothing does the job yet. Other ARIA,
+such as `aria-invalid`, does not warn, but it does not reach the control either. `aria-hidden` and the live-region
+attributes are different: they work on the wrapper. Use these instead:
 
 - **A name** comes from the content: visible text, or a `label` on a slotted `cs-icon` or `cs-avatar` when a button
   shows only that. An [avatar](/components/avatar) with no text beside it needs its own `label`, whether it shows a
-  photo, initials or an icon. A form control takes its `label`. `cs-button` has no `label` of its own.
+  photo, initials or an icon. A form control takes its `label`, except `cs-checkbox` and `cs-switch`, which are named
+  by their content. `cs-button` has no `label` of its own.
 - **A description** comes from `hint` on a form control, or from a [`cs-tooltip`](/components/tooltip). A tooltip
   reaches the control inside `cs-button` and `cs-input`. On the other wrappers its text does not reach assistive
   technology yet (see [Known gaps](#known-gaps)).
 - **`aria-current`** has no way in yet. A `current` property on `cs-button` and `cs-breadcrumb-item` is planned
   (UIUX-213).
 - **`aria-pressed`** comes from `pressed` on `cs-button`, for a [toggle button](/components/button#toggle-button).
+- **`aria-disabled`**: use the `disabled` attribute instead, on a control that has one.
+- **A `role`** applies to the wrapper only. Remove it if you meant it for the control, and keep it if you meant it for
+  the wrapper, such as `listitem` on an avatar in a list.
+- **`aria-controls`** has no way in yet. Open an issue if you need one.
 - **`aria-expanded` and `aria-haspopup`** come from [`cs-dropdown`](/components/dropdown). Put the button in its
-  `trigger` slot, and the dropdown sets both on the control.
+  `trigger` slot, and the dropdown sets both on the control. For anything but a menu, they have no way in yet.
 
 ## Known gaps
 
 | Gap | Detail | Revisit when |
 | --- | --- | --- |
+| ARIA on a wrapper host is not applied | Where a `cs-*` host wraps the element that owns the role (`cs-button`, `cs-breadcrumb-item`, the form controls), ARIA written on the host stays on a generic wrapper and never reaches the control, so the control is not named, described or marked by it. Cornerstone's own components use an internal path instead, except that `cs-breadcrumb` still writes `aria-current` on its last item's host, where it does not reach the link (UIUX-213). The host warns in the console. Code outside Cornerstone that writes ARIA on a host, such as a third-party tooltip or a form library pointing `aria-describedby` at an error message, gets the warning, not support. | The platform can delegate attributes set on a host (WICG/webcomponents#917), or an app needs something the documented properties and slots cannot do |
 | Target size below 24px at three sizes | 2.5.8 asks for 24×24 CSS px. The click target for `cs-checkbox`, `cs-radio` and `cs-switch` is the full label, which is wide enough, but only as tall as the control: 15px at `xs`, 18px at `s`, 20px at `m`, and 24px is met only at `l` and `xl`. Stacked usage passes through 2.5.8's spacing exception — measured centre-to-centre spacing is 32–44px — so a checkbox list conforms while a lone toggle at the default size does not. | The control size ramp is reconciled with the design system's, which pins its smallest control at exactly 24px |
 | Single-tone focus indicator | The indicator is one colour, `--cs-color-focus`, drawn 3px wide, and on some surfaces it falls short of the 3:1 that 1.4.11 asks for. In light mode, Cru's `#ffd000` is 1.47:1 on white and 1.28:1 on the lowered surface, and the default theme's `#3e96ff` is 2.9951:1 on white (thresholds do not round up) and 2.67:1 on the lowered surface. In dark mode, FamilyLife's `#006c5b` is 2.94:1 on the default surface and 2.36:1 on the raised one. It passes for FamilyLife in light mode (6.37:1 on white), and for Cru and the default theme in dark mode on the default, raised and lowered surfaces (12.73:1 and 6.25:1 on the default surface). On a `brand-fill-loud` surface the ring is 1.00:1 in Cru and FamilyLife, because it is the same colour as the fill, and 1.53:1 in the default theme, in both modes. Marking a control `.cs-invalid` or `.cs-valid` changes its ring to the danger or success border colour only on these controls: `cs-input`, `cs-textarea`, `cs-select`, `cs-combobox`, `cs-number-input`, `cs-time-input`, `cs-date-input`, `cs-known-date`, `cs-otp-input`, and native text inputs, `<textarea>` and `<select>`. In Cru and FamilyLife that colour passes on the default, raised and lowered surfaces. In the default theme it passes only on white (3.0140:1 and 3.0012:1): it is 2.69:1 and 2.68:1 on the light lowered surface, and in dark mode it is 2.66:1 on the default surface, 2.39:1 on the raised one and 2.81:1 on the lowered one. Every other control keeps the theme's ring when marked, including `cs-checkbox`, `cs-radio`, `cs-switch`, `cs-slider`, `cs-color-picker`, `cs-rating`, `cs-button` and the native checkbox, radio, range, colour input and button, so the pairs above apply to it unchanged: a Cru `cs-checkbox` marked `.cs-invalid` is still 1.47:1 on white in light mode. Two of these failures are recorded. Cru's light-mode ring is a brand trade, written down in `packages/components/tools/palette.mjs`. FamilyLife's dark-mode ring is a known exception in `packages/components/tools/brands/fl.json`, which plans its own fix: a generator change that picks a lighter brand step when the key falls short. The other failing pairs have no such record. No single colour can promise 3:1 against every background, such as an image or a colour from outside Cornerstone. A two-tone indicator that carries its own contrast would fix every pair at once, and it needs a second focus colour that does not exist at any token layer yet. | A two-tone focus indicator ships (UIUX-123) |
 | A scoped focus colour reaches only some controls | Each theme builds `--cs-focus-ring` from `--cs-color-focus` on its root and scheme elements, so the colour is fixed there. Setting `--cs-color-focus` lower in the page, as `.cs-invalid`, `.cs-valid` and the subtree example on the [tokens page](/tokens) do, changes the ring only on `cs-input`, `cs-textarea`, `cs-select`, `cs-combobox`, `cs-number-input`, `cs-time-input`, `cs-date-input`, `cs-known-date`, `cs-otp-input`, and native text inputs, `<textarea>` and `<select>`. Components that draw the shared `--cs-focus-ring`, such as `cs-checkbox`, `cs-button` and `cs-tab`, keep the theme's ring. So an app cannot fix a failing focus pair on one surface, such as a `brand-fill-loud` band, by setting `--cs-color-focus` there alone. | Every component's focus ring follows `--cs-color-focus` wherever it is set (UIUX-253) |

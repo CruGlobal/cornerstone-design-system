@@ -10,6 +10,7 @@ import { animateWithClass } from '../../internal/animate.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { parseSpaceDelimitedTokens } from '../../internal/parse.js';
 import { RenderedWatcher } from '../../internal/rendered-watcher.js';
 import { lockBodyScrolling, unlockBodyScrolling } from '../../internal/scroll.js';
@@ -59,6 +60,7 @@ import styles from './dialog.styles.js';
  * @cssproperty [--cs-hide-duration=var(--cs-transition-normal)] - The animation duration when hiding the dialog.
  */
 @customElement('cs-dialog')
+@warnsOnHostAria()
 export default class CsDialog extends CornerstoneElement {
   static css = styles;
 

@@ -11,6 +11,7 @@ import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { watch } from '../../internal/watch.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import '../icon/icon.js';
@@ -49,6 +50,7 @@ import styles from './details.styles.js';
  * @cssstate animating - Applied when the details is animating expand/collapse.
  */
 @customElement('cs-details')
+@warnsOnHostAria('Use the summary attribute or slot.')
 export default class CsDetails extends CornerstoneElement {
   static css = styles;
 

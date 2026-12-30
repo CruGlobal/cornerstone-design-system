@@ -27,6 +27,8 @@ This component works with standard `<form>` elements. See [form controls](/form-
 
 Use the `label` attribute to give the textarea an accessible label. For labels that contain HTML, use the `label` slot instead.
 
+Every field needs a label, even when it doesn't show. To hide one, see [Visually Hidden Input Parts](/utilities/visually-hidden#visually-hidden-input-parts).
+
 ```html {.example}
 <cs-textarea label="Comments"></cs-textarea>
 ```

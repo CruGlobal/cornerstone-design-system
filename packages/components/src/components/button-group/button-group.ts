@@ -2,6 +2,7 @@ import { html } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import type CsButton from '../button/button.js';
 import styles from './button-group.styles.js';
 
@@ -16,6 +17,7 @@ import styles from './button-group.styles.js';
  *
  */
 @customElement('cs-button-group')
+@warnsOnHostAria()
 export default class CsButtonGroup extends CornerstoneElement {
   static css = [styles];
 

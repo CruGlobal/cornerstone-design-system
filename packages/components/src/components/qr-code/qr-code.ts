@@ -5,6 +5,7 @@ import { property, query } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import styles from './qr-code.styles.js';
 
 /**
@@ -20,6 +21,7 @@ import styles from './qr-code.styles.js';
  *  code's own color.
  */
 @customElement('cs-qr-code')
+@warnsOnHostAria()
 export default class CsQrCode extends CornerstoneElement {
   static css = styles;
 

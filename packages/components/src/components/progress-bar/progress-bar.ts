@@ -4,6 +4,7 @@ import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { clamp } from '../../internal/math.js';
 import { LocalizeController } from '../../utilities/localize.js';
 import styles from './progress-bar.styles.js';
@@ -26,6 +27,7 @@ import styles from './progress-bar.styles.js';
  * @cssproperty [--cs-indicator-color=var(--cs-color-brand-fill-loud)] - The color of the indicator.
  */
 @customElement('cs-progress-bar')
+@warnsOnHostAria()
 export default class CsProgressBar extends CornerstoneElement {
   static css = styles;
   private readonly localize = new LocalizeController(this);

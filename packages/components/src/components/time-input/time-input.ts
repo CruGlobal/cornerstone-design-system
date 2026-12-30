@@ -14,6 +14,7 @@ import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-for
 import { customElement } from '../../internal/custom-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { waitForEvent } from '../../internal/event.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { SegmentedFieldController } from '../../internal/segmented-field/segmented-field-controller.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
@@ -122,6 +123,7 @@ const SINGLE_GROUP = 'single';
  * @cssstate disabled - The time picker is disabled.
  */
 @customElement('cs-time-input')
+@warnsOnHostAria()
 export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   static css = [sizeStyles, formControlStyles, segmentedFieldStyles, styles];
 

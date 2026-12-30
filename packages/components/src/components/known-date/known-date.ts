@@ -5,6 +5,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { live } from 'lit/directives/live.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
 import { HasSlotController } from '../../internal/slot.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
@@ -57,6 +58,7 @@ const generateId = (): string => uniqueId('cs-known-date-');
  * @cssstate disabled - The known date is disabled.
  */
 @customElement('cs-known-date')
+@warnsOnHostAria()
 export default class CsKnownDate extends CornerstoneFormAssociatedElement {
   static css = [sizeStyles, formControlStyles, styles];
 
