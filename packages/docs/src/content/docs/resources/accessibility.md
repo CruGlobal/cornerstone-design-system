@@ -168,8 +168,8 @@ reaches the control. Cornerstone does not copy it inward, because a copy either 
 or goes stale when your app changes the original. Use these instead:
 
 - **A name** comes from the content: visible text, or a `label` on a slotted `cs-icon` or `cs-avatar` when a button
-  shows only an icon. For an icon inside an avatar, the `label` goes on [the avatar](/components/avatar). A form
-  control takes its `label`. `cs-button` has no `label` of its own.
+  shows only that. An [avatar](/components/avatar) with no text beside it needs its own `label`, whether it shows a
+  photo, initials or an icon. A form control takes its `label`. `cs-button` has no `label` of its own.
 - **A description** comes from `hint` on a form control, or from a [`cs-tooltip`](/components/tooltip). A tooltip
   reaches the control inside `cs-button` and `cs-input`. On the other wrappers its text does not reach assistive
   technology yet (see [Known gaps](#known-gaps)).

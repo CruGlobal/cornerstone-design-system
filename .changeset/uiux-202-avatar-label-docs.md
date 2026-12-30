@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': patch
 ---
 
-Fixed: The Dropdown and Accessibility pages and the `cs-avatar` API text now say to give an avatar a `label` when it is all a button or link holds.
+Fixed: The Dropdown, Tooltip and Copy Button pages, the `cs-avatar` API text and the `cs-dropdown` trigger warning now say that an avatar which names a control needs a `label`. The Accessibility page, on the docs site only, says the same.
