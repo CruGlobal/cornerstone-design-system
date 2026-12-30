@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { CsErrorEvent } from '../../events/error.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
@@ -36,7 +37,10 @@ export default class CsAvatar extends CornerstoneElement {
   /** The image source to use for the avatar. */
   @property() image = '';
 
-  /** A label to use to describe the avatar to assistive devices. */
+  /**
+   * A label to use to describe the avatar to assistive devices. Leave it out when nearby text already names the person
+   * or object: an avatar with no label is hidden from assistive devices.
+   */
   @property() label = '';
 
   /** Initials to use as a fallback when no image is available (1-2 characters max recommended). */
@@ -73,14 +77,20 @@ export default class CsAvatar extends CornerstoneElement {
   }
 
   render() {
+    // Named by the label, or decorative without one, like cs-icon.
+    const role = ifDefined(this.label ? 'img' : undefined);
+    const ariaLabel = ifDefined(this.label || undefined);
+    const ariaHidden = ifDefined(this.label ? undefined : 'true');
+
     const avatarWithImage = html`
       <img
         part="image"
         class="image"
         src="${this.image}"
         loading="${this.loading}"
-        role="img"
-        aria-label=${this.label}
+        role=${role}
+        aria-label=${ariaLabel}
+        aria-hidden=${ariaHidden}
         @error="${this.handleImageLoadError}"
       />
     `;
@@ -88,14 +98,16 @@ export default class CsAvatar extends CornerstoneElement {
     let avatarWithoutImage: ReturnType<typeof html>;
 
     if (this.initials) {
-      avatarWithoutImage = html`<div part="initials" class="initials" role="img" aria-label=${this.label}>
-        ${this.initials}
-      </div>`;
+      avatarWithoutImage = html`
+        <div part="initials" class="initials" role=${role} aria-label=${ariaLabel} aria-hidden=${ariaHidden}>
+          ${this.initials}
+        </div>
+      `;
     } else {
       avatarWithoutImage = html`
-        <slot name="icon" part="icon" class="icon" role="img" aria-label=${this.label}>
-          <cs-icon name="person" library="system"></cs-icon>
-        </slot>
+        <div part="icon" class="icon" role=${role} aria-label=${ariaLabel} aria-hidden=${ariaHidden}>
+          <slot name="icon"><cs-icon name="person" library="system"></cs-icon></slot>
+        </div>
       `;
     }
 

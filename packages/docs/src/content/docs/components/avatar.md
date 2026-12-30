@@ -18,7 +18,7 @@ description: "Avatars represent a person or object with an image, initials, or i
 <cs-avatar label="User avatar"></cs-avatar>
 ```
 
-By default, a generic icon will be shown. You can personalize avatars by adding [images](#image), [initials](#initials), and [custom icons](#custom-icon). You should always provide a `label` for assistive devices.
+By default, a generic icon will be shown. You can personalize avatars by adding [images](#image), [initials](#initials), and [custom icons](#custom-icon). Give an avatar a `label` when it is the only thing that says who or what it shows. When the text beside it already does, leave the `label` out: an avatar with no `label` is decorative, and assistive technology is meant to skip it. WebKit still exposes its initials; see [Known gaps](/resources/accessibility#known-gaps).
 
 ## Examples
 

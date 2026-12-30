@@ -1,10 +1,27 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { expect, nextFrame, waitUntil } from '@open-wc/testing';
+import { a11ySnapshot } from '@web/test-runner-commands';
 import { html } from 'lit';
+import { axNodeInTree, type AxNode } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { fixtures } from '../../internal/test/fixture.js';
+import { isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsAvatar from './avatar.js';
 
-const ignoredRules = ['color-contrast'];
+const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+/** The three things an avatar can show, and the part that draws each one. */
+const forms = [
+  { name: 'an image', part: 'image', image: pixel, initials: '' },
+  { name: 'initials', part: 'initials', image: '', initials: 'AB' },
+  { name: 'the default icon', part: 'icon', image: '', initials: '' },
+];
+
+/** What the page exposes to assistive tech, below its root. */
+async function treeContent() {
+  await nextFrame();
+  await nextFrame();
+  return ((await a11ySnapshot({})) as unknown as AxNode).children ?? [];
+}
 
 describe('<cs-avatar>', () => {
   for (const fixture of fixtures) {
@@ -12,7 +29,7 @@ describe('<cs-avatar>', () => {
       describe('accessibility', () => {
         it('should pass accessibility tests with defaults', async () => {
           const el = await fixture<CsAvatar>(html`<cs-avatar label="Avatar"></cs-avatar>`);
-          await expect(el).to.be.accessible({ ignoredRules });
+          await expect(el).to.be.accessible();
         });
 
         it('should pass accessibility tests with an image', async () => {
@@ -22,17 +39,66 @@ describe('<cs-avatar>', () => {
               label="Transparent pixel"
             ></cs-avatar>
           `);
-          await expect(el).to.be.accessible({ ignoredRules });
+          await expect(el).to.be.accessible();
         });
 
         it('should pass accessibility tests with initials', async () => {
           const el = await fixture<CsAvatar>(html`<cs-avatar initials="AB" label="Avatar"></cs-avatar>`);
-          await expect(el).to.be.accessible({ ignoredRules });
+          await expect(el).to.be.accessible();
         });
 
         it('should pass accessibility tests with a custom icon slot', async () => {
           const el = await fixture<CsAvatar>(html` <cs-avatar label="Avatar"><span slot="icon">X</span></cs-avatar> `);
-          await expect(el).to.be.accessible({ ignoredRules });
+          await expect(el).to.be.accessible();
+        });
+
+        for (const { name, part, image, initials } of forms) {
+          it(`should name ${name} from the label in the accessibility tree`, async () => {
+            const el = await fixture<CsAvatar>(
+              html`<cs-avatar id="named" image=${image} initials=${initials} label="Ana Bell"></cs-avatar>`,
+            );
+            const node = await axNodeInTree(`#named [part~="${part}"]`);
+            expect(node.role).to.be.oneOf(['img', 'image']);
+            expect(node.name).to.equal('Ana Bell');
+            expect(el.shadowRoot!.querySelector('[aria-hidden="true"]:not(cs-icon)')).to.be.null;
+          });
+
+          it(`should hide ${name} from assistive tech when there is no label`, async () => {
+            const el = await fixture<CsAvatar>(html`<cs-avatar image=${image} initials=${initials}></cs-avatar>`);
+            const box = el.shadowRoot!.querySelector(`[part~="${part}"]`)!;
+            expect(box.getAttribute('aria-hidden')).to.equal('true');
+            expect(box.hasAttribute('role')).to.be.false;
+            expect(box.hasAttribute('aria-label')).to.be.false;
+            // WebKit still reports the initials as text: a recorded gap on the accessibility page (UIUX-371).
+            if (!(isWebkit && part === 'initials')) {
+              expect(await treeContent()).to.deep.equal([]);
+            }
+            await expect(el).to.be.accessible();
+          });
+        }
+
+        it('should hide slotted icon content when there is no label', async () => {
+          await fixture<CsAvatar>(
+            html`<cs-avatar><cs-icon slot="icon" name="star" library="system" label="Star"></cs-icon></cs-avatar>`,
+          );
+          expect(await treeContent()).to.deep.equal([]);
+        });
+
+        it('should follow a label that is added and removed', async () => {
+          const el = await fixture<CsAvatar>(html`<cs-avatar initials="AB"></cs-avatar>`);
+          const initials = el.shadowRoot!.querySelector('[part~="initials"]')!;
+
+          el.label = 'Ana Bell';
+          await el.updateComplete;
+          expect(initials.getAttribute('role')).to.equal('img');
+          expect(initials.getAttribute('aria-label')).to.equal('Ana Bell');
+          expect(initials.hasAttribute('aria-hidden')).to.be.false;
+
+          el.label = '';
+          await el.updateComplete;
+          expect(initials.hasAttribute('role')).to.be.false;
+          expect(initials.hasAttribute('aria-label')).to.be.false;
+          expect(initials.getAttribute('aria-hidden')).to.equal('true');
         });
       });
 
