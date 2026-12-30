@@ -326,32 +326,15 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 </div>
 ```
 
-With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button that someone clicks is busy on its own from the time Turbo starts sending the form. It comes back when the send fails, or when the send works and the page or frame shows the reply.
+With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from `turbo:submit-start` to `turbo:submit-end`, whether the send works or fails, and clicking it again in that time does nothing. The `loading` property doesn't change. If your code sets `loading` too, the button stays busy until both are done.
 
-Until then:
+This stops most double sends, not all of them, so keep a check for duplicates on your server. The form can still be sent twice:
 
-- Clicking the button does nothing, and neither does calling its `click()` method. To send again right away, as autosave does, call `requestSubmit()` on the form.
-- Every other submit `<cs-button>` for the same form looks disabled and does nothing, even with its own `formaction`. A button with `formmethod="dialog"` still works.
-- The `loading` property doesn't change. If your code sets `loading` too, the button stays busy until both are done.
+- By pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`.
+- By a click after the send works but before the next page shows. Turbo ends the send first, so its own buttons have this gap too.
+- By another submit button in the same form.
 
-Once the reply starts, the wait has a limit:
-
-- A reply that is empty or cut off frees it at once.
-- A [Turbo Stream](https://turbo.hotwired.dev/handbook/streams) frees it 0.3 seconds after it arrives, unless it loads a page.
-- A reply that stalls partway, or a page that never finishes loading, frees it after 60 seconds.
-- A reply that arrives but never shows frees it after 10 seconds.
-
-Pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`, doesn't go through the button, so it can still send the form twice. Keep a check for duplicates on your server.
-
-A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there. The browser can bring the page back with `loading` still set when someone goes back to it, so clear it then:
-
-```js
-window.addEventListener('pageshow', event => {
-  if (event.persisted) {
-    button.loading = false;
-  }
-});
-```
+A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there. Clear it on `pageshow` when `event.persisted` is true, or the Back button can bring back a button that is still loading.
 
 ### Disabled
 

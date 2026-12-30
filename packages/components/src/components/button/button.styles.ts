@@ -241,21 +241,6 @@ export default css`
     }
   }
 
-  /* Another button is sending the form. It keeps focus and pointer events, so it is not the disabled state above. */
-  .button.blocked {
-    opacity: 0.5;
-    cursor: not-allowed;
-
-    /* Opacity on the button would fade its focus ring too. */
-    &:focus-visible {
-      opacity: 1;
-
-      > * {
-        opacity: 0.5;
-      }
-    }
-  }
-
   /* Keep it last so Safari doesn't stop parsing this block */
   .button::-moz-focus-inner {
     border: 0;

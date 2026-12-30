@@ -1,6 +1,5 @@
 import type CsButton from '../components/button/button.js';
 import type { CornerstoneFormAssociatedElement } from './cornerstone-form-associated-element.js';
-import { wouldSendAgain } from './turbo-send.js';
 
 export function submitOnEnter<T extends HTMLElement>(event: KeyboardEvent, el: T) {
   const hasModifier = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -55,10 +54,7 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
   }
 
   if (['input', 'button'].includes(button.localName)) {
-    // A `<cs-button>` checks this itself.
-    if (!wouldSendAgain(button, form)) {
-      form.requestSubmit(button);
-    }
+    form.requestSubmit(button);
   } else {
     // requestSubmit() wont work with `<cs-button>`, so trigger a manual click.
     button.click();
