@@ -122,7 +122,7 @@ Put an icon or an avatar in the `start` slot to show it before the tag's text. T
 <cs-tag size="xl" pill><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>
 ```
 
-The tag's text already names what the icon or avatar shows, so keep them decorative. A `<cs-icon>` or `<cs-avatar>` with no `label` is hidden from assistive technology already, though WebKit still exposes an avatar's initials (see [Known gaps](/resources/accessibility#known-gaps)).
+The tag's text already names what the icon or avatar shows, so keep them decorative. A `<cs-icon>` or `<cs-avatar>` with no `label` is hidden from assistive technology already, though WebKit still exposes an avatar's text (see [Known gaps](/resources/accessibility#known-gaps)).
 
 ### Pill
 
