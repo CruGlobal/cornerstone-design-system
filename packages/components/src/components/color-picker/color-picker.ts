@@ -122,6 +122,9 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   private readonly hasSlotController = new HasSlotController(this, 'hint', 'label');
 
   private isSafeValue = false;
+  // Whether the picker wants its open listeners, and whether they are on. They differ while it is off the page.
+  private needsOpenListeners = false;
+  private hasOpenListeners = false;
   private readonly localize = new LocalizeController(this);
 
   @query('[part~="color-picker"]') base: HTMLElement;
@@ -991,6 +994,8 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
       this.show();
 
       if (!this.disabled) {
+        // Closing the panel early drops the second report, so count the interaction here, as the base class does.
+        this.hasInteracted = true;
         // By standards we have to emit a `cs-invalid` event here synchronously.
         this.dispatchEvent(new CsInvalidEvent());
       }
@@ -1005,6 +1010,26 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
     this.value = this.defaultValue;
 
     super.formResetCallback();
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+
+    // Back on the page while open: close on Escape and on an outside click again.
+    if (this.needsOpenListeners) {
+      this.attachOpenListeners();
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    // Off the page, an open picker must not take Escape from what is still on it. Wait to see if it was only moved: a
+    // move keeps its place in the dismissible stack, under whatever opened after it.
+    queueMicrotask(() => {
+      if (!this.isConnected) {
+        this.detachOpenListeners();
+      }
+    });
   }
 
   firstUpdated(changedProperties: PropertyValues<this>): void {
@@ -1122,16 +1147,35 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   }
 
   addOpenListeners() {
+    this.needsOpenListeners = true;
+
+    if (this.isConnected) {
+      this.attachOpenListeners();
+    }
+  }
+
+  removeOpenListeners() {
+    this.needsOpenListeners = false;
+    this.detachOpenListeners();
+    // Closed before it was shown: a `reportValidity()` still waiting for `cs-after-show` must not run on a later open.
+    this.removeEventListener('cs-after-show', this.reportValidityAfterShow);
+  }
+
+  private attachOpenListeners() {
+    if (this.hasOpenListeners) {
+      return;
+    }
+
+    this.hasOpenListeners = true;
     this.base.addEventListener('keydown', this.handleKeyDown);
     document.addEventListener('keydown', this.handleDocumentKeyDown);
     document.addEventListener('mousedown', this.handleDocumentMouseDown);
     registerDismissible(this);
   }
 
-  removeOpenListeners() {
-    if (this.base) {
-      this.base.removeEventListener('keydown', this.handleKeyDown);
-    }
+  private detachOpenListeners() {
+    this.hasOpenListeners = false;
+    this.base?.removeEventListener('keydown', this.handleKeyDown);
     document.removeEventListener('keydown', this.handleDocumentKeyDown);
     document.removeEventListener('mousedown', this.handleDocumentMouseDown);
     unregisterDismissible(this);
@@ -1152,16 +1196,43 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
 
       this.addOpenListeners();
       await this.updateComplete;
+
+      // Closed before the panel was shown. A `cs-show` listener that sets `open` to false starts no hide of its own, so
+      // undo what was done for the show here.
+      if (!this.open) {
+        this.removeOpenListeners();
+        this.updateAccessibleTrigger();
+        return;
+      }
+
       this.base.hidden = false;
       this.popup.active = true;
       await animateWithClass(this.popup.popup, 'show-with-scale');
+
+      // Closed during the show animation: the hide that closed it owns the final state.
+      if (!this.open) {
+        return;
+      }
+
       this.dispatchEvent(new CustomEvent('cs-after-show'));
     } else {
       // Hide
       this.dispatchEvent(new CustomEvent('cs-hide'));
 
+      // A `cs-hide` listener that sets `open` to true starts no show of its own, so leave the panel and its listeners.
+      if (this.open) {
+        this.updateAccessibleTrigger();
+        return;
+      }
+
       this.removeOpenListeners();
       await animateWithClass(this.popup.popup, 'hide-with-scale');
+
+      // Reopened during the hide animation: the show branch owns the panel now.
+      if (this.open) {
+        return;
+      }
+
       this.base.hidden = true;
       this.popup.active = false;
       this.dispatchEvent(new CustomEvent('cs-after-hide'));
