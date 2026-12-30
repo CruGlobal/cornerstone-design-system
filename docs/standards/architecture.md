@@ -145,8 +145,9 @@ the PRs it came from.
   npm hoisting decides which copy resolves. `packages/docs` resolved the root's Prettier 2 in CI after never
   declaring Prettier, and read the component manifest with no declared dependency on the library.
   `packages/build-tools/repo-check.js` fails on an undeclared import or script tool, and on a `devDependencies`
-  import in source that ships, or an optional peer imported there outside the folder meant for it. It cannot
-  see a package named in a config string.
+  import in source that ships, or an optional peer imported there outside the folder meant for it, directly or
+  through a file in that folder. It cannot see a package named in a config string, a generated file git
+  ignores, or what a package's import of itself by name leads to.
   <!-- evidence: PR #94, #98 -->
 
 - **A change to a shared control checks every component that embeds it.** A change to `cs-button`'s base

@@ -200,6 +200,46 @@ describe("declared packages", () => {
       passes(importing("components/x/x.test.ts", "@lit-labs/ssr"));
     });
 
+    describe("reached through the folder meant for it", () => {
+      const src = "packages/components/src";
+      const reaching = (specifier, extra = {}) => ({
+        [COMPONENTS]: { ...manifest, ...extra },
+        [`${src}/ssr/render.ts`]:
+          "import '@lit-labs/ssr';\nimport './trim.js';",
+        [`${src}/ssr/trim.ts`]: "export {};",
+        [`${src}/ssr/index.ts`]: "export { render } from './render.js';",
+        [`${src}/components/x/x.ts`]: `import 'react';\nimport '${specifier}';`,
+      });
+
+      for (const specifier of [
+        "../../ssr/render.js",
+        "../../ssr/render",
+        "../../ssr/index.js",
+        "../../ssr",
+      ]) {
+        it(`fails on a component importing ${specifier}`, () =>
+          fails(
+            reaching(specifier),
+            /x\.ts:2 imports .* needs the optional peer `@lit-labs\/ssr`.*under `packages\/components\/src\/ssr\/`/
+          ));
+      }
+
+      it("passes on a file there that does not need the peer", () =>
+        passes(reaching("../../ssr/trim.js")));
+
+      it("passes in a test, and when the peer is also a dependency", () => {
+        passes({
+          ...reaching("./y.js"),
+          [`${src}/components/x/x.test.ts`]: "import '../../ssr/render.js';",
+        });
+        passes(
+          reaching("../../ssr/render.js", {
+            dependencies: { "@lit-labs/ssr": "1" },
+          })
+        );
+      });
+    });
+
     it("passes on a required one, and on an optional one that is also a dependency", () => {
       passes(importing("components/x/x.ts", "react"));
       passes(

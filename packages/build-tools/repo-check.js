@@ -16,7 +16,7 @@
  */
 import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoDir, repoFiles } from "./workspace.js";
 
@@ -114,6 +114,27 @@ const OPTIONAL_PEER_FOLDER = {
   "packages/tokens": { "@mui/material": "libraries/mui/" },
 };
 
+/** Every module a file imports, with its line number. */
+const importsIn = (text) =>
+  [STATIC_IMPORT, DYNAMIC_IMPORT].flatMap((pattern) =>
+    matches(text, pattern).map(({ match, line }) => ({
+      specifier: match[1],
+      line,
+    }))
+  );
+
+/** The source file a relative import names, whether or not it says `.js`, or `undefined`. */
+const sourceOf = (path, specifier, files) => {
+  if (!specifier.startsWith(".")) {
+    return undefined;
+  }
+  const target = posix.join(posix.dirname(path), specifier);
+  const bare = target.replace(/\.js$/, "");
+  return [target, `${bare}.ts`, `${bare}.tsx`, `${bare}/index.ts`].find(
+    (candidate) => files.has(candidate)
+  );
+};
+
 const packageName = (specifier) =>
   specifier
     .split("/")
@@ -141,6 +162,19 @@ const toolsIn = (entry) =>
 /** A package runs with what it declares, not with what npm happened to hoist beside it. */
 export function dependencyProblems(files, read) {
   const problems = [];
+  const paths = new Set(files);
+  /** Whether a file in a peer's folder imports the peer, itself or through another file there. */
+  const needsPeer = (path, peer, folder, seen = new Set()) => {
+    if (!path?.startsWith(folder) || seen.has(path)) {
+      return false;
+    }
+    seen.add(path);
+    return importsIn(read(path)).some(
+      ({ specifier }) =>
+        packageName(specifier) === peer ||
+        needsPeer(sourceOf(path, specifier, paths), peer, folder, seen)
+    );
+  };
   const lock = files.includes("package-lock.json")
     ? JSON.parse(read("package-lock.json")).packages
     : {};
@@ -173,37 +207,48 @@ export function dependencyProblems(files, read) {
       ...Object.keys(manifest.devDependencies ?? {}),
     ]);
 
+    const peerFolders = Object.entries(OPTIONAL_PEER_FOLDER[dir] ?? {})
+      .filter(([peer]) => optional.has(peer))
+      .map(([peer, folder]) => [peer, `${dir}/${folder}`]);
+
     const missing = new Map();
     for (const path of files) {
       if (!path.startsWith(`${dir}/`) || !CODE.test(path)) {
         continue;
       }
       const ships = SHIPPED_SOURCE[dir]?.test(path.slice(dir.length + 1));
-      const text = read(path);
-      for (const pattern of [STATIC_IMPORT, DYNAMIC_IMPORT]) {
-        for (const { match, line } of matches(text, pattern)) {
-          const name = packageName(match[1]);
-          if (NOT_A_PACKAGE.test(match[1]) || builtinModules.includes(name)) {
-            continue;
+      for (const { specifier, line } of importsIn(read(path))) {
+        for (const [peer, folder] of ships ? peerFolders : []) {
+          if (
+            !path.startsWith(folder) &&
+            needsPeer(sourceOf(path, specifier, paths), peer, folder)
+          ) {
+            problems.push(
+              `${path}:${line} imports \`${specifier}\`, which needs the optional peer \`${peer}\`, so this file breaks in an app without it. Import it only under \`${folder}\`.`
+            );
           }
-          const folder = OPTIONAL_PEER_FOLDER[dir]?.[name];
-          const misplaced =
-            ships &&
-            optional.has(name) &&
-            !(folder && path.startsWith(`${dir}/${folder}`));
-          if (misplaced || !(ships ? runtime : declared).has(name)) {
-            const field = misplaced
-              ? `only as an optional peer, so this file breaks in an app without it. ${
-                  folder
-                    ? `Import it only under \`${dir}/${folder}\``
-                    : "Give it a folder in repo-check.js's OPTIONAL_PEER_FOLDER"
-                }, or move it to \`dependencies\``
-              : ships && declared.has(name)
-              ? "only under `devDependencies`, and this file ships, so a consumer would not get it"
-              : "nowhere";
-            const key = `${name}\0${field}`;
-            missing.set(key, [...(missing.get(key) ?? []), `${path}:${line}`]);
-          }
+        }
+        const name = packageName(specifier);
+        if (NOT_A_PACKAGE.test(specifier) || builtinModules.includes(name)) {
+          continue;
+        }
+        const folder = OPTIONAL_PEER_FOLDER[dir]?.[name];
+        const misplaced =
+          ships &&
+          optional.has(name) &&
+          !(folder && path.startsWith(`${dir}/${folder}`));
+        if (misplaced || !(ships ? runtime : declared).has(name)) {
+          const field = misplaced
+            ? `only as an optional peer, so this file breaks in an app without it. ${
+                folder
+                  ? `Import it only under \`${dir}/${folder}\``
+                  : "Give it a folder in repo-check.js's OPTIONAL_PEER_FOLDER"
+              }, or move it to \`dependencies\``
+            : ships && declared.has(name)
+            ? "only under `devDependencies`, and this file ships, so a consumer would not get it"
+            : "nowhere";
+          const key = `${name}\0${field}`;
+          missing.set(key, [...(missing.get(key) ?? []), `${path}:${line}`]);
         }
       }
     }
