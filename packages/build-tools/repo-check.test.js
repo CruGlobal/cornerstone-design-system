@@ -189,10 +189,11 @@ describe("declared packages", () => {
 
     it("fails on an optional one that no folder is listed for", () =>
       fails(
-        importing("ssr/x.ts", "react", {
-          peerDependenciesMeta: { react: { optional: true } },
+        importing("ssr/x.ts", "vue", {
+          peerDependencies: { vue: "1" },
+          peerDependenciesMeta: { vue: { optional: true } },
         }),
-        /`react` only as an optional peer.*OPTIONAL_PEER_FOLDER/
+        /`vue` only as an optional peer.*OPTIONAL_PEER_FOLDER/
       ));
 
     it("passes on an optional one in the folder meant for it, and in a test", () => {

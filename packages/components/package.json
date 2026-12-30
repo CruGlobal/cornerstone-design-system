@@ -113,10 +113,14 @@
     "nanoid": "^5.1.5"
   },
   "peerDependencies": {
-    "@lit-labs/ssr": "^4.1.0"
+    "@lit-labs/ssr": "^4.1.0",
+    "react": "*"
   },
   "peerDependenciesMeta": {
     "@lit-labs/ssr": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   },

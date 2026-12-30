@@ -110,7 +110,7 @@ const SHIPPED_SOURCE = {
  * users are told to install it.
  */
 const OPTIONAL_PEER_FOLDER = {
-  "packages/components": { "@lit-labs/ssr": "src/ssr/" },
+  "packages/components": { "@lit-labs/ssr": "src/ssr/", react: "src/react/" },
   "packages/tokens": { "@mui/material": "libraries/mui/" },
 };
 
