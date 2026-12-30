@@ -4,28 +4,26 @@
  *
  * The rule: once a send works, it runs until the page shows the reply. Whenever an event could mean two things, the
  * send keeps running, because ending it early lets the form be sent twice. The time limits cover what is left.
+ *
+ * The order of Turbo's events differs by browser. A visit can start before `turbo:submit-end`, or load before this file
+ * has read the reply, so what happens to a send is worked out from what is known by then, not from the order.
  */
 interface Send {
   form: HTMLFormElement;
   onChange: (isSending: boolean) => void;
   /** Turbo shows the reply as a page, not in a frame. */
   isForPage?: boolean;
+  /** The send's own reply. Only `turbo:submit-end` says which one that is. */
   reply?: FetchResponse;
   /** The whole reply is here, or no more of it is coming. */
   hasArrived?: boolean;
-  /**
-   * It isn't certain that a visit is still to come: the reply is a stream, the app handles it, or a page has loaded
-   * already. Once the reply is here, wait only briefly for one, wherever it goes.
-   */
-  takesAnyVisit?: boolean;
-  /** A visit for this send is under way, so `turbo:load` follows. */
-  isVisiting?: boolean;
+  /** A visit may or may not follow, so wait only briefly for one. */
+  isUnsure?: boolean;
   timeout?: ReturnType<typeof setTimeout>;
 }
 
 // The parts of Turbo's own objects that its events carry and this file reads.
 interface FetchResponse {
-  location: URL;
   response: Response;
   responseHTML: Promise<string | undefined>;
 }
@@ -35,22 +33,25 @@ interface TurboDetail {
   fetchResponse?: FetchResponse;
   response?: Response;
   success?: boolean;
-  url?: string;
 }
 
-// For the rest of the reply to arrive, once it has started. Long, because a slow network is normal.
-const ARRIVE_LIMIT = 60_000;
-// For the page to show a reply that has arrived. It covers a visit Turbo drops without an event, such as when an app's
-// native shell takes it over.
-const SHOW_LIMIT = 10_000;
-// For a visit that may follow a stream, or a missing frame the app handles. A stream's refresh waits 150 ms first.
-const MAYBE_VISIT_LIMIT = 300;
+// For a reply to finish arriving, or for a visit to load its page. Long, because a slow network is normal.
+const LOAD_LIMIT = 60_000;
+// For Turbo to do something with a reply that has arrived. It covers a visit that Turbo drops without an event, such as
+// when an app's native shell takes it over.
+const START_LIMIT = 10_000;
+// For a visit that may not come. A stream's refresh waits 150 ms first.
+const UNSURE_LIMIT = 300;
 
 // By the native button that submitted the form, which is all Turbo knows about.
 const followed = new WeakMap<HTMLElement, Send>();
 const running = new Set<Send>();
+// The events that say Turbo or the app handles a reply itself, by the reply. Read later, once every listener has run.
+const replyEvents = new WeakMap<FetchResponse | Response, Event>();
 /** Called whenever a send starts or ends, so other buttons for the form can show that they are blocked. */
 export const sendWatchers = new Set<() => void>();
+let isVisiting = false;
+let isReloading = false;
 let isListening = false;
 
 function setRunning(send: Send, isRunning: boolean) {
@@ -64,22 +65,46 @@ function setRunning(send: Send, isRunning: boolean) {
   sendWatchers.forEach((watcher) => watcher());
 }
 
-function endSendsWhere(isOver: (send: Send) => unknown) {
-  [...running].filter(isOver).forEach((send) => setRunning(send, false));
-}
-
 function limit(send: Send, delay: number) {
   clearTimeout(send.timeout);
   send.timeout = setTimeout(() => setRunning(send, false), delay);
 }
 
-function isVisitToReply(send: Send, url?: string) {
-  return send.isForPage && send.reply && send.reply.location.href === url;
+// A page loading has nothing to do with a reply that goes into a frame.
+function followsVisits(send: Send) {
+  return send.isForPage || send.isUnsure;
+}
+
+function waitForPage(send: Send) {
+  if (isVisiting && followsVisits(send)) {
+    limit(send, LOAD_LIMIT);
+  } else {
+    limit(send, send.isUnsure ? UNSURE_LIMIT : START_LIMIT);
+  }
+}
+
+function makeUnsure(send: Send) {
+  send.isUnsure = true;
+  if (send.hasArrived) {
+    waitForPage(send);
+  }
+}
+
+function endVisit() {
+  isVisiting = false;
+  [...running].filter(followsVisits).forEach((send) => {
+    if (send.hasArrived) {
+      setRunning(send, false);
+    } else {
+      // It was some other visit, or Turbo has read the reply and shown it before this file has read it.
+      makeUnsure(send);
+    }
+  });
 }
 
 async function followReply(send: Send, reply: FetchResponse) {
   send.reply = reply;
-  limit(send, ARRIVE_LIMIT);
+  limit(send, LOAD_LIMIT);
 
   let html: string | undefined;
   try {
@@ -93,27 +118,26 @@ async function followReply(send: Send, reply: FetchResponse) {
   }
 
   send.hasArrived = true;
-  if (send.isVisiting) {
-    limit(send, SHOW_LIMIT);
-  } else if (!html) {
+  const missingFrame = replyEvents.get(reply.response);
+  send.isUnsure ||= replyEvents.get(reply)?.defaultPrevented || missingFrame?.defaultPrevented;
+  const isNothingToShow = !html || missingFrame;
+
+  if (isNothingToShow && !send.isUnsure && !(isVisiting && followsVisits(send))) {
     setRunning(send, false);
-  } else if (send.takesAnyVisit) {
-    limit(send, MAYBE_VISIT_LIMIT);
   } else {
-    limit(send, SHOW_LIMIT);
+    waitForPage(send);
   }
 }
 
 function handleTurboEvent(event: Event) {
-  const detail = (event as CustomEvent<TurboDetail | null>).detail ?? {};
-  const { formSubmission, fetchResponse } = detail;
+  const { formSubmission, fetchResponse, response, success } = (event as CustomEvent<TurboDetail | null>).detail ?? {};
   const send = formSubmission?.submitter && followed.get(formSubmission.submitter);
 
   switch (event.type) {
     case 'turbo:submit-start':
       // A form that loads a page, not a frame, cancels the visit under way.
-      if (formSubmission?.mustRedirect) {
-        endSendsWhere(({ isVisiting }) => isVisiting);
+      if (isVisiting && formSubmission?.mustRedirect) {
+        endVisit();
       }
       if (send) {
         send.isForPage = formSubmission.mustRedirect;
@@ -121,73 +145,66 @@ function handleTurboEvent(event: Event) {
       }
       break;
     case 'turbo:before-fetch-response':
-      // Not at `turbo:submit-end`: in WebKit, Turbo can start to show a fast reply before it fires that. It dispatches
-      // on the document when the form is gone.
-      running.forEach((other) => {
-        if (event.target === (other.form.isConnected ? other.form : document.documentElement)) {
-          other.reply ??= fetchResponse;
-        }
-      });
-      // Wait for every listener, because this one runs first.
-      queueMicrotask(() => {
-        if (event.defaultPrevented) {
-          running.forEach((other) => (other.takesAnyVisit ||= other.reply === fetchResponse));
-        }
-      });
+      if (fetchResponse) {
+        replyEvents.set(fetchResponse, event);
+      }
       break;
     case 'turbo:submit-end':
-      if (!send || !running.has(send)) {
-        break;
-      }
-      if (detail.success && fetchResponse) {
+      if (send && success && fetchResponse) {
         void followReply(send, fetchResponse);
-      } else {
+      } else if (send) {
         setRunning(send, false);
       }
       break;
     case 'turbo:frame-render':
-      endSendsWhere(({ reply }) => reply && reply === fetchResponse);
+      running.forEach((other) => {
+        if (other.reply && other.reply === fetchResponse) {
+          setRunning(other, false);
+        }
+      });
       break;
     case 'turbo:frame-missing':
-      // An app that prevents this can visit the reply as a page instead.
-      queueMicrotask(() => {
-        const missing = [...running].filter(({ reply }) => reply && reply.response === detail.response);
-        missing.forEach((other) => {
-          if (event.defaultPrevented) {
-            other.takesAnyVisit = true;
-            limit(other, MAYBE_VISIT_LIMIT);
-          } else {
-            setRunning(other, false);
-          }
+      if (response) {
+        replyEvents.set(response, event);
+        queueMicrotask(() => {
+          running.forEach((other) => {
+            if (other.reply?.response !== response) {
+              return;
+            }
+            // An app that prevents this can visit the reply as a page instead.
+            if (event.defaultPrevented) {
+              makeUnsure(other);
+            } else {
+              setRunning(other, false);
+            }
+          });
         });
-      });
+      }
       break;
     case 'turbo:before-visit':
       queueMicrotask(() => {
         if (event.defaultPrevented) {
-          endSendsWhere((other) => isVisitToReply(other, detail.url));
+          [...running].filter(followsVisits).forEach(makeUnsure);
         }
       });
       break;
     case 'turbo:visit':
+      isVisiting = true;
       running.forEach((other) => {
-        if (other.takesAnyVisit || isVisitToReply(other, detail.url)) {
-          other.isVisiting = true;
-          limit(other, other.hasArrived ? SHOW_LIMIT : ARRIVE_LIMIT);
+        if (other.hasArrived) {
+          waitForPage(other);
         }
       });
       break;
-    case 'turbo:load':
-      endSendsWhere(({ isVisiting, hasArrived }) => isVisiting && hasArrived);
-      // Before we have read the reply, this can be another visit to the same address, or Turbo can have read it first.
-      running.forEach((other) => {
-        other.takesAnyVisit ||= other.isVisiting;
-        other.isVisiting = false;
-      });
-      break;
     case 'turbo:reload':
-      // The browser is about to load the page itself, but `turbo:load` still fires on this one first.
-      running.forEach((other) => (other.isVisiting = false));
+      // The browser is about to load the page itself, but `turbo:load` can still fire on this one first.
+      isReloading = true;
+      break;
+    case 'turbo:load':
+      if (!isReloading) {
+        endVisit();
+      }
+      isReloading = false;
       break;
   }
 }
@@ -195,13 +212,17 @@ function handleTurboEvent(event: Event) {
 // The browser kept this page and brought it back, so whatever took it away is over.
 function handlePageShow(event: PageTransitionEvent) {
   if (event.persisted) {
-    endSendsWhere(({ reply }) => reply);
+    isReloading = false;
+    isVisiting = false;
+    [...running].filter(({ reply }) => reply).forEach((send) => setRunning(send, false));
   }
 }
 
-/** Whether a followed button is sending this form. */
-export function isFormSending(form: HTMLFormElement) {
-  return [...running].some((send) => send.form === form);
+/** Whether this submit button would send a form that a followed button is already sending. */
+export function wouldSendAgain(submitter: HTMLElement, form: HTMLFormElement) {
+  const method = submitter.getAttribute('formmethod') ?? form.getAttribute('method');
+  // This only closes a dialog.
+  return method?.toLowerCase() !== 'dialog' && [...running].some((send) => send.form === form);
 }
 
 export function followTurboSend(submitter: HTMLElement, form: HTMLFormElement, onChange: (isSending: boolean) => void) {
@@ -218,8 +239,8 @@ export function followTurboSend(submitter: HTMLElement, form: HTMLFormElement, o
       'frame-missing',
       'before-visit',
       'visit',
-      'load',
       'reload',
+      'load',
     ]) {
       document.addEventListener(`turbo:${name}`, handleTurboEvent, true);
     }

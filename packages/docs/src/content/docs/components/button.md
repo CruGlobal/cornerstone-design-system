@@ -326,13 +326,20 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 </div>
 ```
 
-With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button that someone clicks is busy on its own from the time Turbo starts sending the form. It comes back when the send fails, or when the send works and the page or frame shows the reply. If a reply starts but doesn't finish, the button comes back after 60 seconds. If a finished reply doesn't show, it comes back after 10.
+With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button that someone clicks is busy on its own from the time Turbo starts sending the form. It comes back when the send fails, or when the send works and the page or frame shows the reply.
 
 Until then:
 
 - Clicking the button does nothing, and neither does calling its `click()` method. To send again right away, as autosave does, call `requestSubmit()` on the form.
 - Every other submit `<cs-button>` for the same form looks disabled and does nothing, even with its own `formaction`. A button with `formmethod="dialog"` still works.
 - The `loading` property doesn't change. If your code sets `loading` too, the button stays busy until both are done.
+
+Once the reply starts, the wait has a limit:
+
+- A reply that is empty or cut off frees it at once.
+- A [Turbo Stream](https://turbo.hotwired.dev/handbook/streams) frees it 0.3 seconds after it arrives, unless it loads a page.
+- A reply that stalls partway, or a page that never finishes loading, frees it after 60 seconds.
+- A reply that arrives but never shows frees it after 10 seconds.
 
 Pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`, doesn't go through the button, so it can still send the form twice. Keep a check for duplicates on your server.
 

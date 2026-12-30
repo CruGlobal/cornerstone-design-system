@@ -245,6 +245,15 @@ export default css`
   .button.blocked {
     opacity: 0.5;
     cursor: not-allowed;
+
+    /* Opacity on the button would fade its focus ring too. */
+    &:focus-visible {
+      opacity: 1;
+
+      > * {
+        opacity: 0.5;
+      }
+    }
   }
 
   /* Keep it last so Safari doesn't stop parsing this block */

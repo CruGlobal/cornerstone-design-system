@@ -14,7 +14,7 @@ import {
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
-import { followTurboSend, isFormSending, sendWatchers } from '../../internal/turbo-send.js';
+import { followTurboSend, sendWatchers, wouldSendAgain } from '../../internal/turbo-send.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -182,7 +182,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   formEnctype: 'application/x-www-form-urlencoded' | 'multipart/form-data' | 'text/plain';
 
   /** Used to override the form owner's `method` attribute.  */
-  @property({ attribute: 'formmethod' }) formMethod: 'post' | 'get';
+  @property({ attribute: 'formmethod' }) formMethod: 'post' | 'get' | 'dialog';
 
   /** Used to override the form owner's `novalidate` attribute. */
   @property({ attribute: 'formnovalidate', type: Boolean }) formNoValidate: boolean;
@@ -213,7 +213,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     super.firstUpdated(changedProperties);
     const staleLink = this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled;
     const stalePressed = this.button.getAttribute('aria-pressed') !== (this.pressedState() ?? null);
-    if (staleLink || stalePressed) {
+    if (staleLink || stalePressed || this.isBlocked()) {
       this.requestUpdate();
     }
   }
@@ -350,15 +350,13 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     return this.loading || this.isSending;
   }
 
-  // Another button is sending this form, and a click on this one would send it again. One that only closes a dialog is
-  // free to work.
+  // Another button is sending this form, and a click on this one would send it again.
   private isBlocked() {
-    if (isServer || this.type !== 'submit' || this.isSending) {
+    if (isServer || this.type !== 'submit' || this.disabled || this.isBusy()) {
       return false;
     }
     const form = this.getForm();
-    const method = this.getAttribute('formmethod') ?? form?.getAttribute('method');
-    return form !== null && method?.toLowerCase() !== 'dialog' && isFormSending(form);
+    return form !== null && wouldSendAgain(this, form);
   }
 
   private handleSendChange = () => {
@@ -459,7 +457,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // Inside a disabled fieldset the link still takes the pointer, so an href would open from a middle click.
     const isDisabledLink = isLink && isDisabled;
     const isEnabledLink = isLink && !isDisabled;
-    const isBlocked = !isLink && this.isBlocked();
+    const isBlocked = !serverButton && this.isBlocked();
     // Firefox reads `rel` after the click, so dropping it from a link disabled right after one would lose `noreferrer`.
     const tag = isLink ? literal`a` : literal`button`;
     return html`
