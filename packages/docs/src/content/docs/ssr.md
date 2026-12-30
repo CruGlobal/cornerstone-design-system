@@ -33,7 +33,7 @@ If you're using a bundler and **NOT** using the autoloader, make sure `@lit-labs
 Your own code imports that package, so install it yourself. The loader above needs no extra install.
 
 ```bash
-npm install @lit-labs/ssr-client
+npm install "@lit-labs/ssr-client@^1.1.8"
 ```
 
 ```js
@@ -48,8 +48,10 @@ import('@cruglobal/cornerstone-components/components/input/input.js');
 To render components in Node with our `renderString` function, install Lit's two SSR packages:
 
 ```bash
-npm install @lit-labs/ssr @lit-labs/ssr-client
+npm install "@lit-labs/ssr@^4.1.0" "@lit-labs/ssr-client@^1.1.8"
 ```
+
+These are the versions Cornerstone works with.
 
 `@lit-labs/ssr` renders on the server. Cornerstone doesn't install it for you, because only apps that render on the server need it. Without it, Node stops with `Cannot find package '@lit-labs/ssr'`. `@lit-labs/ssr-client` hydrates in the browser, and you install it because the example below imports it.
 
@@ -66,6 +68,8 @@ const html = renderString('<cs-button appearance="filled">Save</cs-button>');
 
 <html lang="en">
   <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
     <title>My page</title>
   </head>
   <body>
@@ -80,11 +84,11 @@ const html = renderString('<cs-button appearance="filled">Save</cs-button>');
 </html>
 ```
 
-The top part loads Cornerstone's styles and renders the button when Astro builds the page. Keep the `<head>`, because Astro puts the link to the styles there and leaves it out if there is none. The `<script>` hydrates it in the browser. We tested this as a static build, not with Astro's on-demand rendering.
+The top part loads Cornerstone's styles and renders the button when Astro builds the page. The `<script>` hydrates it in the browser. Keep the page around them: when we built a page with only the `<Fragment>` and the `<script>`, Astro didn't link the styles. We tested this as a static build, not with Astro's on-demand rendering.
 
 Don't put text from users into the string without escaping it first. Neither `renderString` nor `set:html` escapes it for you.
 
-If `npm install` stops with `ERESOLVE`, check which `@types/node` your app lists. `@lit-labs/ssr` 4.1.0 only accepts versions below 25. That limit is on the types, not on Node itself. To keep a newer version, add this to your project's root `package.json`, then install again. npm ignores `overrides` anywhere else. `$@types/node` means the version listed in that same file, so list `@types/node` there too.
+If `npm install` stops with `ERESOLVE`, check which `@types/node` your app lists. `@lit-labs/ssr` only accepts versions below 25. That limit is on the types, not on Node itself. To keep a newer version, add this to your project's root `package.json`, then install again. npm ignores `overrides` anywhere else. `$@types/node` means the version listed in that same file, so list `@types/node` there too.
 
 ```json
 "overrides": {

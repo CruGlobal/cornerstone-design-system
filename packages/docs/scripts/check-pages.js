@@ -26,7 +26,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES, headingCategory } from '@cruglobal/cornerstone-build-tools/changelog-categories.js';
 import { getApiSections, getComponent, loadComponents } from '@cruglobal/cornerstone-build-tools/component-api.js';
-import { componentsDir } from '@cruglobal/cornerstone-build-tools/workspace.js';
+import { componentsDir, repoDir } from '@cruglobal/cornerstone-build-tools/workspace.js';
 import { brandBlocks, brands as siteBrands } from '../src/brands.js';
 import { brandTheme, brandViews } from '../src/plugins/remark-theming.js';
 import { themeStylesheets, themes, tints } from '../src/themer.js';
@@ -65,6 +65,43 @@ const PRO_ICONS = [
   'sword-laser',
   'user-bounty-hunter',
 ];
+
+/**
+ * Checks the versions the SSR page tells readers to install, which nothing else would catch going stale.
+ *
+ * Each install command has to name the range the component library's `package.json` declares. The `@types/node`
+ * limit has to match the one in the installed `@lit-labs/ssr`, and goes from the page once that package drops it.
+ */
+function checkSsrVersions(failures) {
+  const page = readFileSync(join(siteDir, 'src', 'content', 'docs', 'ssr.md'), 'utf8');
+  const readManifest = (dir) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  const library = readManifest(componentsDir());
+  const ranges = { ...library.dependencies, ...library.peerDependencies };
+  const commands = (page.match(/^npm install .+$/gm) ?? []).join(' ');
+
+  for (const name of ['@lit-labs/ssr', '@lit-labs/ssr-client']) {
+    const installs = commands.split(/\s+/).filter((word) => /^"?(@[\w-]+\/[\w-]+)/.exec(word)?.[1] === name);
+    const expected = `"${name}@${ranges[name]}"`;
+
+    if (installs.length === 0) {
+      failures.push(`ssr: no install command names ${name}`);
+    }
+
+    for (const install of installs.filter((word) => word !== expected)) {
+      failures.push(`ssr: an install command has ${install}, and the library's package.json makes it ${expected}`);
+    }
+  }
+
+  const ssr = readManifest(join(repoDir(), 'node_modules', '@lit-labs', 'ssr'));
+  const limit = ssr.peerDependencies?.['@types/node']?.match(/<(\d+)/)?.[1];
+  const printed = page.match(/`@lit-labs\/ssr` only accepts versions below (\d+)/)?.[1];
+
+  if (printed !== limit) {
+    failures.push(
+      `ssr: the page's @types/node limit is ${printed ?? 'missing'}, and @lit-labs/ssr ${ssr.version} has ${limit ?? 'none'}`,
+    );
+  }
+}
 
 /** How many times `pattern` matches, for a pattern with the global flag. */
 const count = (html, pattern) => (html.match(pattern) ?? []).length;
@@ -682,6 +719,7 @@ function main() {
   checkVariantDefaults(failures);
   checked += checkRoadmap(failures);
   checked += checkChangelog(failures);
+  checkSsrVersions(failures);
   const scannedForAsides = checkAsides(failures);
 
   for (const failure of failures) {
