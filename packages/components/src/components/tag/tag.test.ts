@@ -18,11 +18,9 @@ describe('<cs-tag>', () => {
           await expect(el).to.be.accessible();
         });
 
-        it('should be accessible with a hidden avatar as start content', async () => {
+        it('should be accessible with an avatar as start content', async () => {
           const el = await fixture<CsTag>(
-            html`<cs-tag with-remove
-              ><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-tag
-            >`,
+            html`<cs-tag with-remove><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-tag>`,
           );
           await expect(el).to.be.accessible();
         });
