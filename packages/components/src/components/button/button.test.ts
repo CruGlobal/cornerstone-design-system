@@ -625,6 +625,188 @@ describe('<cs-button>', () => {
           expect(await looksBusy(button)).to.equal(false);
         });
 
+        // A send that worked. Its reply is still arriving, so the page hasn't changed yet.
+        const repliedForm = async () => {
+          const turbo = await turboForm();
+          let settle!: { arrive: (html: string) => void; cutOff: () => void };
+          const responseHTML = new Promise<string>((resolve, reject) => {
+            settle = { arrive: resolve, cutOff: () => reject(new Error('The reply was cut off')) };
+          });
+          // Turbo reads the reply too, and reports the error.
+          responseHTML.catch(() => {});
+          const url = new URL('/next', location.href);
+          const reply = { location: url, response: new Response(), responseHTML };
+
+          const announce = async (name: string, detail: object = {}, shouldPrevent = false) => {
+            const event = new CustomEvent(name, { bubbles: true, cancelable: true, detail });
+            if (shouldPrevent) {
+              turbo.form.addEventListener(name, () => event.preventDefault(), { once: true });
+            }
+            turbo.form.dispatchEvent(event);
+            await aTimeout(0);
+          };
+          const end = () =>
+            announce('turbo:submit-end', {
+              formSubmission: { submitter: turbo.submitters[0] },
+              success: true,
+              fetchResponse: reply,
+            });
+
+          turbo.button.click();
+          await turbo.dispatch('turbo:submit-start');
+          return { ...turbo, ...settle, url: url.href, reply, announce, end };
+        };
+        type Replied = Awaited<ReturnType<typeof repliedForm>>;
+
+        it('should not send again after a send works until the next page loads', async () => {
+          const { button, submitters, arrive, url, announce, end } = await repliedForm();
+
+          await end();
+          button.click();
+          expect(await looksBusy(button)).to.equal(true);
+
+          arrive('<html></html>');
+          await announce('turbo:before-visit', { url });
+          await announce('turbo:visit', { url });
+          button.click();
+          expect(await looksBusy(button)).to.equal(true);
+          expect(submitters.length).to.equal(1);
+
+          await announce('turbo:load');
+          expect(await looksBusy(button)).to.equal(false);
+          button.click();
+          expect(submitters.length).to.equal(2);
+        });
+
+        // Each way a send that worked can finish without the next page loading.
+        for (const [name, finish] of [
+          ['the reply is empty', ({ arrive }) => arrive('')],
+          ['the reply is cut off', ({ cutOff }) => cutOff()],
+          [
+            'the reply is shown in a frame',
+            ({ announce, reply }) => announce('turbo:frame-render', { fetchResponse: reply }),
+          ],
+          [
+            'the reply does not have the frame',
+            ({ announce, reply }) => announce('turbo:frame-missing', { response: reply.response }),
+          ],
+          ['the app prevents the visit', ({ announce, url }) => announce('turbo:before-visit', { url }, true)],
+          [
+            'another form that loads a page cancels the visit',
+            async ({ announce, url }) => {
+              await announce('turbo:visit', { url });
+              await announce('turbo:submit-start', { formSubmission: { mustRedirect: true } });
+            },
+          ],
+          [
+            'the browser brings the page back',
+            () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+          ],
+        ] as [string, (replied: Replied) => unknown][]) {
+          it(`should come back when ${name}`, async () => {
+            const replied = await repliedForm();
+            await replied.end();
+            expect(await looksBusy(replied.button)).to.equal(true);
+
+            await finish(replied);
+            await aTimeout(0);
+
+            expect(await looksBusy(replied.button)).to.equal(false);
+          });
+        }
+
+        it('should come back once the reply arrives when Turbo or the app handles it another way', async () => {
+          const { button, arrive, reply, announce, end } = await repliedForm();
+
+          await announce('turbo:before-fetch-response', { fetchResponse: reply }, true);
+          await end();
+          expect(await looksBusy(button)).to.equal(true);
+
+          arrive('<turbo-stream></turbo-stream>');
+          await aTimeout(0);
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        it('should come back in the end when nothing happens after the reply arrives', async () => {
+          const { button, arrive, end } = await repliedForm();
+          await end();
+          const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+          try {
+            arrive('<html></html>');
+            await button.updateComplete;
+            await clock.tickAsync(9_999);
+            expect(await looksBusy(button)).to.equal(true);
+            await clock.tickAsync(1);
+            expect(await looksBusy(button)).to.equal(false);
+          } finally {
+            clock.restore();
+          }
+        });
+
+        // Events that look like the end of the send but are not.
+        for (const [name, happen] of [
+          ['another page loads first', ({ announce }) => announce('turbo:load')],
+          ['another frame renders', ({ announce }) => announce('turbo:frame-render', { fetchResponse: {} })],
+          [
+            'the app takes over a reply without the frame',
+            ({ announce, reply }) => announce('turbo:frame-missing', { response: reply.response }, true),
+          ],
+          [
+            'the app prevents another visit',
+            ({ announce }) => announce('turbo:before-visit', { url: 'x:other' }, true),
+          ],
+          [
+            'the browser is about to load the page itself',
+            async ({ announce, url }) => {
+              await announce('turbo:visit', { url });
+              await announce('turbo:reload');
+              await announce('turbo:load');
+            },
+          ],
+        ] as [string, (replied: Replied) => unknown][]) {
+          it(`should stay busy after a send works when ${name}`, async () => {
+            const replied = await repliedForm();
+            await replied.end();
+            await happen(replied);
+
+            expect(await looksBusy(replied.button)).to.equal(true);
+            replied.arrive('');
+          });
+        }
+
+        it('should not send a form that another button is sending', async () => {
+          const container = await fixture<HTMLDivElement>(html`
+            <div>
+              <form id="two-buttons">
+                <cs-button type="submit">Save</cs-button>
+                <cs-button type="submit">Save and close</cs-button>
+              </form>
+              <cs-button type="submit" form="two-buttons">Save from outside</cs-button>
+              <form>
+                <cs-button type="submit">Other form</cs-button>
+              </form>
+            </div>
+          `);
+          const [form, otherForm] = container.querySelectorAll('form');
+          const [button, second, outside, other] = container.querySelectorAll<CsButton>('cs-button');
+          const { submitters, dispatch } = fakeTurbo(form);
+          const { submitters: otherSubmitters } = fakeTurbo(otherForm);
+
+          button.click();
+          await dispatch('turbo:submit-start');
+          second.click();
+          outside.click();
+          other.click();
+          expect(submitters.length).to.equal(1);
+          expect(otherSubmitters.length).to.equal(1);
+          expect(await looksBusy(second)).to.equal(false);
+
+          await dispatch('turbo:submit-end');
+          second.click();
+          expect(submitters.length).to.equal(2);
+        });
+
         it('should come back when the form is removed during the send', async () => {
           const container = await fixture<HTMLDivElement>(html`
             <div>

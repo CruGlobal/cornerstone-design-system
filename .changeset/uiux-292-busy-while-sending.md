@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': patch
 ---
 
-Fixed: A submit `cs-button` now stays busy from `turbo:submit-start` to `turbo:submit-end`, so clicking it again in that time does not send the form twice.
+Fixed: With Turbo, a submit `cs-button` now stays busy from `turbo:submit-start` until the send fails or the reply shows. Until then, clicking it or another submit `cs-button` for the same form does not send the form again.

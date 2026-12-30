@@ -326,13 +326,9 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 </div>
 ```
 
-With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from `turbo:submit-start` to `turbo:submit-end`, whether the send works or fails, and clicking it again in that time does nothing. The `loading` property doesn't change. If your code sets `loading` too, the button stays busy until both are done.
+With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from the time Turbo starts sending the form. It comes back when the send fails, or when the send works and the page or frame shows the reply. Until then, clicking it or any other submit `<cs-button>` for the same form does nothing. The `loading` property doesn't change. If your code sets `loading` too, the button stays busy until both are done.
 
-This stops most double sends, not all of them, so keep a check for duplicates on your server. The form can still be sent twice:
-
-- By pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`.
-- By a click just before Turbo starts the send, or after the send works but before the next page shows.
-- By another submit button in the same form.
+Pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`, doesn't go through the button, so it can still send the form twice. Keep a check for duplicates on your server.
 
 A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there.
 

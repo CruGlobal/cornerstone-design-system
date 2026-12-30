@@ -13,7 +13,7 @@ import {
 } from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
-import { followTurboSend } from '../../internal/turbo-send.js';
+import { followTurboSend, isFormSending } from '../../internal/turbo-send.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -123,8 +123,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   @property({ type: Boolean }) disabled = false;
 
   /**
-   * Draws the button in a loading state and stops clicks. While Turbo sends its form, a `type="submit"` button does the
-   * same on its own, and this property doesn't change.
+   * Draws the button in a loading state and stops clicks. While Turbo sends its form and shows the reply, a
+   * `type="submit"` button does the same on its own, and this property doesn't change.
    */
   @property({ type: Boolean, reflect: true }) loading = false;
 
@@ -247,8 +247,15 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       return;
     }
 
+    // Another button is sending this form. This one doesn't look busy, but a click on it would send the form again.
+    if (this.type === 'submit' && isFormSending(form)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+
     const lightDOMButton = this.constructLightDOMButton();
-    followTurboSend(lightDOMButton, (isSending) => {
+    followTurboSend(lightDOMButton, form, (isSending) => {
       if (isSending) {
         this.sends.add(lightDOMButton);
       } else {
