@@ -54,11 +54,11 @@ Components are built with [Lit](https://lit.dev/), a custom elements base class 
 
 Anything a component needs at runtime — `lit`, for instance — belongs in `dependencies`, because it has to be installed for anyone consuming this package. Tooling used only to build, test or lint the library belongs in `devDependencies`.
 
-A package that only some apps need is an optional peer dependency, listed in `devDependencies` too so our own build and tests have it. `@lit-labs/ssr` is one: only the `ssr/` files import it, so only an app that renders on the server installs it.
-
 ```bash
 npm install -D prettier
 ```
+
+A package that only some apps need is an optional peer dependency, listed in `devDependencies` too so our own build and tests have it. `@lit-labs/ssr` is one: only the `ssr/` files import it, so only an app that renders on the server installs it.
 
 ### Getting the Repo
 

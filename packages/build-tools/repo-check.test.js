@@ -168,6 +168,47 @@ describe("declared packages", () => {
       "packages/components/scripts/x.js": "import 'sinon';",
     });
   });
+
+  describe("a peer dependency", () => {
+    const manifest = {
+      name: "c",
+      peerDependencies: { "@lit-labs/ssr": "1", react: "1" },
+      peerDependenciesMeta: { "@lit-labs/ssr": { optional: true } },
+      devDependencies: { "@lit-labs/ssr": "1", react: "1" },
+    };
+    const importing = (path, name, extra = {}) => ({
+      [COMPONENTS]: { ...manifest, ...extra },
+      [`packages/components/src/${path}`]: `import '${name}';`,
+    });
+
+    it("fails on an optional one in a component, and says where it can go", () =>
+      fails(
+        importing("components/x/x.ts", "@lit-labs/ssr"),
+        /only as an optional peer.*Import it only under `packages\/components\/src\/ssr\/`.*x\.ts:1/
+      ));
+
+    it("fails on an optional one that no folder is listed for", () =>
+      fails(
+        importing("ssr/x.ts", "react", {
+          peerDependenciesMeta: { react: { optional: true } },
+        }),
+        /`react` only as an optional peer.*OPTIONAL_PEER_FOLDER/
+      ));
+
+    it("passes on an optional one in the folder meant for it, and in a test", () => {
+      passes(importing("ssr/x.ts", "@lit-labs/ssr"));
+      passes(importing("components/x/x.test.ts", "@lit-labs/ssr"));
+    });
+
+    it("passes on a required one, and on an optional one that is also a dependency", () => {
+      passes(importing("components/x/x.ts", "react"));
+      passes(
+        importing("components/x/x.ts", "@lit-labs/ssr", {
+          dependencies: { "@lit-labs/ssr": "1" },
+        })
+      );
+    });
+  });
 });
 
 describe("declared tools", () => {

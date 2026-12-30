@@ -105,6 +105,15 @@ const SHIPPED_SOURCE = {
   "packages/tokens": /^libraries\//,
 };
 
+/**
+ * An optional peer is missing from most apps, so shipped source imports it only from the one folder whose
+ * users are told to install it.
+ */
+const OPTIONAL_PEER_FOLDER = {
+  "packages/components": { "@lit-labs/ssr": "src/ssr/" },
+  "packages/tokens": { "@mui/material": "libraries/mui/" },
+};
+
 const packageName = (specifier) =>
   specifier
     .split("/")
@@ -152,6 +161,13 @@ export function dependencyProblems(files, read) {
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.peerDependencies ?? {}),
     ]);
+    const optional = new Set(
+      Object.keys(manifest.peerDependencies ?? {}).filter(
+        (name) =>
+          manifest.peerDependenciesMeta?.[name]?.optional &&
+          !manifest.dependencies?.[name]
+      )
+    );
     const declared = new Set([
       ...runtime,
       ...Object.keys(manifest.devDependencies ?? {}),
@@ -170,11 +186,21 @@ export function dependencyProblems(files, read) {
           if (NOT_A_PACKAGE.test(match[1]) || builtinModules.includes(name)) {
             continue;
           }
-          if (!(ships ? runtime : declared).has(name)) {
-            const field =
-              ships && declared.has(name)
-                ? "only under `devDependencies`, and this file ships, so a consumer would not get it"
-                : "nowhere";
+          const folder = OPTIONAL_PEER_FOLDER[dir]?.[name];
+          const misplaced =
+            ships &&
+            optional.has(name) &&
+            !(folder && path.startsWith(`${dir}/${folder}`));
+          if (misplaced || !(ships ? runtime : declared).has(name)) {
+            const field = misplaced
+              ? `only as an optional peer, so this file breaks in an app without it. ${
+                  folder
+                    ? `Import it only under \`${dir}/${folder}\``
+                    : "Give it a folder in repo-check.js's OPTIONAL_PEER_FOLDER"
+                }, or move it to \`dependencies\``
+              : ships && declared.has(name)
+              ? "only under `devDependencies`, and this file ships, so a consumer would not get it"
+              : "nowhere";
             const key = `${name}\0${field}`;
             missing.set(key, [...(missing.get(key) ?? []), `${path}:${line}`]);
           }
