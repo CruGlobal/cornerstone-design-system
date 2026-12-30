@@ -450,6 +450,17 @@ describe('<cs-button>', () => {
           expect(submitters.length).to.equal(2);
         });
 
+        it('should leave alone a loading value the app set before the send started', async () => {
+          const { button, dispatch } = await turboForm();
+
+          button.click();
+          button.loading = true;
+          await dispatch('turbo:submit-start');
+          await dispatch('turbo:submit-end');
+
+          expect(button.loading).to.equal(true);
+        });
+
         // Whatever the app listens on, and even when it starts to listen after the button does.
         for (const [name, getTarget] of [
           ['form', (form: HTMLFormElement) => form],
