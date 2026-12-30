@@ -747,6 +747,32 @@ describe('<cs-button>', () => {
           });
         }
 
+        it('should stay busy when the visit from a stream starts before the stream has been read', async () => {
+          const { button, arrive, reply, announce, end } = await repliedForm();
+
+          await announce('turbo:before-fetch-response', { fetchResponse: reply }, true);
+          await end();
+          await announce('turbo:visit', { url: 'x:anywhere' });
+          arrive('<turbo-stream></turbo-stream>');
+          await aTimeout(400);
+          expect(await looksBusy(button)).to.equal(true);
+
+          await announce('turbo:load');
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        it('should come back soon when the page loads before the reply has been read', async () => {
+          const { button, arrive, url, announce, end } = await repliedForm();
+
+          await end();
+          await announce('turbo:visit', { url });
+          await announce('turbo:load');
+          arrive('<html></html>');
+          await aTimeout(400);
+
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
         it('should come back at once when the reply says the send failed', async () => {
           const { button, submitters, reply, announce } = await repliedForm();
 

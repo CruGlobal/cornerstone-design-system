@@ -13,7 +13,10 @@ interface Send {
   reply?: FetchResponse;
   /** The whole reply is here, or no more of it is coming. */
   hasArrived?: boolean;
-  /** The next visit belongs to this send, wherever it goes. */
+  /**
+   * It isn't certain that a visit is still to come: the reply is a stream, the app handles it, or a page has loaded
+   * already. Once the reply is here, wait only briefly for one, wherever it goes.
+   */
   takesAnyVisit?: boolean;
   /** A visit for this send is under way, so `turbo:load` follows. */
   isVisiting?: boolean;
@@ -46,8 +49,6 @@ const MAYBE_VISIT_LIMIT = 300;
 // By the native button that submitted the form, which is all Turbo knows about.
 const followed = new WeakMap<HTMLElement, Send>();
 const running = new Set<Send>();
-// Replies that Turbo won't show, because it is a stream or the app handles it.
-const handledReplies = new WeakSet<FetchResponse>();
 /** Called whenever a send starts or ends, so other buttons for the form can show that they are blocked. */
 export const sendWatchers = new Set<() => void>();
 let isListening = false;
@@ -72,13 +73,8 @@ function limit(send: Send, delay: number) {
   send.timeout = setTimeout(() => setRunning(send, false), delay);
 }
 
-function waitForMaybeVisit(send: Send) {
-  send.takesAnyVisit = true;
-  limit(send, MAYBE_VISIT_LIMIT);
-}
-
-function isVisitFor(send: Send, url?: string) {
-  return send.takesAnyVisit || (send.isForPage && send.reply && send.reply.location.href === url);
+function isVisitToReply(send: Send, url?: string) {
+  return send.isForPage && send.reply && send.reply.location.href === url;
 }
 
 async function followReply(send: Send, reply: FetchResponse) {
@@ -101,8 +97,8 @@ async function followReply(send: Send, reply: FetchResponse) {
     limit(send, SHOW_LIMIT);
   } else if (!html) {
     setRunning(send, false);
-  } else if (send.takesAnyVisit || handledReplies.has(reply)) {
-    waitForMaybeVisit(send);
+  } else if (send.takesAnyVisit) {
+    limit(send, MAYBE_VISIT_LIMIT);
   } else {
     limit(send, SHOW_LIMIT);
   }
@@ -134,8 +130,8 @@ function handleTurboEvent(event: Event) {
       });
       // Wait for every listener, because this one runs first.
       queueMicrotask(() => {
-        if (event.defaultPrevented && fetchResponse) {
-          handledReplies.add(fetchResponse);
+        if (event.defaultPrevented) {
+          running.forEach((other) => (other.takesAnyVisit ||= other.reply === fetchResponse));
         }
       });
       break;
@@ -156,29 +152,38 @@ function handleTurboEvent(event: Event) {
       // An app that prevents this can visit the reply as a page instead.
       queueMicrotask(() => {
         const missing = [...running].filter(({ reply }) => reply && reply.response === detail.response);
-        missing.forEach((other) => (event.defaultPrevented ? waitForMaybeVisit(other) : setRunning(other, false)));
+        missing.forEach((other) => {
+          if (event.defaultPrevented) {
+            other.takesAnyVisit = true;
+            limit(other, MAYBE_VISIT_LIMIT);
+          } else {
+            setRunning(other, false);
+          }
+        });
       });
       break;
     case 'turbo:before-visit':
       queueMicrotask(() => {
         if (event.defaultPrevented) {
-          endSendsWhere((other) => isVisitFor(other, detail.url));
+          endSendsWhere((other) => isVisitToReply(other, detail.url));
         }
       });
       break;
     case 'turbo:visit':
       running.forEach((other) => {
-        if (isVisitFor(other, detail.url)) {
+        if (other.takesAnyVisit || isVisitToReply(other, detail.url)) {
           other.isVisiting = true;
-          other.takesAnyVisit = false;
           limit(other, other.hasArrived ? SHOW_LIMIT : ARRIVE_LIMIT);
         }
       });
       break;
     case 'turbo:load':
-      // Before the reply is here, this is some other visit to the same address.
       endSendsWhere(({ isVisiting, hasArrived }) => isVisiting && hasArrived);
-      running.forEach((other) => (other.isVisiting = false));
+      // Before we have read the reply, this can be another visit to the same address, or Turbo can have read it first.
+      running.forEach((other) => {
+        other.takesAnyVisit ||= other.isVisiting;
+        other.isVisiting = false;
+      });
       break;
     case 'turbo:reload':
       // The browser is about to load the page itself, but `turbo:load` still fires on this one first.
