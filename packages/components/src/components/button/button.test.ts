@@ -469,6 +469,200 @@ describe('<cs-button>', () => {
           expect(handleSubmit).to.have.been.calledOnce;
         });
 
+        // Stands in for Turbo, which takes over the submit and later dispatches its events, on the document element
+        // when the form is gone.
+        const fakeTurbo = (form: HTMLFormElement) => {
+          const submitters: HTMLElement[] = [];
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitters.push(event.submitter!);
+          });
+          const dispatch = async (name: string, send = 0, target: Element = form) => {
+            target.dispatchEvent(
+              new CustomEvent(name, {
+                bubbles: true,
+                composed: true,
+                detail: { formSubmission: { submitter: submitters[send] } },
+              }),
+            );
+            // Turbo waits for the network here.
+            await aTimeout(0);
+          };
+          return { submitters, dispatch };
+        };
+
+        const turboForm = async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form>
+              <cs-button type="submit">Submit</cs-button>
+            </form>
+          `);
+          return { form, button: form.querySelector<CsButton>('cs-button')!, ...fakeTurbo(form) };
+        };
+
+        const looksBusy = async (button: CsButton) => {
+          await button.updateComplete;
+          const isBusy = button.button.getAttribute('aria-busy') === 'true';
+          expect(Boolean(button.shadowRoot!.querySelector('cs-spinner'))).to.equal(isBusy);
+          expect(button.matches(':state(loading)')).to.equal(isBusy);
+          return isBusy;
+        };
+
+        it('should not send again while Turbo is sending, and should come back when the send ends', async () => {
+          const { button, submitters, dispatch } = await turboForm();
+
+          button.click();
+          // Nothing says the form is being sent yet, and a cancelled submit never does.
+          expect(await looksBusy(button)).to.equal(false);
+
+          await dispatch('turbo:submit-start');
+          button.click();
+          expect(submitters.length).to.equal(1);
+          expect(await looksBusy(button)).to.equal(true);
+
+          await dispatch('turbo:submit-end');
+          expect(await looksBusy(button)).to.equal(false);
+          button.click();
+          expect(submitters.length).to.equal(2);
+        });
+
+        it('should not be busy in a copy of the page made while Turbo is sending', async () => {
+          const { form, button, dispatch } = await turboForm();
+
+          button.click();
+          await dispatch('turbo:submit-start');
+          expect(await looksBusy(button)).to.equal(true);
+
+          // Turbo keeps a copy like this one for the back button.
+          const copy = form.cloneNode(true) as HTMLFormElement;
+          form.after(copy);
+          const copiedButton = copy.querySelector<CsButton>('cs-button')!;
+          const { submitters } = fakeTurbo(copy);
+          await copiedButton.updateComplete;
+          copiedButton.click();
+
+          expect(submitters.length).to.equal(1);
+          expect(await looksBusy(copiedButton)).to.equal(false);
+          copy.remove();
+        });
+
+        it('should stay busy when a morph resets its attributes while Turbo is sending', async () => {
+          const { button, submitters, dispatch } = await turboForm();
+          const fromServer = button.cloneNode() as CsButton;
+
+          button.click();
+          await dispatch('turbo:submit-start');
+          await button.updateComplete;
+          for (const name of button.getAttributeNames()) {
+            if (!fromServer.hasAttribute(name)) {
+              button.removeAttribute(name);
+            }
+          }
+          button.click();
+
+          expect(submitters.length).to.equal(1);
+          expect(await looksBusy(button)).to.equal(true);
+        });
+
+        it("should never change the app's own loading value", async () => {
+          const { button, dispatch } = await turboForm();
+
+          button.click();
+          await dispatch('turbo:submit-start');
+          await button.updateComplete;
+          expect(button.loading).to.equal(false);
+
+          button.loading = true;
+          await dispatch('turbo:submit-end');
+          expect(button.loading).to.equal(true);
+          expect(await looksBusy(button)).to.equal(true);
+
+          button.loading = false;
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        it('should go busy when the app stops the submit-start event', async () => {
+          const { form, button, dispatch } = await turboForm();
+          form.addEventListener('turbo:submit-start', (event) => event.stopPropagation());
+
+          button.click();
+          await dispatch('turbo:submit-start');
+
+          expect(await looksBusy(button)).to.equal(true);
+        });
+
+        // Two clicks before Turbo starts either send. It cancels the first, which can still start last.
+        for (const [first, second] of [
+          [0, 1],
+          [1, 0],
+        ]) {
+          it(`should stay busy until both sends end when send ${first + 1} starts first`, async () => {
+            const { button, dispatch } = await turboForm();
+
+            button.click();
+            button.click();
+            await dispatch('turbo:submit-start', first);
+            await dispatch('turbo:submit-start', second);
+            await dispatch('turbo:submit-end', 0);
+            expect(await looksBusy(button)).to.equal(true);
+
+            await dispatch('turbo:submit-end', 1);
+            expect(await looksBusy(button)).to.equal(false);
+          });
+        }
+
+        it('should ignore a Turbo event that names no submitter', async () => {
+          const { form, button } = await turboForm();
+          const handleError = sinon.spy((event: ErrorEvent) => event.preventDefault());
+
+          button.click();
+          window.addEventListener('error', handleError);
+          form.dispatchEvent(new CustomEvent('turbo:submit-start', { bubbles: true }));
+          form.dispatchEvent(new CustomEvent('turbo:submit-end', { bubbles: true, detail: {} }));
+          window.removeEventListener('error', handleError);
+
+          expect(handleError.callCount).to.equal(0);
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        it('should not be busy once a morph makes it another kind of button during the send', async () => {
+          const { button, dispatch } = await turboForm();
+          button.click();
+          await dispatch('turbo:submit-start');
+          await button.updateComplete;
+          expect(button.customStates.has('loading')).to.equal(true);
+
+          const handleClick = sinon.spy();
+          button.addEventListener('click', handleClick);
+          button.type = 'button';
+          await button.updateComplete;
+          button.click();
+
+          expect(handleClick.callCount).to.equal(1);
+          expect(button.customStates.has('loading')).to.equal(false);
+          expect(button.shadowRoot!.querySelector('cs-spinner')).to.equal(null);
+        });
+
+        it('should come back when the form is removed during the send', async () => {
+          const container = await fixture<HTMLDivElement>(html`
+            <div>
+              <form id="removed-mid-send"></form>
+              <cs-button type="submit" form="removed-mid-send">Submit</cs-button>
+            </div>
+          `);
+          const form = container.querySelector('form')!;
+          const button = container.querySelector<CsButton>('cs-button')!;
+          const { dispatch } = fakeTurbo(form);
+
+          button.click();
+          await dispatch('turbo:submit-start');
+          expect(await looksBusy(button)).to.equal(true);
+          form.remove();
+          await dispatch('turbo:submit-end', 0, document.documentElement);
+
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
         it('should submit when the button is outside the form and has a form attribute', async () => {
           const el = await fixture(html`
             <div>
