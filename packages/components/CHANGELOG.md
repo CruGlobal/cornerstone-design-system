@@ -1,5 +1,181 @@
 # @cruglobal/cornerstone-components
 
+## 0.15.0
+
+### Breaking
+
+- [#467](https://github.com/CruGlobal/cornerstone-design-system/pull/467) [`07e19fd`](https://github.com/CruGlobal/cornerstone-design-system/commit/07e19fd9194999f748876131b1483cca2be55cf5) Thanks [@rguinee](https://github.com/rguinee)! - The label of an icon slotted into `cs-avatar` no longer names the button or link around it. If an avatar is all a button or link holds, set `label` on the avatar.
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - `cs-tooltip` describes its anchor and no longer names it. A native `<button>` or link whose only name was its tooltip now has none, so give it an `aria-label`. On `cs-button` and `cs-input` the description now reaches the inner control. The tooltips inside `cs-copy-button` and `cs-slider` neither name nor describe.
+
+- [#453](https://github.com/CruGlobal/cornerstone-design-system/pull/453) [`43e3dbd`](https://github.com/CruGlobal/cornerstone-design-system/commit/43e3dbd3569c15d6d2032fbb33418d0aa726da58) Thanks [@rguinee](https://github.com/rguinee)! - The `Translation` type has a new required term, `removeItem`. Add `removeItem: (label) => ...` to a custom translation. Without it, TypeScript reports an error and a tag's remove button is named in English.
+
+- [#449](https://github.com/CruGlobal/cornerstone-design-system/pull/449) [`062fdde`](https://github.com/CruGlobal/cornerstone-design-system/commit/062fdde78bd1f9b3ff5c603ef7d35989e8a201ee) Thanks [@rguinee](https://github.com/rguinee)! - `--cs-avatar-size` on `cs-avatar` takes a length with a unit, even for zero (`0px`), and not a percentage. For a percentage, set `width` and `height`, and set `--cs-avatar-size` to a close length to size the initials or icon. A `font-size` set on the avatar itself now resizes the whole avatar, so set `--cs-avatar-size` for the avatar, or style `::part(initials)` or `::part(icon)` for what is inside.
+
+### Added
+
+- [#456](https://github.com/CruGlobal/cornerstone-design-system/pull/456) [`85ae815`](https://github.com/CruGlobal/cornerstone-design-system/commit/85ae81593e7209b116052d68bc49cc64ebf6c829) Thanks [@rguinee](https://github.com/rguinee)! - `pressed` on `cs-button` for toggle buttons. `"true"` or `"false"` sets `aria-pressed` on the inner button; unset adds nothing.
+
+- [#432](https://github.com/CruGlobal/cornerstone-design-system/pull/432) [`42d7103`](https://github.com/CruGlobal/cornerstone-design-system/commit/42d7103d5acf8bea5badfc3823d9e58e145ad6da) Thanks [@rguinee](https://github.com/rguinee)! - `cs-callout` shows the focus ring when an app moves focus to it, and `--cs-callout-scroll-margin-block-start` sets the space kept above it when it is scrolled into view, to clear your own sticky header.
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - `cs-tooltip` has a `visible` custom state, set while it is on screen, from the start of its show animation to the end of its hide animation.
+
+- [#435](https://github.com/CruGlobal/cornerstone-design-system/pull/435) [`60375f1`](https://github.com/CruGlobal/cornerstone-design-system/commit/60375f1e91d2bc8e41f77157c2272b014691e682) Thanks [@rguinee](https://github.com/rguinee)! - CI fails on a changeset that does not start with its category, holds a second one, or runs over 75 words. Nothing in the package changes.
+
+- [#437](https://github.com/CruGlobal/cornerstone-design-system/pull/437) [`c12d2a9`](https://github.com/CruGlobal/cornerstone-design-system/commit/c12d2a968c59b4aa64f225f767ba30fb958dc31a) Thanks [@rguinee](https://github.com/rguinee)! - Checks that fail on a missing JSDoc tag, a property without a kebab-case attribute, a misshapen event class, a hue in a component stylesheet, or a shim on `globalThis`.
+
+- [#446](https://github.com/CruGlobal/cornerstone-design-system/pull/446) [`3be4689`](https://github.com/CruGlobal/cornerstone-design-system/commit/3be468984a307984dec3f90bd3cc7cd617d9442c) Thanks [@rguinee](https://github.com/rguinee)! - Rules that stop Claude Code from throwing away uncommitted work or force-pushing in this repo. Git now ignores `.env` files. Repo only; the package's output is unchanged.
+
+- [#463](https://github.com/CruGlobal/cornerstone-design-system/pull/463) [`cdb77ca`](https://github.com/CruGlobal/cornerstone-design-system/commit/cdb77ca9a82d1ee343b06097992444e8342bfb1f) Thanks [@rguinee](https://github.com/rguinee)! - A console warning when ARIA or a `role` is put on a `cs-*` element that wraps its control, naming what to use instead.
+
+- [#455](https://github.com/CruGlobal/cornerstone-design-system/pull/455) [`7c3a224`](https://github.com/CruGlobal/cornerstone-design-system/commit/7c3a224d08deb5f71469826eb920ba8102aaf265) Thanks [@rguinee](https://github.com/rguinee)! - The docs site build fails on an Inspiration entry with an empty required section, or with State headings that do not match `states:`. A draft entry only gets a warning. Nothing that ships changes.
+
+- [#425](https://github.com/CruGlobal/cornerstone-design-system/pull/425) [`8f1ac5b`](https://github.com/CruGlobal/cornerstone-design-system/commit/8f1ac5b0bfe849a06f9a4e37273adcc75a4a0cdc) Thanks [@rguinee](https://github.com/rguinee)! - A Claude Code hook for contributors that stops an agent from writing a persona's name as an `@` mention on GitHub. Nothing in the package changes.
+
+- [#421](https://github.com/CruGlobal/cornerstone-design-system/pull/421) [`e3aad92`](https://github.com/CruGlobal/cornerstone-design-system/commit/e3aad92833c9492cac34f955591ac08ff4fad1f8) Thanks [@rguinee](https://github.com/rguinee)! - Claude Code settings for contributors that stop an agent from publishing, merging the release pull request, or merging with `--admin`, and that leave Claude attribution off commits. Nothing in the package changes.
+
+- [#431](https://github.com/CruGlobal/cornerstone-design-system/pull/431) [`d9005c7`](https://github.com/CruGlobal/cornerstone-design-system/commit/d9005c710af316519283a97b4a6525b3b60be66b) Thanks [@rguinee](https://github.com/rguinee)! - A CI check that fails on an `.npmrc`, an npm token, misplaced provenance, a publish script that does more than build, or an unsafe workflow setting. Nothing in the package changes.
+
+- [#427](https://github.com/CruGlobal/cornerstone-design-system/pull/427) [`419f34f`](https://github.com/CruGlobal/cornerstone-design-system/commit/419f34f90142bf0c0b4866262dafc64c18f5cd93) Thanks [@rguinee](https://github.com/rguinee)! - A Claude Code hook for contributors that keeps each `cornerstone-dev` specialist to the files its persona owns. Nothing in the package changes.
+
+- [#447](https://github.com/CruGlobal/cornerstone-design-system/pull/447) [`604acb0`](https://github.com/CruGlobal/cornerstone-design-system/commit/604acb0a83ceaf3499814bfe319d983767f25d53) Thanks [@rguinee](https://github.com/rguinee)! - A Claude Code hook that runs the quick checks on what a session changed before it stops, and sends it back when one fails. Repo only; the package's output is unchanged.
+
+- [#439](https://github.com/CruGlobal/cornerstone-design-system/pull/439) [`d4084db`](https://github.com/CruGlobal/cornerstone-design-system/commit/d4084db9b5f5dea58cf59959ecafcc44b1d14a1d) Thanks [@rguinee](https://github.com/rguinee)! - A check that fails when a component's tests skip a render mode or are switched off without a reason, have no accessibility assertion, or leave a form control's reset untested. Nothing in the package changes.
+
+- [#397](https://github.com/CruGlobal/cornerstone-design-system/pull/397) [`d8fc8da`](https://github.com/CruGlobal/cornerstone-design-system/commit/d8fc8dac04a253bb565d6760ae29e840aeb283c3) Thanks [@rguinee](https://github.com/rguinee)! - Each component's Events table has a Cancelable column, in the docs and in the agent skill, and the `cs-show` and `cs-hide` descriptions say the event is cancelable. `custom-elements.json` carries the same `cancelable` flag on `cs-*` events. `<cs-color-picker>` is the exception: its show and hide events are not marked.
+
+- [#398](https://github.com/CruGlobal/cornerstone-design-system/pull/398) [`69b4be6`](https://github.com/CruGlobal/cornerstone-design-system/commit/69b4be6777aec4acdcdc194262b5620aa130d240) Thanks [@rguinee](https://github.com/rguinee)! - The usage guide and the agent skill now say that `cs-show`, `cs-after-show`, `cs-hide` and `cs-after-hide` bubble and are composed, so a listener also hears them from nested components, and show how to check `event.target`.
+
+- [#407](https://github.com/CruGlobal/cornerstone-design-system/pull/407) [`d1b5310`](https://github.com/CruGlobal/cornerstone-design-system/commit/d1b53107c292f01a3c8eb312c4303cff80035f6a) Thanks [@rguinee](https://github.com/rguinee)! - The `cornerstone-design` agent skill's page layout reference now says `<cs-page>` restores its measured heights after a DOM morph, so no morph listener is needed for them. It also lists what a morph still resets, and its examples put `id="main-content"` on `<main>`.
+
+- [#409](https://github.com/CruGlobal/cornerstone-design-system/pull/409) [`7e5c6fc`](https://github.com/CruGlobal/cornerstone-design-system/commit/7e5c6fcebde7eaa70570aa291b7676b42235394d) Thanks [@rguinee](https://github.com/rguinee)! - The docs and agent skill now say that `cs-cluster`, `cs-flank`, `cs-frame`, `cs-grid`, `cs-stack` and `cs-split` clear their direct children's default margins and space them with `gap`, and that a margin you set inline or in unlayered CSS still applies on top.
+
+- [#448](https://github.com/CruGlobal/cornerstone-design-system/pull/448) [`5f899d1`](https://github.com/CruGlobal/cornerstone-design-system/commit/5f899d1fe86d61aa9377fd942d3583e669445b95) Thanks [@rguinee](https://github.com/rguinee)! - A skill that has Claude Code use a component or docs change in a real browser before it opens a pull request, and a script that builds the reviewer a page to try. Repo only; the package's output is unchanged.
+
+- [#426](https://github.com/CruGlobal/cornerstone-design-system/pull/426) [`1d4f569`](https://github.com/CruGlobal/cornerstone-design-system/commit/1d4f5692610bb49ec3eaa85cbe8fd058362be358) Thanks [@rguinee](https://github.com/rguinee)! - A Claude Code hook for contributors that stops an agent from pushing to a merged branch, editing a generated file, or calling `use_figma` before loading its skill. Nothing in the package changes.
+
+### Changed
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - The Accessibility page narrows its tooltip gap to the controls the tooltip still cannot reach, and records that the tooltip's description is untested with a screen reader and unread in WebKit. Docs site only; the package's output is unchanged.
+
+- [#428](https://github.com/CruGlobal/cornerstone-design-system/pull/428) [`f661471`](https://github.com/CruGlobal/cornerstone-design-system/commit/f6614716f22cac04fc0c327a79c9ebb56c1550aa) Thanks [@rguinee](https://github.com/rguinee)! - `verify:skills` also checks every absolute docs link in the built agent skills and `llms.txt`, so a link to a page that does not exist fails that check. The package's output is unchanged.
+
+- [#452](https://github.com/CruGlobal/cornerstone-design-system/pull/452) [`b4ebcb4`](https://github.com/CruGlobal/cornerstone-design-system/commit/b4ebcb46e09de1867777721d1cda59d10a33249e) Thanks [@rguinee](https://github.com/rguinee)! - The focus ring offset on icon-only `cs-button`, and on the `cs-time-input` popup columns and Now button, is now twice `--cs-focus-ring-offset`. It stays 2px in the shipped themes, and follows the token if you override it.
+
+- [#430](https://github.com/CruGlobal/cornerstone-design-system/pull/430) [`183312b`](https://github.com/CruGlobal/cornerstone-design-system/commit/183312b07f2e3b220f45c08c6dff5d24bafcf5b8) Thanks [@rguinee](https://github.com/rguinee)! - The lint rules for `static styles`, handler names and raw hex colors, and the token check for a `_cmp` token that aliases `_ref`, now fail instead of warning. No component or token changes.
+
+- [#422](https://github.com/CruGlobal/cornerstone-design-system/pull/422) [`6d2cdb7`](https://github.com/CruGlobal/cornerstone-design-system/commit/6d2cdb7b89f24df4ad605157f482f89131ea56d4) Thanks [@rguinee](https://github.com/rguinee)! - The Roadmap page no longer counts open questions, which are now tracked in Flightdeck. No package output changes.
+
+- [#420](https://github.com/CruGlobal/cornerstone-design-system/pull/420) [`7018683`](https://github.com/CruGlobal/cornerstone-design-system/commit/70186830af1fa3e20186b8e68b76dcebd6732ad8) Thanks [@rguinee](https://github.com/rguinee)! - The Roadmap page says work is tracked in Flightdeck instead of Jira. No package output changes.
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - The Tooltip, Button Group and Copy Button pages in the agent skill now say a tooltip describes its anchor and never names it, so the anchor needs its own name. The Accessibility page, which is not in the skill, adds a section on which `cs-*` hosts take ARIA and what to use on the rest.
+
+- [#444](https://github.com/CruGlobal/cornerstone-design-system/pull/444) [`00521ce`](https://github.com/CruGlobal/cornerstone-design-system/commit/00521ceb23498607270632bd56e07fea26a2db4f) Thanks [@rguinee](https://github.com/rguinee)! - The changelog page now says a breaking change to a stable component can land in a minor release until 1.0, listed under Breaking. Contributor instructions are shorter. Docs site only; the package's output is unchanged.
+
+- [#445](https://github.com/CruGlobal/cornerstone-design-system/pull/445) [`4c067eb`](https://github.com/CruGlobal/cornerstone-design-system/commit/4c067ebf9bb16475e092f56b27497422b6fd404d) Thanks [@rguinee](https://github.com/rguinee)! - The library's instructions for coding agents are shorter, and now say which stylesheets are generated and how component sizing works. Repo only; the package's output is unchanged.
+
+- [#408](https://github.com/CruGlobal/cornerstone-design-system/pull/408) [`75cdbd4`](https://github.com/CruGlobal/cornerstone-design-system/commit/75cdbd4f5520a51cfed414b6188feae966f55bf1) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-page>`'s test suite now covers the default layout of every slot wrapper listed in the Page docs. Nothing changes for consumers.
+
+- [#410](https://github.com/CruGlobal/cornerstone-design-system/pull/410) [`b3ba094`](https://github.com/CruGlobal/cornerstone-design-system/commit/b3ba0941d953b67c640bf1d318d8ae71b8b09ab7) Thanks [@rguinee](https://github.com/rguinee)! - The build now adds every published framework guide in the docs to the `cornerstone` agent skill, instead of the ones on a hand-kept list. The guides that ship are the same as before.
+
+- [#411](https://github.com/CruGlobal/cornerstone-design-system/pull/411) [`6bc1081`](https://github.com/CruGlobal/cornerstone-design-system/commit/6bc1081b682b3da7402ee11a4550cf34c4834386) Thanks [@rguinee](https://github.com/rguinee)! - The Markdown tables in the `cornerstone-design` agent skill are now consistently formatted. Their content is the same.
+
+- [#404](https://github.com/CruGlobal/cornerstone-design-system/pull/404) [`a6bbc26`](https://github.com/CruGlobal/cornerstone-design-system/commit/a6bbc2695e04ca5e4ff603fd8dcd6494038ae4c0) Thanks [@rguinee](https://github.com/rguinee)! - The docs address check now fails on links to `cornerstone.ustech.app` and lists the file patterns it scanned.
+
+- [#412](https://github.com/CruGlobal/cornerstone-design-system/pull/412) [`d19200b`](https://github.com/CruGlobal/cornerstone-design-system/commit/d19200b57007e40cefc52675641512437c8f88dd) Thanks [@rguinee](https://github.com/rguinee)! - A `<cs-button>` link disabled in its own `click` listener may no longer be followed. To follow it once, disable it in a `setTimeout()`; to cancel it, call `event.preventDefault()`.
+
+### Removed
+
+- [#438](https://github.com/CruGlobal/cornerstone-design-system/pull/438) [`d752329`](https://github.com/CruGlobal/cornerstone-design-system/commit/d75232914b7a2001cfb77ffb06c34aef455a3cf9) Thanks [@rguinee](https://github.com/rguinee)! - The contributor instruction to wrap component styles in `@layer cs-component`. No stylesheet changes.
+
+- [#423](https://github.com/CruGlobal/cornerstone-design-system/pull/423) [`8979f6e`](https://github.com/CruGlobal/cornerstone-design-system/commit/8979f6eb52b58b54275f1483b08c3e94bd6d2a1c) Thanks [@rguinee](https://github.com/rguinee)! - The unused `download` development dependency, which pulled in packages with known security vulnerabilities. Nothing a consumer installs changes.
+
+- [#442](https://github.com/CruGlobal/cornerstone-design-system/pull/442) [`b545a1f`](https://github.com/CruGlobal/cornerstone-design-system/commit/b545a1fe8c52a81aba5625e89ab8a34d5c5462d9) Thanks [@rguinee](https://github.com/rguinee)! - Type files for this library's own test helpers, which described code the package never shipped. Eleven form components also lose two `shadowRootOptions` type fields, `customElements` and `registry`, that leaked in from a test library and did nothing.
+
+- [#429](https://github.com/CruGlobal/cornerstone-design-system/pull/429) [`b0ffaae`](https://github.com/CruGlobal/cornerstone-design-system/commit/b0ffaaea7d6c869e21212cc86dbc73aa3b11b48c) Thanks [@rguinee](https://github.com/rguinee)! - The `cornerstone-designer` Claude Code plugin and its `see-it-in-figma` skill. Use the `cornerstone` plugin instead. Nothing in the package changes.
+
+- [#396](https://github.com/CruGlobal/cornerstone-design-system/pull/396) [`dcb7e3e`](https://github.com/CruGlobal/cornerstone-design-system/commit/dcb7e3eb3014a20330b91530d91f4f6483fbedaf) Thanks [@rguinee](https://github.com/rguinee)! - `custom-elements.json` no longer lists the 74 `react/*` wrapper modules. The React wrappers themselves still ship and work as before.
+
+### Fixed
+
+- [#290](https://github.com/CruGlobal/cornerstone-design-system/pull/290) [`11e60cb`](https://github.com/CruGlobal/cornerstone-design-system/commit/11e60cbe226cd5fb27ddf57e7a9f3ff37a434f00) Thanks [@joannacatanus-ux](https://github.com/joannacatanus-ux)! - The Inspiration Screen axe check now finds a pinned colour scheme by what the page renders, waits for the dark switch's own files, and fails on paths outside the site's base path. It no longer fails a Screen for a request the page cancels or for keeping `cs-cloak` without the loader. The accessibility page now says what the check covers.
+
+- [#463](https://github.com/CruGlobal/cornerstone-design-system/pull/463) [`cdb77ca`](https://github.com/CruGlobal/cornerstone-design-system/commit/cdb77ca9a82d1ee343b06097992444e8342bfb1f) Thanks [@rguinee](https://github.com/rguinee)! - `cs-color-picker`'s value field now has a name, and its format button's name says it toggles the color format.
+
+- [#437](https://github.com/CruGlobal/cornerstone-design-system/pull/437) [`c12d2a9`](https://github.com/CruGlobal/cornerstone-design-system/commit/c12d2a968c59b4aa64f225f767ba30fb958dc31a) Thanks [@rguinee](https://github.com/rguinee)! - The custom states of `cs-dropdown`, `cs-dropdown-item` and `cs-switch`, and the components that `cs-page` and `cs-color-picker` load, are now documented.
+
+- [#468](https://github.com/CruGlobal/cornerstone-design-system/pull/468) [`f550546`](https://github.com/CruGlobal/cornerstone-design-system/commit/f550546add2adf95b6679324dd83a29e0a5d041a) Thanks [@rguinee](https://github.com/rguinee)! - The new console warnings about ARIA on a `cs-*` host and about a `cs-dropdown` trigger now describe the element in text. Logging the element itself would keep removed pages in memory in Chrome.
+
+- [#440](https://github.com/CruGlobal/cornerstone-design-system/pull/440) [`802f515`](https://github.com/CruGlobal/cornerstone-design-system/commit/802f515dc01da7b55a15f4c6f66f963e94b7a08a) Thanks [@rguinee](https://github.com/rguinee)! - `cs-copy-button` goes back to its resting state after a copy even when its tooltip opens again while it is hiding. It used to stay on "Copied" and stop copying.
+
+- [#418](https://github.com/CruGlobal/cornerstone-design-system/pull/418) [`4472a66`](https://github.com/CruGlobal/cornerstone-design-system/commit/4472a6654c99b398d9995d7843e77013cb742aa5) Thanks [@rguinee](https://github.com/rguinee)! - `npm run create` writes a new component's docs page to `packages/docs`, where the docs site reads it.
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - `cs-dropdown` takes only its own child in the `trigger` slot as its trigger, never the trigger of a dropdown nested inside it.
+
+- [#451](https://github.com/CruGlobal/cornerstone-design-system/pull/451) [`557cea0`](https://github.com/CruGlobal/cornerstone-design-system/commit/557cea09cc29a86b4f43bd405a355e526ad5f7d8) Thanks [@rguinee](https://github.com/rguinee)! - `cs-dropdown` now warns when its trigger is not a `cs-button` or `button`, and no longer adds `aria-haspopup`, `aria-expanded` or an `id` to it.
+
+- [#419](https://github.com/CruGlobal/cornerstone-design-system/pull/419) [`8bff001`](https://github.com/CruGlobal/cornerstone-design-system/commit/8bff001915dbfb11227fcbe22bbff46b317453f2) Thanks [@rguinee](https://github.com/rguinee)! - Contributor instructions name a single-component test command that works, and Flightdeck as the tracker for decisions and work. In the package, only the README changes.
+
+- [#443](https://github.com/CruGlobal/cornerstone-design-system/pull/443) [`dc3557b`](https://github.com/CruGlobal/cornerstone-design-system/commit/dc3557bc098cce2fe715046aa40b0b09dfb1abc0) Thanks [@rguinee](https://github.com/rguinee)! - The tests for `prefers-reduced-motion` now cover `cs-tooltip`, `cs-popover` and `cs-color-picker`, and their shared check no longer passes before a popup has started to move. No component changed.
+
+- [#441](https://github.com/CruGlobal/cornerstone-design-system/pull/441) [`25224ba`](https://github.com/CruGlobal/cornerstone-design-system/commit/25224ba6c17a2d3876c0871da42244a7d8ffba40) Thanks [@rguinee](https://github.com/rguinee)! - Nine icons in the toast examples on the docs site and in the agent skill, which used Font Awesome names and showed nothing. CI now fails on icon names like these, on packages used without being declared, on plugin manifests that disagree, and on tests in folders that ship.
+
+- [#390](https://github.com/CruGlobal/cornerstone-design-system/pull/390) [`7db122c`](https://github.com/CruGlobal/cornerstone-design-system/commit/7db122cbca6dbe66ffb2d1f11df71b9522925722) Thanks [@joannacatanus-ux](https://github.com/joannacatanus-ux)! - The internal `scrollIntoView` helper takes optional insets for sticky headers and pinned columns and measures inside the scrollbars, so a focused item no longer stops hidden under them. Existing callers are unchanged.
+
+- [#454](https://github.com/CruGlobal/cornerstone-design-system/pull/454) [`ac27825`](https://github.com/CruGlobal/cornerstone-design-system/commit/ac278259eb89482dc2ac0516104d161b9b18ca89) Thanks [@rguinee](https://github.com/rguinee)! - The skill check now catches made-up tags, missing docs pages and a partial bundled copy, and runs before a release. The skills no longer name `<cs-menu>` or `<cs-visually-hidden>`, which do not exist. The design skill now says to slot dropdown items directly in the dropdown.
+
+- [#453](https://github.com/CruGlobal/cornerstone-design-system/pull/453) [`43e3dbd`](https://github.com/CruGlobal/cornerstone-design-system/commit/43e3dbd3569c15d6d2032fbb33418d0aa726da58) Thanks [@rguinee](https://github.com/rguinee)! - The remove button on `cs-tag`, including the tags in `cs-select` and `cs-combobox`, is now named for its tag, such as "Remove Marketing".
+
+- [#457](https://github.com/CruGlobal/cornerstone-design-system/pull/457) [`d618e4f`](https://github.com/CruGlobal/cornerstone-design-system/commit/d618e4fbddaa821fc4b45882791aa94520c1b477) Thanks [@rguinee](https://github.com/rguinee)! - `CLAUDE.md` said cloud sessions run no hooks. Only threads in a Claude Code Project skip them. Repo only; the package's output is unchanged.
+
+- [#436](https://github.com/CruGlobal/cornerstone-design-system/pull/436) [`478444d`](https://github.com/CruGlobal/cornerstone-design-system/commit/478444d3b4c30e24359936881ccc167fe84db9d1) Thanks [@rguinee](https://github.com/rguinee)! - A `cs-toast-item` that is hovered or focused while it is still animating in stays open until the mouse or focus leaves, instead of closing when its duration runs out. One that is dismissed or removed while animating in no longer counts down or fires `cs-after-show`, hiding one twice fires `cs-hide` once, and a `cs-show` listener can hide one before it renders.
+
+- [#424](https://github.com/CruGlobal/cornerstone-design-system/pull/424) [`21a7be6`](https://github.com/CruGlobal/cornerstone-design-system/commit/21a7be62cb5d419500677858fe51dfe7f51f22a4) Thanks [@rguinee](https://github.com/rguinee)! - Contributor agent instructions no longer say `CODEOWNERS` blocks a merge, and a change to a `_ref` or `_sys` token now needs a maintainer's approval. Nothing in the package changes.
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - A `cs-tooltip` with the `hidden` attribute stays closed, whether a hover, focus, click, `show()` or `open` asks it to show, and hiding an open one closes it. It no longer takes an Escape meant for a dialog or menu around its anchor.
+
+- [#377](https://github.com/CruGlobal/cornerstone-design-system/pull/377) [`634df7c`](https://github.com/CruGlobal/cornerstone-design-system/commit/634df7c72bb2ed862b7e7919623ffbb3e65f3f72) Thanks [@rguinee](https://github.com/rguinee)! - A closed `cs-tooltip`'s text now describes its anchor, so the description is there as soon as focus arrives. The closed tooltip stays out of the accessibility tree and the reading order, even when page CSS sets `display` on it.
+
+- [#458](https://github.com/CruGlobal/cornerstone-design-system/pull/458) [`5200a70`](https://github.com/CruGlobal/cornerstone-design-system/commit/5200a709add306f0816ee29e3c2e0eea428a4a47) Thanks [@rguinee](https://github.com/rguinee)! - `cs-color-picker` no longer hides its panel when reopened during the hide animation or by a `cs-hide` listener, or shows it or fires `cs-after-show` once it has been closed again. An open picker removed from the page no longer catches Escape.
+
+- [#391](https://github.com/CruGlobal/cornerstone-design-system/pull/391) [`8da136e`](https://github.com/CruGlobal/cornerstone-design-system/commit/8da136e4233a826b35eeac1259bcb14ed682d9bd) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-page>` no longer gives content in the `navigation-toggle` and `navigation-toggle-icon` slots the navigation wrappers' flex column layout and padding, or `navigation-toggle-icon` content their flex display and surface background.
+
+- [#393](https://github.com/CruGlobal/cornerstone-design-system/pull/393) [`82ee883`](https://github.com/CruGlobal/cornerstone-design-system/commit/82ee883ab790756baca1a6daad989bbc30332e9b) Thanks [@rguinee](https://github.com/rguinee)! - A vertical `<cs-divider>` now fills the height of a flex row whose height comes from its content, such as a `cs-cluster` or `cs-split`, instead of staying one line tall. It no longer has `height: 100%`, so set a `height` on it outside a flex or grid row. See the divider docs for columns and alignment.
+
+- [#394](https://github.com/CruGlobal/cornerstone-design-system/pull/394) [`2528eea`](https://github.com/CruGlobal/cornerstone-design-system/commit/2528eea190e67537f959a1bdec4609490aa571ef) Thanks [@rguinee](https://github.com/rguinee)! - The body of a `<cs-details>` is now `border-box`, and a native `<summary>` under `native.css` stays `border-box` on a page that has its own unlayered `* { box-sizing: inherit }` reset.
+
+- [#395](https://github.com/CruGlobal/cornerstone-design-system/pull/395) [`daa0cc2`](https://github.com/CruGlobal/cornerstone-design-system/commit/daa0cc2a8edb1c283a7523d059bc2ff34b6c6465) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-drawer>` no longer documents a `modal` property. The element never had one, so it is gone from the API reference, the Custom Elements Manifest and the generated JSX, Vue and Svelte types.
+
+- [#403](https://github.com/CruGlobal/cornerstone-design-system/pull/403) [`aa2f579`](https://github.com/CruGlobal/cornerstone-design-system/commit/aa2f579417385b2ab3bb22d239cdf0ba1cec6f97) Thanks [@rguinee](https://github.com/rguinee)! - The Page docs and agent skill now name the real `nav-open` attribute, not `nav-state`, and say to set it only in the mobile view.
+
+- [#406](https://github.com/CruGlobal/cornerstone-design-system/pull/406) [`1c827b0`](https://github.com/CruGlobal/cornerstone-design-system/commit/1c827b064122341d0c6ba16731e0b99366542d23) Thanks [@rguinee](https://github.com/rguinee)! - The default slots of `<cs-include>` and `<cs-markdown>` and the `children` slot of `<cs-tree-item>` are now listed in the docs and the agent skill.
+
+- [#402](https://github.com/CruGlobal/cornerstone-design-system/pull/402) [`58a86fe`](https://github.com/CruGlobal/cornerstone-design-system/commit/58a86fe034faf8ae96c37888b2b77c1cdec1715c) Thanks [@rguinee](https://github.com/rguinee)! - The Reducing FOUCE page, which ships in the agent skill, now imports `preventTurboFouce` from a path the package exports and says what shows a cloaked page with and without `cornerstone.loader.js`.
+
+- [#401](https://github.com/CruGlobal/cornerstone-design-system/pull/401) [`d16a08f`](https://github.com/CruGlobal/cornerstone-design-system/commit/d16a08fb123f9832d755d3172c0383926b5580f3) Thanks [@rguinee](https://github.com/rguinee)! - The Page reference in the agent skill no longer carries a commented-out link to an image that does not exist.
+
+- [#416](https://github.com/CruGlobal/cornerstone-design-system/pull/416) [`72a6603`](https://github.com/CruGlobal/cornerstone-design-system/commit/72a660334810c2197e958147660a80b8f8dfefc7) Thanks [@rguinee](https://github.com/rguinee)! - The design skill README's table is formatted again, so the package's Prettier check passes on `main`. The package's output is unchanged.
+
+- [#405](https://github.com/CruGlobal/cornerstone-design-system/pull/405) [`e47e24a`](https://github.com/CruGlobal/cornerstone-design-system/commit/e47e24a003167a483a325e0cf913f43133a77f3c) Thanks [@rguinee](https://github.com/rguinee)! - The Contributing page gives the docs site's paths as `packages/docs/` instead of `docs-site/`, and three out-of-date maintainer notes are corrected. No package output changes.
+
+- [#399](https://github.com/CruGlobal/cornerstone-design-system/pull/399) [`1bd4c77`](https://github.com/CruGlobal/cornerstone-design-system/commit/1bd4c77087aaa4d4808ad2a7c3c8a0d2bcca1446) Thanks [@rguinee](https://github.com/rguinee)! - Safari now names a `<cs-button>` holding a `<cs-badge>` with a space between the two, "Requests 30" instead of "Requests30".
+
+- [#449](https://github.com/CruGlobal/cornerstone-design-system/pull/449) [`062fdde`](https://github.com/CruGlobal/cornerstone-design-system/commit/062fdde78bd1f9b3ff5c603ef7d35989e8a201ee) Thanks [@rguinee](https://github.com/rguinee)! - `cs-avatar` now renders at the size asked for when `--cs-avatar-size` uses `em` or another unit based on text size, such as `lh`. In the `icon` slot of `cs-dropdown-item` and the `reference` slot of `cs-slider`, `em` follows that slot's own text size.
+
+- [#465](https://github.com/CruGlobal/cornerstone-design-system/pull/465) [`770ff68`](https://github.com/CruGlobal/cornerstone-design-system/commit/770ff6875a619f3e064658e42f5de57dec8f6e27) Thanks [@rguinee](https://github.com/rguinee)! - `cs-avatar` with no `label` is now hidden from assistive technology instead of announced as an unnamed image, though WebKit still exposes its text. An avatar that shows an icon is named by its `label` in every browser.
+
+- [#466](https://github.com/CruGlobal/cornerstone-design-system/pull/466) [`8ee966d`](https://github.com/CruGlobal/cornerstone-design-system/commit/8ee966db795237433fdd6057394bc47f39736738) Thanks [@rguinee](https://github.com/rguinee)! - The Dropdown, Tooltip and Copy Button pages, the `cs-avatar` API text and the `cs-dropdown` trigger warning now say that an avatar which names a control needs a `label`. The Accessibility page, on the docs site only, says the same.
+
+- [#450](https://github.com/CruGlobal/cornerstone-design-system/pull/450) [`210a714`](https://github.com/CruGlobal/cornerstone-design-system/commit/210a714f80de46afb5b14e0dc78e4585e1fbc49f) Thanks [@rguinee](https://github.com/rguinee)! - The `label` on `<cs-button-group>` now names the group in Chromium and Firefox, and the group no longer sets `aria-orientation`.
+
+- [#412](https://github.com/CruGlobal/cornerstone-design-system/pull/412) [`d19200b`](https://github.com/CruGlobal/cornerstone-design-system/commit/d19200b57007e40cefc52675641512437c8f88dd) Thanks [@rguinee](https://github.com/rguinee)! - A disabled `<cs-button>` with an `href` renders no `href`, so a link button inside a disabled `<fieldset>` can no longer be opened with a middle click. It is still exposed as a disabled link.
+
+- [#415](https://github.com/CruGlobal/cornerstone-design-system/pull/415) [`e23d37e`](https://github.com/CruGlobal/cornerstone-design-system/commit/e23d37e94e1f2340e3718c9dd5469f0497ab6896) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-pagination>` with an `href-template` now exposes its current page and disabled controls to assistive technology as links.
+
+- [#455](https://github.com/CruGlobal/cornerstone-design-system/pull/455) [`7c3a224`](https://github.com/CruGlobal/cornerstone-design-system/commit/7c3a224d08deb5f71469826eb920ba8102aaf265) Thanks [@rguinee](https://github.com/rguinee)! - State headings on the Inspiration docs pages now show the text after a colon, such as "Signed out at 10:30". Nothing in the published package changes.
+
+- [#464](https://github.com/CruGlobal/cornerstone-design-system/pull/464) [`57b46d0`](https://github.com/CruGlobal/cornerstone-design-system/commit/57b46d09fbdfdf3a707de7da73ae8fc60c37c039) Thanks [@rguinee](https://github.com/rguinee)! - A submit `cs-button` now stays busy from `turbo:submit-start` to `turbo:submit-end`, so clicking it again in that time does not send the form twice.
+
 ## 0.14.0
 
 ### Added
