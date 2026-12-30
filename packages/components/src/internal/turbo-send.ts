@@ -10,7 +10,7 @@ type TurboSubmitEvent = CustomEvent<{ formSubmission: { submitter?: HTMLElement 
 
 // From the native button that submitted the form, which is all Turbo knows about, back to the button that made it.
 const senders = new WeakMap<HTMLElement, Sender>();
-// The buttons we set `loading` on, each with the submitter of its latest send.
+// The buttons we set `loading` on, or are about to, each with the submitter of its latest send.
 const sending = new Map<Sender, HTMLElement>();
 let isListening = false;
 
@@ -18,10 +18,23 @@ function handleSubmitStart(event: Event) {
   const { submitter } = (event as TurboSubmitEvent).detail.formSubmission;
   const sender = submitter && senders.get(submitter);
 
-  // A button that is already loading, and not because of us, belongs to the app.
-  if (sender && (sending.has(sender) || !sender.loading)) {
+  if (!sender) {
+    return;
+  }
+
+  if (sending.has(sender)) {
     sending.set(sender, submitter);
-    sender.loading = true;
+  } else if (!sender.loading) {
+    sending.set(sender, submitter);
+    // Wait until every listener for this event has run, wherever it sits, so a value the app sets in one is seen as the
+    // app's. This still runs before the next click. The send may already be over, if `fetch` failed at once.
+    queueMicrotask(() => {
+      if (sender.loading) {
+        sending.delete(sender);
+      } else if (sending.has(sender)) {
+        sender.loading = true;
+      }
+    });
   }
 }
 
