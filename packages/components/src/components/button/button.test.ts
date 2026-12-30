@@ -626,7 +626,7 @@ describe('<cs-button>', () => {
         });
 
         // A send that worked. Its reply is still arriving, so the page hasn't changed yet.
-        const repliedForm = async () => {
+        const repliedForm = async (isForPage = true) => {
           const turbo = await turboForm();
           let settle!: { arrive: (html: string) => void; cutOff: () => void };
           const responseHTML = new Promise<string>((resolve, reject) => {
@@ -653,7 +653,9 @@ describe('<cs-button>', () => {
             });
 
           turbo.button.click();
-          await turbo.dispatch('turbo:submit-start');
+          // Turbo sets `mustRedirect` when the reply is a page, not a frame.
+          const formSubmission = { submitter: turbo.submitters[0], mustRedirect: isForPage };
+          await announce('turbo:submit-start', { formSubmission });
           return { ...turbo, ...settle, url: url.href, reply, announce, end };
         };
         type Replied = Awaited<ReturnType<typeof repliedForm>>;
@@ -676,6 +678,86 @@ describe('<cs-button>', () => {
           expect(await looksBusy(button)).to.equal(false);
           button.click();
           expect(submitters.length).to.equal(2);
+        });
+
+        it('should not send again when Turbo starts to show a fast reply before it ends the send', async () => {
+          const { button, submitters, cutOff, reply, url, announce, end } = await repliedForm();
+
+          await announce('turbo:before-fetch-response', { fetchResponse: reply });
+          await announce('turbo:visit', { url });
+          // The visit stops the request, so the rest of the reply can't be read.
+          cutOff();
+          await end();
+          button.click();
+          expect(await looksBusy(button)).to.equal(true);
+          expect(submitters.length).to.equal(1);
+
+          await announce('turbo:load');
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        for (const [name, getReady] of [
+          [
+            'a stream reply',
+            async ({ announce, reply, arrive, end }) => {
+              await announce('turbo:before-fetch-response', { fetchResponse: reply }, true);
+              await end();
+              arrive('<turbo-stream></turbo-stream>');
+            },
+          ],
+          [
+            'a missing frame that the app handles',
+            async ({ announce, reply, arrive, end }) => {
+              await end();
+              arrive('<html></html>');
+              await announce('turbo:frame-missing', { response: reply.response }, true);
+            },
+          ],
+          [
+            'a missing frame that the app handles before the send ends',
+            async ({ announce, reply, arrive, end }) => {
+              await announce('turbo:before-fetch-response', { fetchResponse: reply });
+              await announce('turbo:frame-missing', { response: reply.response }, true);
+              await end();
+              arrive('<html></html>');
+            },
+          ],
+        ] as [string, (replied: Replied) => Promise<void>][]) {
+          it(`should stay busy through a visit that follows ${name}`, async () => {
+            const replied = await repliedForm();
+            await getReady(replied);
+            // Turbo waits 150 ms before a stream refreshes the page.
+            await aTimeout(170);
+            expect(await looksBusy(replied.button)).to.equal(true);
+
+            await replied.announce('turbo:visit', { url: 'x:anywhere' });
+            await aTimeout(200);
+            expect(await looksBusy(replied.button)).to.equal(true);
+
+            await replied.announce('turbo:load');
+            expect(await looksBusy(replied.button)).to.equal(false);
+          });
+
+          it(`should come back soon when no visit follows ${name}`, async () => {
+            const replied = await repliedForm();
+            await getReady(replied);
+            await aTimeout(400);
+
+            expect(await looksBusy(replied.button)).to.equal(false);
+          });
+        }
+
+        it('should come back at once when the reply says the send failed', async () => {
+          const { button, submitters, reply, announce } = await repliedForm();
+
+          // Such as a 422 with the form's errors. This reply never finishes arriving.
+          await announce('turbo:submit-end', {
+            formSubmission: { submitter: submitters[0] },
+            success: false,
+            fetchResponse: reply,
+          });
+
+          expect(await looksBusy(button)).to.equal(false);
         });
 
         // Each way a send that worked can finish without the next page loading.
@@ -715,38 +797,52 @@ describe('<cs-button>', () => {
           });
         }
 
-        it('should come back once the reply arrives when Turbo or the app handles it another way', async () => {
-          const { button, arrive, reply, announce, end } = await repliedForm();
+        for (const [name, seconds, isComplete] of [
+          ['nothing happens after the reply arrives', 10, true],
+          ['the rest of the reply never arrives', 60, false],
+        ] as [string, number, boolean][]) {
+          it(`should come back after ${seconds} seconds when ${name}`, async () => {
+            const { button, submitters, arrive, reply, form } = await repliedForm();
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-          await announce('turbo:before-fetch-response', { fetchResponse: reply }, true);
-          await end();
-          expect(await looksBusy(button)).to.equal(true);
-
-          arrive('<turbo-stream></turbo-stream>');
-          await aTimeout(0);
-          expect(await looksBusy(button)).to.equal(false);
-        });
-
-        it('should come back in the end when nothing happens after the reply arrives', async () => {
-          const { button, arrive, end } = await repliedForm();
-          await end();
-          const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-
-          try {
-            arrive('<html></html>');
-            await button.updateComplete;
-            await clock.tickAsync(9_999);
-            expect(await looksBusy(button)).to.equal(true);
-            await clock.tickAsync(1);
-            expect(await looksBusy(button)).to.equal(false);
-          } finally {
-            clock.restore();
-          }
-        });
+            try {
+              form.dispatchEvent(
+                new CustomEvent('turbo:submit-end', {
+                  bubbles: true,
+                  detail: { formSubmission: { submitter: submitters[0] }, success: true, fetchResponse: reply },
+                }),
+              );
+              if (isComplete) {
+                arrive('<html></html>');
+              }
+              await clock.tickAsync(seconds * 1000 - 1);
+              expect(await looksBusy(button)).to.equal(true);
+              await clock.tickAsync(1);
+              expect(await looksBusy(button)).to.equal(false);
+            } finally {
+              clock.restore();
+            }
+          });
+        }
 
         // Events that look like the end of the send but are not.
         for (const [name, happen] of [
           ['another page loads first', ({ announce }) => announce('turbo:load')],
+          [
+            'another visit to the same address loads before the reply arrives',
+            async ({ announce, url }) => {
+              await announce('turbo:visit', { url });
+              await announce('turbo:load');
+            },
+          ],
+          [
+            'a form in a frame starts sending during the visit',
+            async ({ announce, url, arrive }) => {
+              arrive('<html></html>');
+              await announce('turbo:visit', { url });
+              await announce('turbo:submit-start', { formSubmission: { mustRedirect: false } });
+            },
+          ],
           ['another frame renders', ({ announce }) => announce('turbo:frame-render', { fetchResponse: {} })],
           [
             'the app takes over a reply without the frame',
@@ -758,7 +854,8 @@ describe('<cs-button>', () => {
           ],
           [
             'the browser is about to load the page itself',
-            async ({ announce, url }) => {
+            async ({ announce, url, arrive }) => {
+              arrive('<html></html>');
               await announce('turbo:visit', { url });
               await announce('turbo:reload');
               await announce('turbo:load');
@@ -775,36 +872,76 @@ describe('<cs-button>', () => {
           });
         }
 
-        it('should not send a form that another button is sending', async () => {
+        it('should stay busy when a page loads from the address of a reply for a frame', async () => {
+          const { button, arrive, url, announce, end } = await repliedForm(false);
+          await end();
+          arrive('<html></html>');
+          await announce('turbo:visit', { url });
+          await announce('turbo:load');
+
+          expect(await looksBusy(button)).to.equal(true);
+        });
+
+        it('should stay busy during a send when a Turbo event has no address', async () => {
+          const { button, announce } = await repliedForm();
+          await announce('turbo:before-visit', {}, true);
+
+          expect(await looksBusy(button)).to.equal(true);
+        });
+
+        it('should block the other submit buttons for a form that is being sent', async () => {
           const container = await fixture<HTMLDivElement>(html`
             <div>
-              <form id="two-buttons">
+              <form id="many-buttons">
+                <input value="first" />
                 <cs-button type="submit">Save</cs-button>
-                <cs-button type="submit">Save and close</cs-button>
+                <cs-button type="submit" formaction="/draft">Save a draft</cs-button>
+                <cs-button type="reset">Reset</cs-button>
+                <cs-button type="submit" formmethod="dialog">Close</cs-button>
               </form>
-              <cs-button type="submit" form="two-buttons">Save from outside</cs-button>
+              <cs-button type="submit" form="many-buttons">Save from outside</cs-button>
               <form>
                 <cs-button type="submit">Other form</cs-button>
               </form>
             </div>
           `);
           const [form, otherForm] = container.querySelectorAll('form');
-          const [button, second, outside, other] = container.querySelectorAll<CsButton>('cs-button');
+          const input = container.querySelector('input')!;
+          const [button, draft, reset, close, outside, other] = container.querySelectorAll<CsButton>('cs-button');
           const { submitters, dispatch } = fakeTurbo(form);
           const { submitters: otherSubmitters } = fakeTurbo(otherForm);
+          const blocked = async () => {
+            await Promise.all([button, draft, reset, close, outside, other].map((el) => el.updateComplete));
+            return [button, draft, reset, close, outside, other].filter(
+              (el) => el.button.getAttribute('aria-disabled') === 'true',
+            );
+          };
+          expect(await blocked()).to.deep.equal([]);
 
           button.click();
           await dispatch('turbo:submit-start');
-          second.click();
+          expect(await blocked()).to.deep.equal([draft, outside]);
+          expect(await looksBusy(draft)).to.equal(false);
+          expect(draft.hasAttribute('aria-disabled')).to.equal(false);
+          await waitUntil(() => getComputedStyle(draft.button).opacity === '0.5', 'It should look disabled');
+          draft.focus();
+          expect(document.activeElement).to.equal(draft);
+
+          draft.click();
           outside.click();
-          other.click();
           expect(submitters.length).to.equal(1);
+          input.value = 'changed';
+          reset.click();
+          expect(input.value).to.equal('first');
+          close.click();
+          expect(submitters.length).to.equal(2);
+          other.click();
           expect(otherSubmitters.length).to.equal(1);
-          expect(await looksBusy(second)).to.equal(false);
 
           await dispatch('turbo:submit-end');
-          second.click();
-          expect(submitters.length).to.equal(2);
+          expect(await blocked()).to.deep.equal([]);
+          draft.click();
+          expect(submitters.length).to.equal(3);
         });
 
         it('should come back when the form is removed during the send', async () => {

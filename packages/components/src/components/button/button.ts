@@ -14,7 +14,7 @@ import {
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
-import { followTurboSend, isFormSending } from '../../internal/turbo-send.js';
+import { followTurboSend, isFormSending, sendWatchers } from '../../internal/turbo-send.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
 import { watch } from '../../internal/watch.js';
 import sizeStyles from '../../styles/component/size.styles.js';
@@ -125,8 +125,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   @property({ type: Boolean }) disabled = false;
 
   /**
-   * Draws the button in a loading state and stops clicks. While Turbo sends its form and shows the reply, a
-   * `type="submit"` button does the same on its own, and this property doesn't change.
+   * Draws the button in a loading state and stops clicks. When a click on a `type="submit"` button makes Turbo send its
+   * form, that button does the same on its own until the page shows the reply, with a time limit. This property doesn't
+   * change then.
    */
   @property({ type: Boolean, reflect: true }) loading = false;
 
@@ -195,6 +196,16 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     super.willUpdate(changedProperties);
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    sendWatchers.add(this.handleSendChange);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    sendWatchers.delete(this.handleSendChange);
+  }
+
   firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
     const staleLink = this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled;
@@ -231,8 +242,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   }
 
   private handleClick(event: PointerEvent) {
-    // Prevent disabled and loading buttons from being clicked
-    if (this.disabled || this.isBusy()) {
+    // Prevent disabled, loading and blocked buttons from being clicked
+    if (this.disabled || this.isBusy() || this.isBlocked()) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -246,13 +257,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     const form = this.getForm();
 
     if (!form) {
-      return;
-    }
-
-    // Another button is sending this form. This one doesn't look busy, but a click on it would send the form again.
-    if (this.type === 'submit' && isFormSending(form)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
       return;
     }
 
@@ -343,6 +347,23 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     return this.loading || this.isSending;
   }
 
+  // Another button is sending this form, and a click on this one would send it again. One that only closes a dialog is
+  // free to work.
+  private isBlocked() {
+    if (isServer || this.type !== 'submit' || this.isSending) {
+      return false;
+    }
+    const form = this.getForm();
+    const method = this.getAttribute('formmethod') ?? form?.getAttribute('method');
+    return form !== null && method?.toLowerCase() !== 'dialog' && isFormSending(form);
+  }
+
+  private handleSendChange = () => {
+    if (this.type === 'submit') {
+      this.requestUpdate();
+    }
+  };
+
   private isButton() {
     return this.href ? false : true;
   }
@@ -409,7 +430,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     this.ariaContract.setState(state, value);
   }
 
-  /** Simulates a click on the button. */
+  /**
+   * Simulates a click on the button. Like a real click, it does nothing while the button is disabled, loading, or waiting
+   * for Turbo to send its form. To send again right away, as autosave does, call `requestSubmit()` on the form instead.
+   */
   click() {
     this.button.click();
   }
@@ -432,6 +456,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // Inside a disabled fieldset the link still takes the pointer, so an href would open from a middle click.
     const isDisabledLink = isLink && isDisabled;
     const isEnabledLink = isLink && !isDisabled;
+    const isBlocked = !isLink && this.isBlocked();
     // Firefox reads `rel` after the click, so dropping it from a link disabled right after one would lose `noreferrer`.
     const tag = isLink ? literal`a` : literal`button`;
     return html`
@@ -440,7 +465,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         class=${classMap({
           button: true,
           caret: this.withCaret,
-          disabled: isDisabled,
+          disabled: isDisabled || isBlocked,
+          blocked: isBlocked,
           loading: this.isBusy(),
           rtl: this.localize.dir() === 'rtl',
           'is-icon-button': this.isIconButton,
@@ -455,7 +481,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         download=${ifDefined(isEnabledLink ? this.download : undefined)}
         rel=${ifDefined(isLink && this.rel ? this.rel : undefined)}
         role=${ifDefined(isLink ? (isDisabledLink ? 'link' : undefined) : 'button')}
-        aria-disabled=${ifDefined(isDisabledLink ? 'true' : undefined)}
+        aria-disabled=${ifDefined(isDisabledLink || isBlocked ? 'true' : undefined)}
         aria-busy=${this.isBusy() ? 'true' : 'false'}
         aria-pressed=${ifDefined(pressed)}
         tabindex=${isDisabled ? '-1' : '0'}

@@ -241,6 +241,12 @@ export default css`
     }
   }
 
+  /* Another button is sending the form. It keeps focus and pointer events, so it is not the disabled state above. */
+  .button.blocked {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   /* Keep it last so Safari doesn't stop parsing this block */
   .button::-moz-focus-inner {
     border: 0;
