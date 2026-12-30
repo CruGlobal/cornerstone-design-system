@@ -40,6 +40,35 @@ import '@cruglobal/cornerstone-components/components/input/input.js';
 
 ## Enable Server Rendering
 
+To render components in Node with our `renderString` function, install Lit's SSR package. Cornerstone doesn't install it for you, because only apps that render on the server need it.
+
+```bash
+npm install @lit-labs/ssr
+```
+
+Without it, Node stops with `Cannot find package '@lit-labs/ssr'`. The package for hydration, `@lit-labs/ssr-client`, still comes with Cornerstone.
+
+Then import each component you use and pass your HTML to `renderString`. A component you don't import is left as a plain tag, with no error.
+
+```js
+import '@cruglobal/cornerstone-components/components/button/button.js';
+import { renderString } from '@cruglobal/cornerstone-components/ssr/render-string.js';
+
+const html = renderString('<cs-button appearance="filled">Save</cs-button>');
+```
+
+If the install stops with `ERESOLVE`, check which `@types/node` your app lists. `@lit-labs/ssr` 4.1.0 only accepts versions below 25. That limit is on the types, not on Node itself. To keep a newer version, add this to the `package.json` that lists `@types/node`, then install again:
+
+```json
+"overrides": {
+  "@lit-labs/ssr": {
+    "@types/node": "$@types/node"
+  }
+}
+```
+
+We tested this override with npm only, not Yarn or pnpm.
+
 How to implement SSR on the backend is largely dependent on what stack you're using. For docs on how to hook up your backend, refer to [this document from Lit](https://lit.dev/docs/ssr/server-usage/).
 
 For example, here's what the [11ty](https://www.11ty.dev/) integration looks like using [Lit's 11ty plugin](https://www.npmjs.com/package/@lit-labs/eleventy-plugin-lit).

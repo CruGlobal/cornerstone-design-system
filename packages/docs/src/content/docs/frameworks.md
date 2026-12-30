@@ -122,8 +122,8 @@ Every one of these is a cost, and every one was accepted for something.
   extend it.
 - **Nothing in layer 3 exists yet.** A React codebase gets a wrapper around a custom element rather than an
   idiomatic React component, and nobody has committed to building the JSX one.
-- **Server rendering is experimental.** [SSR](/ssr) reduces layout shift, but Lit's SSR package is itself
-  experimental and progressive enhancement is explicitly not a goal.
+- **Server rendering is experimental.** [SSR](/ssr) reduces layout shift, but Lit's SSR package is a separate
+  install and itself experimental, and progressive enhancement is explicitly not a goal.
 - **The ecosystem is smaller.** No third-party components built on top, and no library of existing answers
   when something goes wrong.
 
