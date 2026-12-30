@@ -1,7 +1,10 @@
+import { ssrNonHydratedFixture } from '@lit-labs/testing/fixtures.js';
 import { aTimeout, expect, nextFrame, waitUntil } from '@open-wc/testing';
 import { a11ySnapshot, findAccessibilityNode } from '@web/test-runner-commands';
 import { html } from 'lit';
-import { fixtures } from '../../internal/test/fixture.js';
+import { fixtures, serverModulesFor } from '../../internal/test/fixture.js';
+import { formControlHeight } from '../../internal/test/form-control-height.js';
+import type CsButton from '../button/button.js';
 import type CsPage from './page.js';
 
 interface AccessibilityNode {
@@ -33,6 +36,37 @@ async function settle() {
 }
 
 describe('<cs-page>', () => {
+  // Not in the fixtures loop: it looks at the server's markup before it hydrates.
+  it('should draw the default menu button at its final size before hydration', async () => {
+    const template = html`
+      <cs-page defer-hydration mobile-breakpoint="5000">
+        <nav slot="navigation"><a href="#one">One</a></nav>
+      </cs-page>
+    `;
+    const el = await ssrNonHydratedFixture<CsPage>(template, {
+      base: import.meta.url,
+      modules: serverModulesFor(template),
+    });
+    const toggle = el.shadowRoot!.querySelector<CsButton>('cs-button[part~="navigation-toggle"]')!;
+    const button = toggle.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+    const sizeOf = () => {
+      const { width, height } = button.getBoundingClientRect();
+      return { width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10 };
+    };
+
+    const updatedBefore = toggle.hasUpdated;
+    const before = sizeOf();
+    const height = Math.round(formControlHeight(button) * 10) / 10;
+
+    // Hydrate before asserting: removing a page that never hydrated throws, which would hide the real failure.
+    el.removeAttribute('defer-hydration');
+    await waitUntil(() => el.view === 'mobile' && toggle.matches(':state(icon-button)'));
+    await toggle.updateComplete;
+    expect(updatedBefore).to.equal(false);
+    expect(before).to.deep.equal({ width: height, height });
+    expect(sizeOf()).to.deep.equal(before);
+  });
+
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
       describe('accessibility', () => {

@@ -1281,6 +1281,92 @@ describe('<cs-button>', () => {
       });
     }
 
+    // A wrapper component passes its icon through a slot of its own, as cs-page does for its menu button.
+    describe('with a slot forwarded into the label', () => {
+      /**
+       * Moves a server-rendered button into a wrapper's shadow root, with `inSlot` of its nodes held by a slot there.
+       * The server can't render a slot outside a component, so the slot is added here. `slotted` then fills it.
+       */
+      async function renderInWrapper(template: TemplateResult, inSlot: 'all' | 'none', slotted?: Node) {
+        const el = await serverRender(template);
+        const slot = document.createElement('slot');
+        if (inSlot === 'all') {
+          slot.append(...el.childNodes);
+        }
+        el.append(slot);
+        const wrapper = document.createElement('div');
+        el.replaceWith(wrapper);
+        wrapper.attachShadow({ mode: 'open' }).append(el);
+        if (slotted) {
+          wrapper.append(slotted);
+        }
+        expect(el.hasUpdated).to.equal(false);
+        return el;
+      }
+
+      const iconButton = html`<cs-button defer-hydration
+        ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+      ></cs-button>`;
+
+      function newIcon() {
+        const icon = document.createElement('cs-icon');
+        icon.library = 'system';
+        icon.name = 'settings';
+        icon.label = 'Settings';
+        return icon;
+      }
+
+      for (const { title, slotted } of [
+        { title: "the slot's own icon", slotted: undefined },
+        { title: 'an icon in place of it', slotted: newIcon },
+      ]) {
+        it(`should already be its final square with ${title}`, async () => {
+          const el = await renderInWrapper(iconButton, 'all', slotted?.());
+          const height = Math.round(formControlHeight(partOf(el, 'button')) * 10) / 10;
+          const before = sizeOf(el);
+          expect(before).to.deep.equal({ width: height, height });
+
+          await hydrate(el);
+          await waitUntil(() => el.matches(':state(icon-button)'));
+          expect(sizeOf(el)).to.deep.equal(before);
+        });
+      }
+
+      it("should already be its final size when the slot's own content is an icon and an element", async () => {
+        const el = await renderInWrapper(
+          html`<cs-button defer-hydration
+            ><cs-icon library="system" name="settings" label="Settings"></cs-icon><span>Settings</span></cs-button
+          >`,
+          'all',
+        );
+        const before = sizeOf(el);
+        expect(before.width).to.be.above(before.height + 1);
+
+        await hydrate(el);
+        expect(sizeOf(el)).to.deep.equal(before);
+      });
+
+      it('should already be its final size when an icon sits beside a slot that holds text', async () => {
+        const el = await renderInWrapper(iconButton, 'none', new Text('Settings'));
+        const before = sizeOf(el);
+        expect(before.width).to.be.above(before.height + 1);
+
+        await hydrate(el);
+        expect(sizeOf(el)).to.deep.equal(before);
+      });
+
+      // CSS can't see what fills the slot, only the icon it falls back to.
+      it("should hold text that replaces the slot's own icon, then grow to its padded size", async () => {
+        const el = await renderInWrapper(iconButton, 'all', new Text('Settings and more'));
+        const { width } = sizeOf(el);
+        expect(partOf(el, 'button').scrollWidth).to.be.at.most(Math.ceil(width));
+
+        await hydrate(el);
+        expect(el.matches(':state(icon-button)')).to.equal(false);
+        expect(sizeOf(el).width).to.be.above(width + 1);
+      });
+    });
+
     // CSS can't see text, so this one is drawn as an icon button until it hydrates.
     it('should hold a labelled icon and text without spilling, then grow to its padded size', async () => {
       const el = await serverRender(

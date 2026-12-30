@@ -21,7 +21,7 @@ import { LocalizeController } from '../../utilities/localize.js';
 import '../icon/icon.js';
 import type CsIcon from '../icon/icon.js';
 import '../spinner/spinner.js';
-import styles, { GRAPHICS } from './button.styles.js';
+import styles, { GRAPHICS, IGNORED } from './button.styles.js';
 
 /**
  * @summary Buttons represent actions the user can take, such as submitting a form, opening a dialog, or navigating to
@@ -254,7 +254,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
             const iconLabel = (element as CsIcon).label;
             hasIconLabel = typeof iconLabel === 'string' && iconLabel.length > 0;
           }
-        } else {
+        } else if (!IGNORED.includes(element.localName)) {
           // Any other element type means it's not an icon button
           hasOtherElements = true;
         }

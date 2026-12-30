@@ -3,14 +3,28 @@ import { css, unsafeCSS } from 'lit';
 /** The elements that make an icon button when they are all the label holds. */
 export const GRAPHICS = ['cs-icon'];
 
-const graphics = unsafeCSS(GRAPHICS.join(', '));
+/** The elements that don't count as part of the label, so an icon button can hold them too. There are none yet. */
+export const IGNORED: string[] = [];
+
+// These are plain strings because Prettier breaks a bare selector in a css template.
+const labelledGraphic = `:is(${GRAPHICS.join(', ')})[label]:not([label=''], [slot])`;
+const allowedInLabel = [...GRAPHICS, ...IGNORED, '[slot]'].join(', ');
 
 /*
  * The server can't see a button's children, so until the button hydrates and reads its label, CSS picks out the icon
- * buttons. It uses the same rule as handleLabelSlotChange(), except that CSS can't see text. A graphic's label stands in
- * for that: an icon button needs one, and a graphic beside text rarely has one.
+ * buttons. It uses the same rule and lists as handleLabelSlotChange(), except that CSS can't see text. A graphic's label
+ * stands in for that: an icon button needs one, and a graphic beside text rarely has one.
  */
-const looksLikeIconButton = css`:has(> :is(${graphics})[label]:not([label=''], [slot])):not(:has(> :not(${graphics}, [slot])))`;
+const holdsOnlyGraphics = unsafeCSS(`:has(> ${labelledGraphic}):not(:has(> :not(${allowedInLabel})))`);
+
+/*
+ * The same, for a component that passes the icon through a slot of its own, as cs-page does for its menu button. CSS
+ * can't see what fills that slot, so its fallback content stands in. Firefox drops a :host(:has()) that looks more than
+ * one step down, as in `> slot > cs-icon`, so this asks that every slot is an only child and holds only graphics.
+ */
+const forwardsOnlyGraphics = unsafeCSS(
+  `:has(> slot:not([slot])):has(${labelledGraphic}):not(:has(slot:not(:only-child))):not(:has(:not(slot, ${allowedInLabel})))`,
+);
 
 /* The width is a minimum, so a labelled graphic beside text loses its side padding for a moment but never spills out. */
 const unreadIconButton = css`
@@ -466,12 +480,13 @@ export default css`
 
   /* Icon buttons before they hydrate. Chrome only takes the nested form, and Firefox and Safari only the other. */
   :host {
-    &${looksLikeIconButton} {
+    &${holdsOnlyGraphics}, &${forwardsOnlyGraphics} {
       ${unreadIconButton}
     }
   }
 
-  :host(${looksLikeIconButton}) {
+  :host(${holdsOnlyGraphics}),
+  :host(${forwardsOnlyGraphics}) {
     ${unreadIconButton}
   }
 `;
