@@ -13,6 +13,7 @@ import { animateWithClass } from '../../internal/animate.js';
 import { type AriaContract, ariaContractOf } from '../../internal/aria-contract.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { describeElement } from '../../internal/describe-element.js';
 import { isTopDismissible, registerDismissible, unregisterDismissible } from '../../internal/dismissible-stack.js';
 import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { uniqueId } from '../../internal/math.js';
@@ -852,9 +853,7 @@ export default class CsDropdown extends CornerstoneElement {
     console.warn(
       `The trigger of a <cs-dropdown> must be a <cs-button> or a <button>, not a <${localName}>, or keyboard users ` +
         `may not be able to open it. Use a <cs-button slot="trigger"> as the trigger, and put only non-interactive ` +
-        `content inside it, such as text, or an icon or an avatar with a label.`,
-      trigger,
-      this,
+        `content inside it, such as text, or an icon or an avatar with a label. Found on: ${describeElement(trigger)}`,
     );
   }
 
