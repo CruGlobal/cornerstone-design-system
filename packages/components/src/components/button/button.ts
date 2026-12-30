@@ -25,6 +25,15 @@ import type CsIcon from '../icon/icon.js';
 import '../spinner/spinner.js';
 import styles from './button.styles.js';
 
+const hiddenStyles = {
+  position: 'absolute',
+  width: '0',
+  height: '0',
+  'clip-path': 'inset(50%)',
+  overflow: 'hidden',
+  'white-space': 'nowrap',
+};
+
 /**
  * @summary Buttons represent actions the user can take, such as submitting a form, opening a dialog, or navigating to
  *  another page.
@@ -79,6 +88,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   private readonly ariaContract = new AriaContractController(this, () => this.button);
   // A second click can start a send before the first one ends, so busy lasts until all of them have ended.
   private readonly sends = new Set<HTMLElement>();
+  private acceptedClick?: Event;
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
   @query('slot:not([name])') labelSlot: HTMLSlotElement;
@@ -125,8 +135,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   @property({ type: Boolean }) disabled = false;
 
   /**
-   * Draws the button in a loading state, and clicking it does nothing. When a click on a `type="submit"` button makes Turbo send its
-   * form, that button does the same on its own until the send ends, and this property doesn't change.
+   * Draws the button in a loading state, and clicking it does nothing, though a middle click still opens a link button.
+   * When a click on a `type="submit"` button makes Turbo send its form, that button does the same on its own until the
+   * send ends, and this property doesn't change.
    */
   @property({ type: Boolean, reflect: true }) loading = false;
 
@@ -136,6 +147,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   /**
    * The type of button. Note that the default value is `button` instead of `submit`, which is opposite of how native
    * `<button>` elements behave. When the type is `submit`, the button will submit the surrounding form.
+   * As with a native button, `event.preventDefault()` in a `click` listener stops the submit or reset, and disabling the
+   * button there does too. This attribute is ignored when `href` is present.
    */
   @property() type: 'button' | 'submit' | 'reset' = 'button';
 
@@ -176,12 +189,15 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   /** Used to override the form owner's `action` attribute. */
   @property({ attribute: 'formaction' }) formAction: string;
 
-  /** Used to override the form owner's `enctype` attribute.  */
+  /** Used to override the form owner's `enctype` attribute. */
   @property({ attribute: 'formenctype' })
   formEnctype: 'application/x-www-form-urlencoded' | 'multipart/form-data' | 'text/plain';
 
-  /** Used to override the form owner's `method` attribute.  */
-  @property({ attribute: 'formmethod' }) formMethod: 'post' | 'get';
+  /**
+   * Used to override the form owner's `method` attribute. `dialog` closes the native `<dialog>` around the form and sends
+   * nothing.
+   */
+  @property({ attribute: 'formmethod' }) formMethod: 'post' | 'get' | 'dialog';
 
   /** Used to override the form owner's `novalidate` attribute. */
   @property({ attribute: 'formnovalidate', type: Boolean }) formNoValidate: boolean;
@@ -204,24 +220,38 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
   }
 
+  // The form is sent with a native button beside this one, so `event.submitter`, its data and Turbo see a real button.
   private constructLightDOMButton() {
     const button = document.createElement('button');
 
     for (const attribute of this.attributes) {
-      if (attribute.name === 'style') {
-        // Skip style attributes as they *shouldn't* be necessary
+      // Inline handlers belong to this button, not to its stand-in.
+      if (attribute.name === 'style' || attribute.name.startsWith('on')) {
         continue;
       }
       button.setAttribute(attribute.name, attribute.value);
     }
 
-    button.type = this.type;
-    button.style.position = 'absolute !important';
-    button.style.width = '0 !important';
-    button.style.height = '0 !important';
-    button.style.clipPath = 'inset(50%) !important';
-    button.style.overflow = 'hidden !important';
-    button.style.whiteSpace = 'nowrap !important';
+    // The properties, because React sets those and not the attributes. Setting an attribute sets its property too.
+    const overrides = {
+      formaction: this.formAction,
+      formenctype: this.formEnctype,
+      formmethod: this.formMethod,
+      formtarget: this.formTarget,
+    };
+    for (const [name, value] of Object.entries(overrides)) {
+      if (value === undefined || value === null) {
+        button.removeAttribute(name);
+      } else {
+        button.setAttribute(name, value);
+      }
+    }
+    button.formNoValidate = Boolean(this.formNoValidate);
+
+    button.type = 'submit';
+    for (const [name, value] of Object.entries(hiddenStyles)) {
+      button.style.setProperty(name, value, 'important');
+    }
     if (this.name) {
       button.name = this.name;
     }
@@ -238,17 +268,36 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       return;
     }
 
-    // Only create a light dom button for submit / reset buttons.
-    if (this.type !== 'submit' && this.type !== 'reset') {
+    this.acceptedClick = event;
+  }
+
+  // The browser submits or resets the inner form once a click has reached every listener and none canceled it, which is
+  // when a native button would act on the real form.
+  private handleInnerFormAction(event: Event) {
+    event.preventDefault();
+
+    // A listener may set `loading` during a click that should still send. But when one above the button stops a click
+    // on a busy button, handleClick() never sees it, so only a click it accepted counts.
+    const isAccepted = this.acceptedClick?.defaultPrevented === false;
+    this.acceptedClick = undefined;
+    if (this.disabled || (this.isBusy() && !isAccepted)) {
       return;
     }
 
     const form = this.getForm();
-
     if (!form) {
       return;
     }
 
+    // From the prototype, because a field named "reset" hides the form's own method.
+    if (event.type === 'reset') {
+      HTMLFormElement.prototype.reset.call(form);
+    } else {
+      this.submit();
+    }
+  }
+
+  private submit() {
     const lightDOMButton = this.constructLightDOMButton();
     followTurboSend(lightDOMButton, (isSending) => {
       if (isSending) {
@@ -259,9 +308,12 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       this.isSending = this.sends.size > 0;
     });
 
-    // form.append(lightDOMButton);
-    this.parentElement?.append(lightDOMButton);
-    lightDOMButton.click();
+    // Not `parentElement`, which is null right under a shadow root.
+    this.parentNode?.append(lightDOMButton);
+    if (lightDOMButton.form) {
+      // Not click(), which every click listener above this button would hear a second time.
+      HTMLFormElement.prototype.requestSubmit.call(lightDOMButton.form, lightDOMButton);
+    }
     lightDOMButton.remove();
   }
 
@@ -333,8 +385,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   }
 
   private isBusy() {
-    // Only while it is still a submit button: a morph can turn this element into another button during the send.
-    return this.loading || (this.isSending && this.type === 'submit');
+    // Only while it is still a submit button: a morph can turn this element into another button or a link mid-send.
+    return this.loading || (this.isSending && this.type === 'submit' && !this.isLink());
   }
 
   private isButton() {
@@ -372,7 +424,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     this.customStates.set('link', this.isLink());
   }
 
-  @watch(['loading', 'isSending', 'type'], { waitUntilFirstUpdate: true })
+  @watch(['loading', 'isSending', 'type', 'href'])
   handleLoadingChange() {
     this.customStates.set('loading', this.isBusy());
   }
@@ -441,6 +493,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         })}
         ?disabled=${ifDefined(isLink ? undefined : this.disabled)}
         type=${ifDefined(isLink ? undefined : this.type)}
+        form=${ifDefined(isLink ? undefined : 'form')}
         title=${this.title /* An empty title prevents browser validation tooltips from appearing on hover */}
         name=${ifDefined(isLink ? undefined : this.name)}
         value=${ifDefined(isLink ? undefined : this.value)}
@@ -466,6 +519,20 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         }
         ${this.isBusy() ? html`<cs-spinner part="spinner"></cs-spinner>` : ''}
       </${tag}>
+      ${
+        // Turns the inner button's own submit or reset into a call to handleInnerFormAction(). "dialog" sends nothing if
+        // someone clicks before this script runs.
+        isLink
+          ? ''
+          : html`<form
+              id="form"
+              method="dialog"
+              hidden
+              novalidate
+              @submit=${this.handleInnerFormAction}
+              @reset=${this.handleInnerFormAction}
+            ></form>`
+      }
     `;
   }
 }
