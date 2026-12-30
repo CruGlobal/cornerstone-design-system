@@ -900,6 +900,83 @@ describe('<cs-button>', () => {
             });
           }
 
+          describe('when its type changes', () => {
+            // Records the submits and resets that reach the form.
+            const typeForm = async (type: CsButton['type']) => {
+              const { form, button } = await actionForm('submit');
+              button.type = type;
+              await button.updateComplete;
+              const actions: string[] = [];
+              form.addEventListener('submit', () => actions.push('submit'));
+              form.addEventListener('reset', () => actions.push('reset'));
+              return { button, actions };
+            };
+            const types = ['button', 'submit', 'reset'] as const;
+            const pairs = types.flatMap((from) => types.filter((to) => to !== from).map((to) => [from, to] as const));
+
+            for (const [from, to] of pairs) {
+              const expected = to === 'button' ? [] : [to];
+
+              it(`should act as "${to}" when set from "${from}" right before click()`, async () => {
+                const { button, actions } = await typeForm(from);
+
+                button.type = to;
+                button.click();
+
+                expect(actions).to.deep.equal(expected);
+              });
+
+              it(`should act as "${to}" when a click listener sets it from "${from}"`, async () => {
+                const { button, actions } = await typeForm(from);
+                button.addEventListener('click', () => (button.type = to));
+                const clicks = {
+                  'click()': () => button.click(),
+                  mouse: () => clickOnElement(button),
+                  Enter: () => sendKeys({ press: 'Enter' }),
+                  Space: () => sendKeys({ press: 'Space' }),
+                };
+
+                for (const [name, click] of Object.entries(clicks)) {
+                  actions.length = 0;
+                  button.type = from;
+                  await button.updateComplete;
+                  button.focus();
+                  await click();
+                  expect(actions, name).to.deep.equal(expected);
+                }
+              });
+            }
+
+            it('should send nothing when a click listener makes it a link', async () => {
+              const { button, actions } = await typeForm('submit');
+              button.addEventListener('click', () => (button.href = '#'));
+
+              button.click();
+
+              expect(actions).to.deep.equal([]);
+            });
+          });
+
+          it('should send nothing when a click listener disables it a moment later, as a framework does', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            button.addEventListener('click', () => void Promise.resolve().then(() => (button.disabled = true)));
+
+            await clickOnElement(button);
+
+            expect(handleAction.callCount).to.equal(0);
+          });
+
+          it('should still submit when a click listener sets loading a moment later', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            button.addEventListener('click', () => void Promise.resolve().then(() => (button.loading = true)));
+
+            await clickOnElement(button);
+            expect(handleAction.callCount).to.equal(1);
+
+            await clickOnElement(button);
+            expect(handleAction.callCount).to.equal(1);
+          });
+
           it('should put the fields back when a reset button is clicked, even with a field named reset', async () => {
             const form = await fixture<HTMLFormElement>(html`
               <form>
@@ -1797,7 +1874,6 @@ describe('<cs-button>', () => {
     expect(el.getAttribute('pressed')).to.equal(null);
   });
 
-  // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
   // Not in the fixtures loop: the click has to land after the server render and before it hydrates.
   it('should send nothing when a server rendered submit button is clicked before hydration', async () => {
     const template = html` <form action="/sent"><cs-button defer-hydration type="submit">Save</cs-button></form> `;
@@ -1818,6 +1894,29 @@ describe('<cs-button>', () => {
     expect(handleSubmit.callCount).to.equal(0);
   });
 
+  // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
+  it('should use a type set between the server render and hydration', async () => {
+    const template = html` <form action="/sent"><cs-button defer-hydration type="button">Save</cs-button></form> `;
+    const form = await ssrNonHydratedFixture<HTMLFormElement>(template, {
+      base: import.meta.url,
+      modules: serverModulesFor(template),
+    });
+    const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+    form.addEventListener('submit', handleSubmit);
+    const button = form.querySelector<CsButton>('cs-button')!;
+    expect(button.hasUpdated).to.equal(false);
+
+    await customElements.whenDefined('cs-button');
+    button.type = 'submit';
+    button.removeAttribute('defer-hydration');
+    await waitUntil(() => button.hasUpdated);
+    await button.updateComplete;
+    button.click();
+
+    expect(handleSubmit.callCount).to.equal(1);
+  });
+
+  // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
   describe('when pressed changes between the server render and hydration', () => {
     for (const [server, client] of [
       [undefined, 'true'],

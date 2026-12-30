@@ -341,7 +341,7 @@ A form sent without Turbo gives no sign of when the send ends, so set `loading` 
 
 Set `type="submit"` to send the surrounding form, or `type="reset"` to put its fields back. To reach a form somewhere else on the page, set `form` to its `id`.
 
-Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. `event.stopPropagation()` doesn't stop it. Disabling the button in its own `click` listener does stop it, so set `loading` there instead.
+Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. `event.stopPropagation()` doesn't stop it. Disabling the button in its own `click` listener does stop it. App state that disables it there, such as `setSaving(true)` with `disabled={saving}` in React, can stop it too. Use `loading` for that instead.
 
 ```html {.example}
 <form class="cs-cluster cs-gap-2xs submit-example">

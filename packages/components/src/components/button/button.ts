@@ -211,12 +211,34 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     super.willUpdate(changedProperties);
   }
 
+  requestUpdate(...args: Parameters<CornerstoneFormAssociatedElement['requestUpdate']>) {
+    super.requestUpdate(...args);
+    // Lit calls this as soon as a property is set.
+    if (args[0] === 'type' && this.hasUpdated) {
+      this.syncInnerType();
+    }
+  }
+
   firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
+    this.syncInnerType();
     const staleLink = this.isLink() && this.button.hasAttribute('aria-disabled') !== this.disabled;
     const stalePressed = this.button.getAttribute('aria-pressed') !== (this.pressedState() ?? null);
     if (staleLink || stalePressed) {
       this.requestUpdate();
+    }
+  }
+
+  // The browser acts on the inner button's type at the end of the click, so it can't wait for the next render: a script or
+  // a click listener may have just changed it. Hydration doesn't correct the server's type either.
+  private syncInnerType() {
+    if (this.button.localName !== 'button') {
+      return;
+    }
+    if (this.type) {
+      this.button.setAttribute('type', this.type);
+    } else {
+      this.button.removeAttribute('type');
     }
   }
 
@@ -280,7 +302,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // on a busy button, handleClick() never sees it, so only a click it accepted counts.
     const isAccepted = this.acceptedClick?.defaultPrevented === false;
     this.acceptedClick = undefined;
-    if (this.disabled || (this.isBusy() && !isAccepted)) {
+    if (this.disabled || this.isLink() || (this.isBusy() && !isAccepted)) {
       return;
     }
 
