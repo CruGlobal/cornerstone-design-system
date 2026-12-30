@@ -103,7 +103,7 @@ class HostAriaWarningController implements ReactiveController {
       case 'aria-expanded':
       case 'aria-haspopup':
       case 'aria-controls':
-        return 'For a menu, use <cs-dropdown> with a <cs-button> in its trigger slot, which sets these for you.';
+        return 'For a menu, use <cs-dropdown> with a <cs-button> in its trigger slot, which handles this for you.';
       case 'aria-disabled':
         return 'disabled' in host ? 'Use the disabled attribute.' : unsupported;
       case 'role':
