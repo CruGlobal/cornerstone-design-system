@@ -273,6 +273,58 @@ describe('<cs-color-picker>', () => {
         });
       });
 
+      describe('leaving the page while open', () => {
+        const withPopover = async () => {
+          const wrapper = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-button id="removed-picker-anchor">Open popover</cs-button>
+              <cs-popover for="removed-picker-anchor">Popover content</cs-popover>
+              <cs-color-picker></cs-color-picker>
+            </div>
+          `);
+          const popover = wrapper.querySelector<CsPopover>('cs-popover')!;
+          const el = wrapper.querySelector<CsColorPicker>('cs-color-picker')!;
+          await popover.show();
+          return { wrapper, popover, el };
+        };
+
+        it('should not catch Escape once removed, even when a cs-hide listener always reopens it', async () => {
+          const { popover, el } = await withPopover();
+          await el.show();
+          el.addEventListener('cs-hide', () => (el.open = true));
+
+          el.remove();
+          await sendKeys({ press: 'Escape' });
+
+          expect(popover.open).to.be.false;
+        });
+
+        it('should not catch Escape when opened while off the page', async () => {
+          const { popover, el } = await withPopover();
+
+          el.remove();
+          el.open = true;
+          await el.updateComplete;
+          await el.updateComplete;
+          await sendKeys({ press: 'Escape' });
+
+          expect(popover.open).to.be.false;
+        });
+
+        it('should still close on one Escape after it is moved', async () => {
+          const { wrapper, popover, el } = await withPopover();
+          await el.show();
+
+          wrapper.prepend(el);
+          await sendKeys({ press: 'Escape' });
+          expect(el.open).to.be.false;
+          expect(popover.open).to.be.true;
+
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+        });
+      });
+
       // The panel once read an unprefixed --color that nothing set, so a page's --color recolored its text.
       describe('panel text color', () => {
         it("should use the theme's text color whatever --color a page sets", async () => {

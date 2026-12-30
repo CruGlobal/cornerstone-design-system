@@ -123,6 +123,8 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   private readonly hasSlotController = new HasSlotController(this, 'hint', 'label');
 
   private isSafeValue = false;
+  // Set while the open listeners should be on, so a picker that is moved gets them back.
+  private needsOpenListeners = false;
   private readonly localize = new LocalizeController(this);
 
   @query('[part~="color-picker"]') base: HTMLElement;
@@ -1010,6 +1012,21 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
     super.formResetCallback();
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+
+    // Moved in the DOM while open: keep closing on Escape and on an outside click.
+    if (this.needsOpenListeners) {
+      this.attachOpenListeners();
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    // Off the page, an open picker must not take Escape from what is still on it.
+    this.detachOpenListeners();
+  }
+
   firstUpdated(changedProperties: PropertyValues<this>): void {
     super.firstUpdated(changedProperties);
 
@@ -1125,21 +1142,34 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   }
 
   addOpenListeners() {
-    this.base.addEventListener('keydown', this.handleKeyDown);
-    document.addEventListener('keydown', this.handleDocumentKeyDown);
-    document.addEventListener('mousedown', this.handleDocumentMouseDown);
-    registerDismissible(this);
+    this.needsOpenListeners = true;
+
+    if (this.isConnected) {
+      this.attachOpenListeners();
+    }
   }
 
   removeOpenListeners() {
-    if (this.base) {
-      this.base.removeEventListener('keydown', this.handleKeyDown);
-    }
+    this.needsOpenListeners = false;
+    this.detachOpenListeners();
+    // Closed before it was shown: a `reportValidity()` still waiting for `cs-after-show` must not run on a later open.
+    this.removeEventListener('cs-after-show', this.reportValidityAfterShow);
+  }
+
+  private attachOpenListeners() {
+    this.base.addEventListener('keydown', this.handleKeyDown);
+    document.addEventListener('keydown', this.handleDocumentKeyDown);
+    document.addEventListener('mousedown', this.handleDocumentMouseDown);
+    // Take out an earlier entry first, so the picker is never in the stack twice.
+    unregisterDismissible(this);
+    registerDismissible(this);
+  }
+
+  private detachOpenListeners() {
+    this.base?.removeEventListener('keydown', this.handleKeyDown);
     document.removeEventListener('keydown', this.handleDocumentKeyDown);
     document.removeEventListener('mousedown', this.handleDocumentMouseDown);
     unregisterDismissible(this);
-    // Closed before it was shown: a `reportValidity()` still waiting for `cs-after-show` must not run on a later open.
-    this.removeEventListener('cs-after-show', this.reportValidityAfterShow);
   }
 
   @watch('open', { waitUntilFirstUpdate: true })
