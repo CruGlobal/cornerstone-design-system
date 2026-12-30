@@ -335,13 +335,13 @@ This stops most double sends, not all of them, so keep a check for duplicates on
 - By another submit button in the same form.
 - By a click after a page refresh with morphing replaces the button during the send. Give the button an `id`, so Turbo keeps it.
 
-A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there. Clear it on `pageshow` when `event.persisted` is true, or the Back button can bring back a button that is still loading.
+A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there, in the form's `submit` listener. Don't set it in a `click` listener: when a field is invalid the form isn't sent and no `submit` event fires, so the button would stay loading and the form could never be sent. Clear it on `pageshow` when `event.persisted` is true, or the Back button can bring back a button that is still loading.
 
 ### Submit & Reset
 
 Set `type="submit"` to send the surrounding form, or `type="reset"` to put its fields back. To reach a form somewhere else on the page, set `form` to its `id`.
 
-Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. `event.stopPropagation()` doesn't stop it. Disabling the button in its own `click` listener does stop it. App state that disables it there, such as `setSaving(true)` with `disabled={saving}` in React, can stop it too. Use `loading` for that instead.
+Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. `event.stopPropagation()` doesn't stop it. Disabling or removing the button in a `click` listener does stop it, and so does removing the form. App state that disables it there, such as `setSaving(true)` with `disabled={saving}` in React, can stop it too. To show that the form is being sent, set `loading` in the form's `submit` listener instead, or in `onSubmit` in React.
 
 ```html {.example}
 <form class="cs-cluster cs-gap-2xs submit-example">
@@ -368,7 +368,7 @@ Both act after every `click` listener has run, like a native `<button>`. To stop
 </script>
 ```
 
-To send the form differently from one button, set `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate` on it. Each also works as a property, such as `formAction`, which is what React sets. The attribute and the property are one value, so whichever you set last wins.
+To send the form differently from one button, set `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate` on it. Each also works as a property, such as `formAction`, which is what React sets. The attribute and the property are one value, so whichever you set last wins. `formAction` takes a URL. A function there, as React 19 allows on a native button, is ignored, so use the form's `onSubmit`.
 
 ### Disabled
 

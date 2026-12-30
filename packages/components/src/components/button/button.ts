@@ -137,7 +137,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   /**
    * Draws the button in a loading state, and clicking it does nothing, though a middle click still opens a link button.
    * When a click on a `type="submit"` button makes Turbo send its form, that button does the same on its own until the
-   * send ends, and this property doesn't change.
+   * send ends, and this property doesn't change. For other sends, set it in the form's `submit` listener, not in a
+   * `click` listener: a form with an invalid field isn't sent, and the button would stay loading.
    */
   @property({ type: Boolean, reflect: true }) loading = false;
 
@@ -148,7 +149,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
    * The type of button. Note that the default value is `button` instead of `submit`, which is opposite of how native
    * `<button>` elements behave. When the type is `submit`, the button will submit the surrounding form.
    * As with a native button, `event.preventDefault()` in a `click` listener stops the submit or reset, and disabling the
-   * button there does too. This attribute is ignored when `href` is present.
+   * button there does too. To show that a form is being sent, set `loading` in the form's `submit` listener. This
+   * attribute is ignored when `href` is present.
    */
   @property() type: 'button' | 'submit' | 'reset' = 'button';
 
@@ -186,7 +188,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
    * value of this attribute must be an id of a form in the same document or shadow root as the button.
    */
 
-  /** Used to override the form owner's `action` attribute. */
+  /** Used to override the form owner's `action` attribute. It takes a URL. A function, as in React 19, is ignored. */
   @property({ attribute: 'formaction' }) formAction: string;
 
   /** Used to override the form owner's `enctype` attribute. */
@@ -251,7 +253,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       if (attribute.name === 'style' || attribute.name.startsWith('on')) {
         continue;
       }
-      button.setAttribute(attribute.name, attribute.value);
+      // Not setAttribute(), which throws on names that only the HTML parser takes, such as Alpine's `@click`.
+      button.setAttributeNode(attribute.cloneNode() as Attr);
     }
 
     // The properties, because React sets those and not the attributes. Setting an attribute sets its property too.
@@ -262,7 +265,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       formtarget: this.formTarget,
     };
     for (const [name, value] of Object.entries(overrides)) {
-      if (value === undefined || value === null) {
+      // React 19 takes a function as `formAction`. As text, its source code would become the URL.
+      if (value === undefined || value === null || typeof value === 'function') {
         button.removeAttribute(name);
       } else {
         button.setAttribute(name, value);
@@ -277,7 +281,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     if (this.name) {
       button.name = this.name;
     }
-    button.value = this.value || '';
+    button.value = this.value ?? '';
 
     return button;
   }
@@ -291,6 +295,21 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
 
     this.acceptedClick = event;
+    const clicked = event.composedPath()[0] as Node;
+    // By now the browser has acted on the click, if it is going to.
+    setTimeout(() => {
+      if (this.acceptedClick !== event) {
+        return;
+      }
+      this.acceptedClick = undefined;
+
+      // WebKit does nothing when a listener or a render replaced the clicked child, as `<b>Saving</b>` for
+      // `<span>Save</span>` does. Any other click it skips, a native button skips too.
+      const type = this.innerType();
+      if (type !== 'button' && !event.defaultPrevented && !clicked.isConnected && this.isConnected) {
+        this.actOnForm(type);
+      }
+    });
   }
 
   // The browser submits or resets the inner form once a click has reached every listener and none canceled it, which is
@@ -302,17 +321,19 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // on a busy button, handleClick() never sees it, so only a click it accepted counts.
     const isAccepted = this.acceptedClick?.defaultPrevented === false;
     this.acceptedClick = undefined;
-    if (this.disabled || this.isLink() || (this.isBusy() && !isAccepted)) {
-      return;
+    if (!this.isBusy() || isAccepted) {
+      this.actOnForm(event.type as 'submit' | 'reset');
     }
+  }
 
+  private actOnForm(type: 'submit' | 'reset') {
     const form = this.getForm();
-    if (!form) {
+    if (!form || this.disabled || this.isLink()) {
       return;
     }
 
     // From the prototype, because a field named "reset" hides the form's own method.
-    if (event.type === 'reset') {
+    if (type === 'reset') {
       HTMLFormElement.prototype.reset.call(form);
     } else {
       this.submit();
@@ -330,8 +351,13 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       this.isSending = this.sends.size > 0;
     });
 
-    // Not `parentElement`, which is null right under a shadow root.
-    this.parentNode?.append(lightDOMButton);
+    // htmx learns which button was clicked only from a click or focusin inside a native one, and never reads
+    // `event.submitter`. Sent from in here, so a form elsewhere on the page hears it too: htmx then listens on this button.
+    this.append(lightDOMButton);
+    lightDOMButton.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: this }));
+
+    // Not the parent's append(), which a field named "append" hides on a form.
+    this.after(lightDOMButton);
     if (lightDOMButton.form) {
       // Not click(), which every click listener above this button would hear a second time.
       HTMLFormElement.prototype.requestSubmit.call(lightDOMButton.form, lightDOMButton);

@@ -300,6 +300,28 @@ describe('<cs-input>', () => {
           expect(submitHandler).to.have.been.calledOnce;
         });
 
+        it('should skip a cs-button link that says type="submit" when pressing enter', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form>
+              <cs-input></cs-input>
+              <cs-button type="submit" href="#link">Cancel</cs-button>
+              <cs-button type="submit" name="real">Save</cs-button>
+            </form>
+          `);
+          const submitters: string[] = [];
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitters.push((event.submitter as HTMLButtonElement).name);
+          });
+
+          form.querySelector('cs-input')!.focus();
+          await sendKeys({ press: 'Enter' });
+          await waitUntil(() => submitters.length > 0);
+
+          expect(submitters).to.deep.equal(['real']);
+          expect(location.hash).to.equal('');
+        });
+
         it('should prevent submission when pressing enter and canceling the keydown event', async () => {
           const form = await fixture<HTMLFormElement>(html`<form><cs-input></cs-input></form>`);
           const input = form.querySelector('cs-input')!;
