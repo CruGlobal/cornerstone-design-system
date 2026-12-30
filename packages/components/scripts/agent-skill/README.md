@@ -67,9 +67,9 @@ source (and from the CEM-driven generators for everything else).
 ## The verifier and what it checks here
 
 `scripts/verify-skills.js` cross-checks files in this directory against the library so silent drift
-can't ship. Specifically for `choosing-components.md`:
+can't ship. For `choosing-components.md`, among other files:
 
-- Every `<cs-*>` tag mentioned in a table must exist in `src/components/`
+- Every `<cs-*>` tag it mentions must exist in `src/components/`
 - Every `<cs-tag attr>` and `<cs-tag attr="value">` cited must reference a real attribute per the CEM
   (caught the case where `<cs-tag removable>` should have been `<cs-tag with-remove>`)
 - Relative markdown links must resolve, with a small allowlist for generator-output siblings (e.g.

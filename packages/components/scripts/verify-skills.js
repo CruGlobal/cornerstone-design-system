@@ -8,22 +8,27 @@
  * Run: `node scripts/verify-skills.js`. Exits non-zero on any failure so it can be wired into CI.
  *
  * Checks:
- *  1. Every `<cs-*>` tag mentioned in `agent-skill/choosing-components.md` exists as a component
- *     under `src/components/<name>/`.
- *  2. Every attribute cited alongside those tags exists on that component per the CEM.
+ *  1. Every `<cs-*>` tag in `agent-skill/**.md`, `design-skill/**.md`, the built skills and `llms.txt` exists
+ *     as a component under `src/components/<name>/`.
+ *  2. Every attribute cited alongside those tags in the sources exists on that component per the CEM, and a
+ *     value from a closed set is one of its values.
  *  3. Every relative markdown link in `agent-skill/**.md`, `design-skill/**.md` and the built skill
  *     resolves to a file that exists, and every absolute docs link in those and in the built `llms.txt` names a
  *     page the site builds.
  *  4. No file asserts a claim known to be false: a domain Cru does not own, a Pro product that does not
  *     exist, a mangled third-party host, or a component count that is wrong.
- *  5. The build wrote the agent files whole: each skill's `SKILL.md`, a reference file per component,
- *     and `llms.txt`. With no build at all this is a warning at a terminal and an error in CI.
+ *  5. The build wrote the agent files whole: each skill's `SKILL.md`, every listed docs page, a reference file
+ *     per component, and `llms.txt`, with the bundled copy matching the unbundled one. With no build at all this
+ *     is a warning at a terminal and an error in CI.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { builtAgentFiles, checkDocsLinksIn } from './agent-skill-links.js';
+import { getFrameworkPages, SKILL_PAGES } from './agent-skill.js';
+import { bundledDifferences, closedSet, skillPageFiles, tagsWithAttributes, unknownTags } from './skill-checks.js';
+import { getContentDir } from './utils.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
@@ -140,61 +145,19 @@ if (!cemAvailable) {
   );
 }
 
-// --- Check 1: every `<cs-*>` tag in a choosing-components.md table row exists ---
-const choosingMd = fs.readFileSync(CHOOSING_COMPONENTS, 'utf-8');
-
-const tagPattern = /<cs-([a-z-]+)>/g;
-
-// Track the lines each tag was seen on so a failure points at every offending row.
-const seenTags = new Map(); // name -> { lines: number[] }
-
-choosingMd.split('\n').forEach((line, idx) => {
-  if (!line.startsWith('|') || line.startsWith('| -')) {
-    return;
-  }
-  let match;
-  const tagRegex = new RegExp(tagPattern.source, 'g');
-  while ((match = tagRegex.exec(line)) !== null) {
-    const name = match[1];
-    if (!seenTags.has(name)) {
-      seenTags.set(name, { lines: [idx + 1] });
-    } else {
-      seenTags.get(name).lines.push(idx + 1);
-    }
-  }
-});
-
-for (const [name, info] of seenTags) {
-  if (!components.has(name)) {
-    errors.push(`choosing-components.md mentions <cs-${name}> on line ${info.lines.join(', ')} but it doesn't exist`);
+// --- Check 1: every `<cs-*>` tag in the skill sources and the built agent files exists ---
+const BUILT_DIR = path.join(PACKAGE_ROOT, 'dist', 'unbundled');
+const builtAgent = builtAgentFiles(BUILT_DIR);
+let tagFilesChecked = 0;
+for (const file of [...skillMarkdownSources(), ...builtAgent]) {
+  tagFilesChecked += 1;
+  const label = `${builtAgent.includes(file) ? '[generated] ' : ''}${path.relative(PACKAGE_ROOT, file)}`;
+  for (const { name, line } of unknownTags(fs.readFileSync(file, 'utf-8'), components)) {
+    errors.push(`${label}:${line}: mentions <cs-${name}> but it doesn't exist`);
   }
 }
 
-// --- Check 1b: prose mentions of `<cs-*>` tags must also exist in the catalog ---
-//
-// Tags already validated by the table-row scan are skipped to avoid double-reporting.
-const proseChecked = new Set(seenTags.keys());
-const proseTagRegex = /<cs-([a-z][a-z0-9-]*)>/g;
-choosingMd.split('\n').forEach((line, idx) => {
-  // Table rows are already covered above.
-  if (line.startsWith('|') && !line.startsWith('| -')) {
-    return;
-  }
-  let match;
-  const re = new RegExp(proseTagRegex.source, 'g');
-  while ((match = re.exec(line)) !== null) {
-    const name = match[1];
-    if (proseChecked.has(name)) {
-      continue;
-    }
-    proseChecked.add(name);
-    if (!components.has(name)) {
-      errors.push(`choosing-components.md:${idx + 1}: prose mentions <cs-${name}> but it doesn't exist`);
-    }
-  }
-});
-
-// --- Check 2: attribute names cited in choosing-components.md exist on those components per CEM ---
+// --- Check 2: attribute names cited in the skill sources exist on those components per CEM ---
 //
 // Tables and prose make concrete claims like `<cs-tag removable>` and `<cs-button variant="brand">`.
 // Catch the case where the cited attribute doesn't actually exist on that component (e.g. the real
@@ -208,93 +171,48 @@ function isUniversalAttr(name) {
 }
 
 if (cemAvailable) {
-  // Match the tag and everything between the tag name and the closing `>` so we can pull attributes
-  // off the rest. Tag names use lowercase + hyphen only.
-  const tagWithAttrsRegex = /<cs-([a-z][a-z0-9-]*)((?:\s+[^>]+)?)>/g;
-  // Inside the attributes blob, attribute names are tokens that precede `=` or whitespace/EOS.
-  const attrNameRegex = /\s+([a-z][a-z0-9-]*)(?==|\s|$)/g;
-
-  // Attribute values, for check 2b. Only a union of string literals is a closed set; `string`,
-  // `number` and booleans are open and must not be checked.
-  const attrPairRegex = /\s+([a-z][a-z0-9-]*)="([^"]*)"/g;
-  /** The declared value set for an attribute, or null when the type is not a closed union. */
-  function closedSet(attr) {
-    const text = attr.parsedType?.text ?? attr.type?.text ?? '';
-    const parts = text
-      .split('|')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (parts.length < 2 || !parts.every((s) => /^'[^']*'$/.test(s))) {
-      return null;
-    }
-    return new Set(parts.map((s) => s.slice(1, -1)));
-  }
-
   for (const file of skillMarkdownSources()) {
     attrCheckFiles += 1;
     const label = path.relative(__dirname, file);
-    fs.readFileSync(file, 'utf-8')
-      .split('\n')
-      .forEach((line, idx) => {
-        let tagMatch;
-        const tagRegex = new RegExp(tagWithAttrsRegex.source, 'g');
-        while ((tagMatch = tagRegex.exec(line)) !== null) {
-          const [, tagSuffix, rest] = tagMatch;
-          if (!rest || !rest.trim()) {
-            continue;
-          }
-          const tagName = `cs-${tagSuffix}`;
-          const decl = cemByTag.get(tagName);
-          if (!decl) {
-            continue;
-          } // tag-existence check already errored above
-          const declAttrs = new Set((decl.attributes || []).map((a) => a.name));
+    for (const { tag: tagName, line, attributes } of tagsWithAttributes(fs.readFileSync(file, 'utf-8'))) {
+      const decl = cemByTag.get(tagName);
+      if (!decl) {
+        continue;
+      } // check 1 reports a tag that doesn't exist
+      const declAttrs = new Map((decl.attributes || []).map((a) => [a.name.toLowerCase(), a]));
 
-          let attrMatch;
-          const attrRegex = new RegExp(attrNameRegex.source, 'g');
-          while ((attrMatch = attrRegex.exec(rest)) !== null) {
-            const attr = attrMatch[1];
-            if (isUniversalAttr(attr) || CSS_ONLY_ATTRS.has(attr)) {
-              continue;
-            }
-            if (!declAttrs.has(attr)) {
-              // Surface a helpful hint when a near-name exists (often a JS-property vs HTML-attribute mismatch).
-              const memberNames = (decl.members || [])
-                .filter((m) => m.kind === 'field' && m.privacy !== 'private')
-                .map((m) => m.name);
-              const hint = memberNames.find(
-                (m) => m.toLowerCase().replace(/[^a-z0-9]/g, '') === attr.replace(/-/g, ''),
-              );
-              const hintText = hint ? ` (did you mean the HTML attribute for the JS property \`${hint}\`?)` : '';
-              errors.push(`${label}:${idx + 1}: <${tagName}> doesn't have an attribute named \`${attr}\`${hintText}`);
-            }
-          }
-
-          // --- Check 2b: an attribute with a closed value set must carry a declared value ---
-          const pairRegex = new RegExp(attrPairRegex.source, 'g');
-          let pairMatch;
-          while ((pairMatch = pairRegex.exec(rest)) !== null) {
-            const [, attr, value] = pairMatch;
-            if (isUniversalAttr(attr)) {
-              continue;
-            }
-            const decl2 = (decl.attributes || []).find((a) => a.name === attr);
-            if (!decl2) {
-              continue;
-            } // the name check above already errored
-            const allowed = closedSet(decl2);
-            if (allowed) {
-              attrValuesChecked += 1;
-            }
-            if (allowed && !allowed.has(value)) {
-              errors.push(
-                `${label}:${idx + 1}: <${tagName} ${attr}="${value}"> is not a declared value ` +
-                  `(expected one of ${[...allowed].join(', ')})`,
-              );
-            }
-          }
+      for (const { name: attr, value } of attributes) {
+        // HTML ignores the case of an attribute name, but not a missing hyphen: `withCaret` is not `with-caret`.
+        const name = attr.toLowerCase();
+        if (isUniversalAttr(name) || CSS_ONLY_ATTRS.has(name)) {
+          continue;
         }
-      });
+        const declared = declAttrs.get(name);
+        if (!declared) {
+          // Surface a helpful hint when a near-name exists (often a JS-property vs HTML-attribute mismatch).
+          const memberNames = (decl.members || [])
+            .filter((m) => m.kind === 'field' && m.privacy !== 'private')
+            .map((m) => m.name);
+          const hint = memberNames.find((m) => m.toLowerCase().replace(/[^a-z0-9]/g, '') === name.replace(/-/g, ''));
+          const hintText = hint ? ` (did you mean the HTML attribute for the JS property \`${hint}\`?)` : '';
+          errors.push(`${label}:${line}: <${tagName}> doesn't have an attribute named \`${attr}\`${hintText}`);
+          continue;
+        }
+
+        // --- Check 2b: an attribute with a closed value set must carry a declared value ---
+        const allowed = value === undefined ? null : closedSet(declared);
+        if (!allowed) {
+          continue;
+        }
+        attrValuesChecked += 1;
+        if (!allowed.has(value)) {
+          errors.push(
+            `${label}:${line}: <${tagName} ${attr}="${value}"> is not a declared value ` +
+              `(expected one of ${[...allowed].join(', ')})`,
+          );
+        }
+      }
+    }
   }
 }
 
@@ -403,8 +321,8 @@ const filesToScan = [
 // The hand-written sources above are only half the skill. The rest is generated from the docs, and that
 // half shipped `Cornerstone Pro` and a link to a repository that does not exist while this check was
 // passing — because it never looked at the built output. Scan it too.
-const BUILT_DIR = path.join(PACKAGE_ROOT, 'dist', 'unbundled');
 const BUILT_SKILLS_DIR = path.join(BUILT_DIR, 'skills');
+const BUNDLED_DIR = path.join(PACKAGE_ROOT, 'dist', 'bundled');
 const builtFilesToScan = fs.existsSync(BUILT_SKILLS_DIR) ? [...walkMarkdown(BUILT_SKILLS_DIR)] : [];
 // A skill's directory is named after the `name` in its SKILL.md. The design skill's is hand-written, so its
 // name is read from the source; the component skill's is generated, and is the `cornerstone` that the
@@ -415,6 +333,7 @@ const designSkillName = /^name:\s*(\S+)\s*$/m.exec(
 if (!designSkillName) {
   errors.push(`design-skill/SKILL.md has no \`name\` in its front matter, so its built copy cannot be found`);
 }
+const skillPages = [...SKILL_PAGES, ...getFrameworkPages(getContentDir())];
 const requiredBuiltFiles = [
   'skills/cornerstone/SKILL.md',
   designSkillName && `skills/${designSkillName}/SKILL.md`,
@@ -439,6 +358,19 @@ if (builtFilesToScan.length === 0) {
     if (!fs.existsSync(path.join(BUILT_DIR, file))) {
       errors.push(`the build is incomplete: ${path.relative(PACKAGE_ROOT, path.join(BUILT_DIR, file))} is missing`);
     }
+  }
+  // Every page the generator is told to copy. It only warns about one it cannot find, so a renamed docs page
+  // would otherwise drop out of the skill, and nothing links to some of them.
+  for (const file of skillPageFiles(skillPages)) {
+    if (!fs.existsSync(path.join(BUILT_DIR, file))) {
+      errors.push(
+        `the build is incomplete: ${path.relative(PACKAGE_ROOT, path.join(BUILT_DIR, file))} is missing. ` +
+          `Its source is listed in SKILL_PAGES (scripts/agent-skill.js) or is a guide in frameworks/`,
+      );
+    }
+  }
+  for (const { file, problem } of bundledDifferences(BUILT_DIR, BUNDLED_DIR)) {
+    errors.push(`the build is incomplete: ${file} ${problem}`);
   }
 }
 
@@ -479,12 +411,11 @@ for (const [file, generated] of [...filesToScan.map((f) => [f, false]), ...built
   });
 }
 
-const builtLinkFiles = builtAgentFiles(BUILT_DIR);
-const docsLinkFiles = [...filesToScan, ...builtLinkFiles];
+const docsLinkFiles = [...filesToScan, ...builtAgent];
 const docsLinks = checkDocsLinksIn(docsLinkFiles);
 
 for (const { file, line, url } of docsLinks.broken) {
-  const generated = builtLinkFiles.includes(file);
+  const generated = builtAgent.includes(file);
   errors.push(
     `${generated ? '[generated] ' : ''}${path.relative(PACKAGE_ROOT, file)}:${line}: '${url}' names no page on the ` +
       `docs site${generated ? '. Fix what it was built from, then rebuild' : ''}`,
@@ -557,7 +488,7 @@ if (errors.length > 0) {
 }
 
 console.log(`✓ Skill verification passed.`);
-console.log(`  ${seenTags.size} <cs-*> tags checked against ${components.size} components`);
+console.log(`  <cs-*> tags in ${tagFilesChecked} file(s) checked against ${components.size} components`);
 console.log(
   `  ${filesToScan.length} skill source(s) and ${builtFilesToScan.length} generated file(s) scanned for broken relative links`,
 );
@@ -573,4 +504,6 @@ console.log(
 if (builtFilesToScan.length > 0) {
   console.log(`  ${components.size} manifest component(s) each have a reference file`);
   console.log(`  ${requiredBuiltFiles.join(', ')} present in ${path.relative(PACKAGE_ROOT, BUILT_DIR)}`);
+  console.log(`  ${skillPages.length} listed docs page(s) present in the component skill`);
+  console.log(`  the bundled build's agent files match the unbundled ones`);
 }

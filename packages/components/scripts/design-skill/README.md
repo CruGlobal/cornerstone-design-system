@@ -64,12 +64,14 @@ dist/bundled/skills/cornerstone-design/     ← GENERATED, do not edit
 ship. It runs automatically as part of `npm run verify` (after `build`, before `test`), in CI's
 documentation job after it builds the library, and can be run standalone for fast iteration. It catches:
 
-- **A missing or partial build.** Each skill's `SKILL.md`, every file a `SKILL.md` links to, a reference
-  file per component, and `llms.txt` must all be in `dist/unbundled/`. With nothing built it warns at a
-  terminal, so it runs before a first build, and fails in CI, where `CI` is set and nobody reads a warning
-- **Broken `<cs-*>` references** in `agent-skill/choosing-components.md`. Each bare `<cs-tag>` must exist in `src/components/`
+- **A missing or partial build.** Each skill's `SKILL.md`, every file a `SKILL.md` links to, every listed docs page, a
+  reference file per component, and `llms.txt` must all be in `dist/unbundled/`, and `dist/bundled/` must hold the same
+  agent files. With nothing built it warns at a terminal, so it runs before a first build, and fails in CI, where `CI`
+  is set and nobody reads a warning. The release runs it too, after its build and before it publishes
+- **Broken `<cs-*>` references** in the skills' Markdown sources, the built skills and `llms.txt`. Each tag must exist in
+  `src/components/`
 - **Known false claims.** No skill file may match a pattern in the script's `FORBIDDEN_PROSE` list
-- **Wrong attribute citations** in the skills' Markdown sources. An attribute cited as `<cs-tag attr>` or `<cs-tag attr="value">` must be a real attribute per the CEM, and its value must be a declared one when the CEM type is a union of only quoted values. Universal attributes and the `CSS_ONLY_ATTRS` allowlist are skipped. Caught the case where `<cs-tag removable>` should have been `<cs-tag with-remove>`
+- **Wrong attribute citations** in the skills' Markdown sources. An attribute cited as `<cs-tag attr>` or `<cs-tag attr="value">` must be a real attribute per the CEM, and its value must be a declared one when the CEM type is a union of only quoted values, with or without `undefined`. A tag may run over several lines. Universal attributes and the `CSS_ONLY_ATTRS` allowlist are skipped. Caught the case where `<cs-tag removable>` should have been `<cs-tag with-remove>`
 - **Drift in `<cs-page>`'s API tables** in `layouts-page.md` — every slot, attribute, and CSS custom property cited under `### Slots`, `### Attributes`, and `### CSS custom properties` must exist in `<cs-page>`'s CEM declaration or, for an attribute, in `CSS_ONLY_ATTRS`
 - **Broken relative markdown links** between skill files
 - **Absolute links into the docs site that name no page**, in the sources, the built skills and `llms.txt`. A broken
