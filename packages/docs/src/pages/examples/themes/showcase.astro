@@ -21,7 +21,8 @@ import { themeStylesheets, themes } from '../../../themer.js';
  *
  * Ported from `docs/examples/themes/showcase.njk`. The markup is upstream's, unchanged except for the
  * icons: upstream's names are Font Awesome, several of them Pro, and this fork resolves Material Symbols,
- * so each is swapped for the glyph that means the same thing. The demo's copy is still upstream's — Star
+ * so each is swapped for the glyph that means the same thing. One avatar also drops its `label`, because the
+ * person's name is beside it, and keeps the photo credit as a comment. The demo's copy is still upstream's — Star
  * Wars and Tolkien — and is a candidate for Cru's own content when someone revises it.
  */
 
@@ -368,9 +369,9 @@ for (const theme of themes) {
               </div>
               <span class="cs-caption-s">Imperial Sharpshooter</span>
             </div>
+            {/* Photograph by Nandu Vasudevan */}
             <cs-avatar
               image="https://images.unsplash.com/photo-1633268335280-a41fbde58707?q=80&w=3348&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-              label="Avatar of a man wearing a sci-fi helmet (Photograph by Nandu Vasudevan)"
             ></cs-avatar>
           </div>
           <div slot="footer" class="cs-grid cs-gap-xs" style="--cs-grid-min-column-size: 10ch">

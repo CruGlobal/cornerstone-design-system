@@ -123,6 +123,7 @@ const translation: Translation = {
   },
   readonly: '只读',
   remove: '删除',
+  removeItem: (label) => `删除${label}`,
   resetColumns: '重置列',
   resize: '调整大小',
   resizeColumn: '调整列宽',

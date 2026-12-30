@@ -194,6 +194,7 @@ const translation: Translation = {
   },
   readonly: 'Только для чтения',
   remove: 'Удалить',
+  removeItem: (label) => `Удалить ${label}`,
   resetColumns: 'Сбросить столбцы',
   resize: 'Изменить размер',
   resizeColumn: 'Изменить ширину столбца',

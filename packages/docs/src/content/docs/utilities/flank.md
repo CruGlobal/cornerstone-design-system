@@ -64,7 +64,6 @@ Flanks work especially well for asides, inputs with adjacent buttons, and rich d
   <div class="cs-flank cs-align-items-start">
     <cs-avatar
       image="https://images.unsplash.com/photo-1553284966-19b8815c7817?q=20"
-      label="Gandalf's avatar"
     ></cs-avatar>
     <div class="cs-stack cs-gap-3xs">
       <strong>Gandalf</strong>
@@ -77,7 +76,6 @@ Flanks work especially well for asides, inputs with adjacent buttons, and rich d
   <div class="cs-flank cs-align-items-start">
     <cs-avatar
       image="https://images.unsplash.com/photo-1542403764-c26462c4697e?q=20"
-      label="Boromir's avatar"
     ></cs-avatar>
     <div class="cs-stack cs-gap-3xs">
       <strong>Boromir</strong>
@@ -90,7 +88,6 @@ Flanks work especially well for asides, inputs with adjacent buttons, and rich d
   <div class="cs-flank cs-align-items-start">
     <cs-avatar
       image="https://images.unsplash.com/photo-1518495973542-4542c06a5843?q=20"
-      label="Galadriel's avatar"
     ></cs-avatar>
     <div class="cs-stack cs-gap-3xs">
       <strong>Galadriel</strong>

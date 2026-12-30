@@ -131,6 +131,7 @@ const translation: Translation = {
   },
   readonly: 'فقط‌خواندنی',
   remove: 'حذف',
+  removeItem: (label) => `حذف ${label}`,
   resetColumns: 'بازنشانی ستون‌ها',
   resize: 'تغییر اندازه',
   resizeColumn: 'تغییر اندازه ستون',

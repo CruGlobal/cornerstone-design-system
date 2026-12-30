@@ -129,6 +129,7 @@ const translation: Translation = {
   },
   readonly: 'Read-only',
   remove: 'Remove',
+  removeItem: (label) => `Remove ${label}`,
   resize: 'Resize',
   resizeColumn: 'Resize column',
   rowsPerPage: 'Rows per page',

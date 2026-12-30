@@ -130,6 +130,7 @@ const translation: Translation = {
   },
   readonly: 'Schreibgeschützt',
   remove: 'Entfernen',
+  removeItem: (label) => `${label} entfernen`,
   resize: 'Grösse ändern',
   resizeColumn: 'Spaltenbreite ändern',
   rowsPerPage: 'Zeilen pro Seite',

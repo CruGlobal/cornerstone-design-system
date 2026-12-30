@@ -89,6 +89,12 @@ export default css`
     font-size: var(--cs-font-size-smaller);
   }
 
+  /* An avatar takes its width from its font size, which the rule above replaces. */
+  #icon ::slotted(cs-avatar) {
+    width: var(--cs-avatar-size, 3rem);
+    height: var(--cs-avatar-size, 3rem);
+  }
+
   #label {
     flex: 1 1 auto;
     min-width: 0;

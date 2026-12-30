@@ -131,6 +131,7 @@ export interface Translation extends DefaultTranslation {
   rangeTooShort: (min: number) => string;
   readonly: string;
   remove: string;
+  removeItem: (label: string) => string;
   resetColumns: string;
   resize: string;
   resizeColumn: string;

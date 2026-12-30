@@ -209,7 +209,7 @@ Use the `max-options-visible` attribute to cap how many tags show at once before
 
 ### Icons and Avatars in Tags
 
-When an option has an icon or avatar in its `start` slot, its tag shows a copy of it. The copy is display only: it is `inert`, so it can't be focused or clicked, and assistive technology is meant to skip it, because the tag's text already names the option. WebKit still exposes a `cs-avatar`'s initials; see [Known gaps](/resources/accessibility#known-gaps). The `+n` tag that stands for the rest shows no start content.
+When an option has an icon or avatar in its `start` slot, its tag shows a copy of it. The copy is display only: it is `inert`, so it can't be focused or clicked, and assistive technology is meant to skip it, because the tag's text already names the option. WebKit still exposes a `cs-avatar`'s text and slotted images; see [Known gaps](/resources/accessibility#known-gaps). The `+n` tag that stands for the rest shows no start content.
 
 ```html {.example}
 <cs-select label="Contact by" multiple with-clear>

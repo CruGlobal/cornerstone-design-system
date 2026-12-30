@@ -133,6 +133,7 @@ const translation: Translation = {
   },
   readonly: 'Skrivebeskyttet',
   remove: 'Fjern',
+  removeItem: (label) => `Fjern ${label}`,
   resetColumns: 'Nulstil kolonner',
   resize: 'Tilpas størrelse',
   resizeColumn: 'Tilpas kolonnebredde',

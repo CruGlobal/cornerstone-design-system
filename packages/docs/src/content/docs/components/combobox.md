@@ -136,21 +136,20 @@ Use the `max-options-visible` attribute to cap how many tags show before the res
 
 ### Icons and Avatars in Tags
 
-When an option has an icon or avatar in its `start` slot, its tag shows a copy of it. The copy is display only: it is `inert`, so it can't be focused or clicked, and assistive technology is meant to skip it, because the tag's text already names the option. WebKit still exposes a `cs-avatar`'s initials; see [Known gaps](/resources/accessibility#known-gaps). The `+n` tag that stands for the rest shows no start content.
+When an option has an icon or avatar in its `start` slot, its tag shows a copy of it. The copy is display only: it is `inert`, so it can't be focused or clicked, and assistive technology is meant to skip it, because the tag's text already names the option. WebKit still exposes a `cs-avatar`'s text and slotted images; see [Known gaps](/resources/accessibility#known-gaps). The `+n` tag that stands for the rest shows no start content.
 
 ```html {.example}
 <cs-combobox class="assignees" label="Assignees" placeholder="Add a person" multiple>
-  <cs-option value="ana" selected><cs-avatar slot="start" initials="AB" aria-hidden="true"></cs-avatar>Ana Bell</cs-option>
+  <cs-option value="ana" selected><cs-avatar slot="start" initials="AB"></cs-avatar>Ana Bell</cs-option>
   <cs-option value="cy" selected>
     <cs-avatar
       slot="start"
       initials="CR"
-      aria-hidden="true"
       style="background-color: var(--cs-color-success-fill-loud); color: var(--cs-color-success-on-loud)"
     ></cs-avatar>
     Cy Reed
   </cs-option>
-  <cs-option value="mo"><cs-avatar slot="start" initials="MO" aria-hidden="true"></cs-avatar>Mo Ortiz</cs-option>
+  <cs-option value="mo"><cs-avatar slot="start" initials="MO"></cs-avatar>Mo Ortiz</cs-option>
 </cs-combobox>
 
 <style>

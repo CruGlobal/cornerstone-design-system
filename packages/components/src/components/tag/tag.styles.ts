@@ -56,14 +56,9 @@ export default css`
       font-size: var(--cs-font-size-smaller);
     }
 
-    /*
-     * Hand-off: an avatar is 1.75 times the text, about 0.7 of the tag's height. cs-avatar measures an em size against
-     * its own font size, which it sets to 0.4 of that size, so the font size is set here first, at that same 0.4, and
-     * the size is given against it. Both still hold if cs-avatar stops setting a font size on its host.
-     */
+    /* An avatar is 1.75 times the text, about 0.7 of the tag's height. */
     .start::slotted(cs-avatar) {
-      font-size: calc(1.75em * 0.4);
-      --cs-avatar-size: calc(1em / 0.4);
+      --cs-avatar-size: 1.75em;
     }
   }
 

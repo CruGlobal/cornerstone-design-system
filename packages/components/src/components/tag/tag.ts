@@ -1,5 +1,5 @@
-import { html } from 'lit';
-import { property } from 'lit/decorators.js';
+import { html, isServer } from 'lit';
+import { property, query, state } from 'lit/decorators.js';
 import { CsRemoveEvent } from '../../events/remove.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
@@ -18,7 +18,7 @@ import styles from './tag.styles.js';
  *
  * @dependency cs-button
  *
- * @slot - The tag's content.
+ * @slot - The tag's content. Its text is part of the remove button's accessible name, such as "Remove Marketing".
  * @slot start - An icon or avatar, such as `<cs-icon>` or `<cs-avatar>`, placed before the content and sized to the
  *  tag. The tag's text already names it, so keep it decorative.
  *
@@ -33,6 +33,14 @@ export default class CsTag extends CornerstoneElement {
   static css = [styles, variantStyles, sizeStyles];
 
   private readonly localize = new LocalizeController(this);
+
+  // An edit to text that is already slotted fires no `slotchange`
+  private readonly contentObserver = !isServer ? new MutationObserver(() => this.updateContentText()) : null;
+
+  @query('slot:not([name])') private contentSlot: HTMLSlotElement;
+
+  /** The text of the tag's content, which names the remove button */
+  @state() private contentText = '';
 
   /** The tag's theme variant. Defaults to `neutral` if not within another element with a variant. */
   @property({ reflect: true }) variant:
@@ -50,14 +58,58 @@ export default class CsTag extends CornerstoneElement {
   /** Makes the tag removable and shows a remove button. */
   @property({ attribute: 'with-remove', type: Boolean }) withRemove = false;
 
+  connectedCallback() {
+    super.connectedCallback();
+
+    // Picks up changes made while the tag was out of the document
+    if (this.hasUpdated) {
+      this.updateContentText();
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.contentObserver?.disconnect();
+  }
+
+  // Not read during the first render, so it matches the server's, which cannot see the content
+  firstUpdated() {
+    this.updateContentText();
+  }
+
+  /** Reads the content's text, and watches the nodes it came from. */
+  private updateContentText() {
+    this.contentObserver?.disconnect();
+    let text = '';
+
+    // Flattened, so it reaches content that a wrapper component forwards through its own slot. Not `getText()`, which
+    // skips content forwarded from a named slot, since that keeps its `slot` attribute.
+    for (const node of this.contentSlot.assignedNodes({ flatten: true })) {
+      this.contentObserver?.observe(node, { characterData: true, childList: true, subtree: true });
+
+      if (!(node instanceof Element)) {
+        text += node.textContent;
+      } else if (!node.matches('style, script')) {
+        // The tag shows a gap around an element, but none between text nodes that sit side by side
+        text += ` ${node.textContent} `;
+      }
+    }
+
+    this.contentText = text.replace(/\s+/g, ' ').trim();
+  }
+
   private handleRemoveClick() {
     this.dispatchEvent(new CsRemoveEvent());
   }
 
   render() {
+    const removeLabel = this.contentText
+      ? this.localize.term('removeItem', this.contentText)
+      : this.localize.term('remove');
+
     return html`
       <slot name="start" class="start"></slot>
-      <slot part="content" class="content"></slot>
+      <slot part="content" class="content" @slotchange=${this.updateContentText}></slot>
 
       ${
         this.withRemove
@@ -71,7 +123,7 @@ export default class CsTag extends CornerstoneElement {
                 @click=${this.handleRemoveClick}
                 tabindex="-1"
               >
-                <cs-icon name="close" library="system" label=${this.localize.term('remove')}></cs-icon>
+                <cs-icon name="close" library="system" label=${removeLabel}></cs-icon>
               </cs-button>
             `
           : ''

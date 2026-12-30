@@ -137,6 +137,7 @@ const translation: Translation = {
   },
   readonly: 'Тек оқуға арналған',
   remove: 'Жою',
+  removeItem: (label) => `${label} жою`,
   resetColumns: 'Бағаналарды қалпына келтіру',
   resize: 'Өлшемін өзгерту',
   resizeColumn: 'Бағана өлшемін өзгерту',
