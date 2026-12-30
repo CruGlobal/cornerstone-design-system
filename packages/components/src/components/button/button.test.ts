@@ -402,7 +402,7 @@ describe('<cs-button>', () => {
         });
 
         // Stands in for Turbo, which takes over the submit and later dispatches its events, on the document element
-        // when the form is gone. Await a dispatch to let the button react, as Turbo does when it waits for the response.
+        // when the form is gone.
         const fakeTurbo = (form: HTMLFormElement) => {
           const submitters: HTMLElement[] = [];
           form.addEventListener('submit', (event) => {
@@ -417,7 +417,8 @@ describe('<cs-button>', () => {
                 detail: { formSubmission: { submitter: submitters[send] } },
               }),
             );
-            await Promise.resolve();
+            // Turbo waits for the network here.
+            await aTimeout(0);
           };
           return { submitters, dispatch };
         };
@@ -431,101 +432,129 @@ describe('<cs-button>', () => {
           return { form, button: form.querySelector<CsButton>('cs-button')!, ...fakeTurbo(form) };
         };
 
-        it('should not send again while Turbo is sending, and should come back after a failed send', async () => {
+        const looksBusy = async (button: CsButton) => {
+          await button.updateComplete;
+          const isBusy = button.button.getAttribute('aria-busy') === 'true';
+          expect(Boolean(button.shadowRoot!.querySelector('cs-spinner'))).to.equal(isBusy);
+          expect(button.matches(':state(loading)')).to.equal(isBusy);
+          return isBusy;
+        };
+
+        it('should not send again while Turbo is sending, and should come back when the send ends', async () => {
           const { button, submitters, dispatch } = await turboForm();
 
           button.click();
           // Nothing says the form is being sent yet, and a cancelled submit never does.
-          expect(button.loading).to.equal(false);
+          expect(await looksBusy(button)).to.equal(false);
 
           await dispatch('turbo:submit-start');
-          await button.updateComplete;
           button.click();
-          expect(button.loading).to.equal(true);
           expect(submitters.length).to.equal(1);
+          expect(await looksBusy(button)).to.equal(true);
 
           await dispatch('turbo:submit-end');
-          await button.updateComplete;
+          expect(await looksBusy(button)).to.equal(false);
           button.click();
           expect(submitters.length).to.equal(2);
         });
 
-        it('should leave alone a loading value the app set before the send started', async () => {
-          const { button, dispatch } = await turboForm();
-
-          button.click();
-          button.loading = true;
-          await dispatch('turbo:submit-start');
-          await dispatch('turbo:submit-end');
-
-          expect(button.loading).to.equal(true);
-        });
-
-        // Whatever the app listens on, and even when it starts to listen after the button does.
-        for (const [name, getTarget] of [
-          ['form', (form: HTMLFormElement) => form],
-          ['document', () => document],
-          ['window', () => window],
-        ] as [string, (form: HTMLFormElement) => EventTarget][]) {
-          it(`should leave alone a loading value the app set from a submit-start listener on the ${name}`, async () => {
-            const { form, button, dispatch } = await turboForm();
-
-            button.click();
-            getTarget(form).addEventListener('turbo:submit-start', () => (button.loading = true), { once: true });
-            await dispatch('turbo:submit-start');
-            await dispatch('turbo:submit-end');
-
-            expect(button.loading).to.equal(true);
-          });
-        }
-
-        it('should not get stuck loading when the send ends as soon as it starts', async () => {
-          const { button, dispatch } = await turboForm();
-
-          button.click();
-          await Promise.all([dispatch('turbo:submit-start'), dispatch('turbo:submit-end')]);
-
-          expect(button.loading).to.equal(false);
-        });
-
-        it('should let an app keep the button loading after the send ends', async () => {
+        it('should not be busy in a copy of the page made while Turbo is sending', async () => {
           const { form, button, dispatch } = await turboForm();
 
           button.click();
           await dispatch('turbo:submit-start');
-          expect(button.loading).to.equal(true);
-          form.addEventListener('turbo:submit-end', () => (button.loading = true));
-          await dispatch('turbo:submit-end');
+          expect(await looksBusy(button)).to.equal(true);
 
-          expect(button.loading).to.equal(true);
+          // Turbo keeps a copy like this one for the back button.
+          const copy = form.cloneNode(true) as HTMLFormElement;
+          form.after(copy);
+          const copiedButton = copy.querySelector<CsButton>('cs-button')!;
+          const { submitters } = fakeTurbo(copy);
+          await copiedButton.updateComplete;
+          copiedButton.click();
+
+          expect(submitters.length).to.equal(1);
+          expect(await looksBusy(copiedButton)).to.equal(false);
+          copy.remove();
         });
 
-        it('should stay loading when an older send ends after a newer one starts', async () => {
-          const { button, dispatch } = await turboForm();
+        it('should stay busy when a morph resets its attributes while Turbo is sending', async () => {
+          const { button, submitters, dispatch } = await turboForm();
+          const fromServer = button.cloneNode() as CsButton;
 
-          // Two clicks before Turbo starts either send.
           button.click();
+          await dispatch('turbo:submit-start');
+          await button.updateComplete;
+          for (const name of button.getAttributeNames()) {
+            if (!fromServer.hasAttribute(name)) {
+              button.removeAttribute(name);
+            }
+          }
           button.click();
-          await dispatch('turbo:submit-start', 0);
-          await dispatch('turbo:submit-start', 1);
-          await dispatch('turbo:submit-end', 0);
-          expect(button.loading).to.equal(true);
 
-          await dispatch('turbo:submit-end', 1);
-          expect(button.loading).to.equal(false);
+          expect(submitters.length).to.equal(1);
+          expect(await looksBusy(button)).to.equal(true);
         });
 
-        it('should not be loading in the copy Turbo keeps for the back button', async () => {
+        it("should never change the app's own loading value", async () => {
           const { button, dispatch } = await turboForm();
 
           button.click();
           await dispatch('turbo:submit-start');
           await button.updateComplete;
-          expect(button.hasAttribute('loading')).to.equal(true);
-          await dispatch('turbo:before-cache', 0, document.documentElement);
-          await button.updateComplete;
+          expect(button.loading).to.equal(false);
 
-          expect(button.hasAttribute('loading')).to.equal(false);
+          button.loading = true;
+          await dispatch('turbo:submit-end');
+          expect(button.loading).to.equal(true);
+          expect(await looksBusy(button)).to.equal(true);
+
+          button.loading = false;
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        it('should go busy when the app stops the submit-start event', async () => {
+          const { form, button, dispatch } = await turboForm();
+          form.addEventListener('turbo:submit-start', (event) => event.stopPropagation());
+
+          button.click();
+          await dispatch('turbo:submit-start');
+
+          expect(await looksBusy(button)).to.equal(true);
+        });
+
+        // Two clicks before Turbo starts either send. It cancels the first, which can still start last.
+        for (const [first, second] of [
+          [0, 1],
+          [1, 0],
+        ]) {
+          it(`should stay busy until both sends end when send ${first + 1} starts first`, async () => {
+            const { button, dispatch } = await turboForm();
+
+            button.click();
+            button.click();
+            await dispatch('turbo:submit-start', first);
+            await dispatch('turbo:submit-start', second);
+            await dispatch('turbo:submit-end', 0);
+            expect(await looksBusy(button)).to.equal(true);
+
+            await dispatch('turbo:submit-end', 1);
+            expect(await looksBusy(button)).to.equal(false);
+          });
+        }
+
+        it('should ignore a Turbo event that names no submitter', async () => {
+          const { form, button } = await turboForm();
+          const handleError = sinon.spy((event: ErrorEvent) => event.preventDefault());
+
+          button.click();
+          window.addEventListener('error', handleError);
+          form.dispatchEvent(new CustomEvent('turbo:submit-start', { bubbles: true }));
+          form.dispatchEvent(new CustomEvent('turbo:submit-end', { bubbles: true, detail: {} }));
+          window.removeEventListener('error', handleError);
+
+          expect(handleError.callCount).to.equal(0);
+          expect(await looksBusy(button)).to.equal(false);
         });
 
         it('should come back when the form is removed during the send', async () => {
@@ -541,11 +570,11 @@ describe('<cs-button>', () => {
 
           button.click();
           await dispatch('turbo:submit-start');
-          expect(button.loading).to.equal(true);
+          expect(await looksBusy(button)).to.equal(true);
           form.remove();
           await dispatch('turbo:submit-end', 0, document.documentElement);
 
-          expect(button.loading).to.equal(false);
+          expect(await looksBusy(button)).to.equal(false);
         });
 
         it('should submit when the button is outside the form and has a form attribute', async () => {

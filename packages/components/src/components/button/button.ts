@@ -82,6 +82,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   @state() invalid = false;
   @state() isIconButton = false;
+  // Not `loading`, which reflects: Turbo's copy of the page would keep it, and a morph would take it away mid-send.
+  @state() private isSending = false;
+  // A second click can start a send before the first one ends, so busy lasts until all of them have ended.
+  private readonly sends = new Set<HTMLElement>();
 
   @property() title = ''; // make reactive to pass through
 
@@ -111,7 +115,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   @property({ type: Boolean }) disabled = false;
 
   /**
-   * Draws the button in a loading state. A `type="submit"` button also sets this by itself while Turbo sends its form.
+   * Draws the button in a loading state and stops clicks. While Turbo sends its form, a `type="submit"` button does the
+   * same on its own, and this property doesn't change.
    */
   @property({ type: Boolean, reflect: true }) loading = false;
 
@@ -209,7 +214,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   private handleClick(event: PointerEvent) {
     // Prevent disabled and loading buttons from being clicked
-    if (this.disabled || this.loading) {
+    if (this.disabled || this.isBusy()) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -227,7 +232,14 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
 
     const lightDOMButton = this.constructLightDOMButton();
-    followTurboSend(lightDOMButton, this);
+    followTurboSend(lightDOMButton, (isSending) => {
+      if (isSending) {
+        this.sends.add(lightDOMButton);
+      } else {
+        this.sends.delete(lightDOMButton);
+      }
+      this.isSending = this.sends.size > 0;
+    });
 
     // form.append(lightDOMButton);
     this.parentElement?.append(lightDOMButton);
@@ -302,6 +314,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
   }
 
+  private isBusy() {
+    return this.loading || this.isSending;
+  }
+
   private isButton() {
     return this.href ? false : true;
   }
@@ -327,9 +343,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     this.customStates.set('link', this.isLink());
   }
 
-  @watch('loading', { waitUntilFirstUpdate: true })
+  @watch(['loading', 'isSending'], { waitUntilFirstUpdate: true })
   handleLoadingChange() {
-    this.customStates.set('loading', this.loading);
+    this.customStates.set('loading', this.isBusy());
   }
 
   // The first render is covered by the end slot's slotchange, so this only catches a later change.
@@ -388,7 +404,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
           button: true,
           caret: this.withCaret,
           disabled: isDisabled,
-          loading: this.loading,
+          loading: this.isBusy(),
           rtl: this.localize.dir() === 'rtl',
           'is-icon-button': this.isIconButton,
         })}
@@ -403,7 +419,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
         rel=${ifDefined(isLink && this.rel ? this.rel : undefined)}
         role=${ifDefined(isLink ? (isDisabledLink ? 'link' : undefined) : 'button')}
         aria-disabled=${ifDefined(isDisabledLink ? 'true' : undefined)}
-        aria-busy=${this.loading ? 'true' : 'false'}
+        aria-busy=${this.isBusy() ? 'true' : 'false'}
         tabindex=${isDisabled ? '-1' : '0'}
         @invalid=${this.isButton() ? this.handleInvalid : null}
         @click=${this.handleClick}
@@ -416,7 +432,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
             ? html` <cs-icon part="caret" class="caret" library="system" name="keyboard_arrow_down"></cs-icon> `
             : ''
         }
-        ${this.loading ? html`<cs-spinner part="spinner"></cs-spinner>` : ''}
+        ${this.isBusy() ? html`<cs-spinner part="spinner"></cs-spinner>` : ''}
       </${tag}>
     `;
   }
