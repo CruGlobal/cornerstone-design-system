@@ -7,7 +7,7 @@ import { expectAnimationDuration, expectNoMotion } from '../../internal/test/exp
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
-import { clickOnElement, dragElement } from '../../internal/test/pointer-utilities.js';
+import { clickOnElement, dragElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import { serialize } from '../../utilities/form.js';
 import type CsPopover from '../popover/popover.js';
 import type CsColorPicker from './color-picker.js';
@@ -32,16 +32,21 @@ describe('<cs-color-picker>', () => {
           await el.show();
           await settleAnimations(el);
 
-          const field = await axNodeInTree('cs-color-picker cs-input input');
-          const formatButton = await axNodeInTree('cs-color-picker [part~="format-button"] button');
+          const input = el.shadowRoot!.querySelector('cs-input')!;
+          const label = input.shadowRoot!.querySelector('[part~="form-control-label"]')!;
+          const formatButton = el.shadowRoot!.querySelector('[part~="format-button"]')!;
+          const tidy = (text: string | null) => text?.replace(/\s+/g, ' ').trim();
 
-          expect(field.name).to.equal('Current value');
-          expect(formatButton.name.replace(/\s+/g, ' ').trim()).to.equal('hex Toggle color format');
+          // Linux WebKit has no accessibility node for these, so in WebKit only check the DOM the names come from
+          if (!isWebkit) {
+            expect((await axNodeInTree('cs-color-picker cs-input input')).name).to.equal('Current value');
+            const { name } = await axNodeInTree('cs-color-picker [part~="format-button"] button');
+            expect(tidy(name)).to.equal('hex Toggle color format');
+          }
+          expect(tidy(label.textContent)).to.equal('Current value');
+          expect(tidy(formatButton.textContent)).to.equal('hex Toggle color format');
 
           // The field's name is for a screen reader, so it takes no room in the panel.
-          const label = el
-            .shadowRoot!.querySelector('cs-input')!
-            .shadowRoot!.querySelector('[part~="form-control-label"]')!;
           expect(label.getBoundingClientRect().width).to.equal(1);
         });
       });

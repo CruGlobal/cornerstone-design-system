@@ -149,7 +149,7 @@ describe('warning about ARIA on a wrapper host', () => {
         const replacement = async (tag: string, attribute: string) => {
           warn.resetHistory();
           const name = unsafeStatic(tag);
-          await fixture(html`<${name} ${markup([attribute])}></${name}>`);
+          await fixture(html`<${name} ${markup([attribute])}>${children(tag)}</${name}>`);
           await aTimeout(0);
           return warnedAbout(attribute)[0];
         };
@@ -159,7 +159,11 @@ describe('warning about ARIA on a wrapper host', () => {
         expect(await replacement('cs-input', 'aria-labelledby')).to.contain('cs-visually-hidden-label');
         expect(await replacement('cs-dialog', 'aria-label')).to.contain('Use the label attribute.');
         expect(await replacement('cs-copy-button', 'aria-label')).to.contain('copy-label');
-        expect(await replacement('cs-spinner', 'aria-label')).to.contain('no way to set that name yet');
+        expect(await replacement('cs-animated-image', 'aria-label')).to.contain('Use the alt attribute.');
+        expect(await replacement('cs-details', 'aria-label')).to.contain('Use the summary attribute or slot.');
+        for (const tag of ['cs-dropdown', 'cs-popover', 'cs-scroller', 'cs-spinner', 'cs-tab-group']) {
+          expect(await replacement(tag, 'aria-label'), tag).to.contain('no way to set that name yet');
+        }
         expect(await replacement('cs-button', 'aria-describedby')).to.contain('Use a <cs-tooltip>.');
         expect(await replacement('cs-input', 'aria-description')).to.contain(
           'hint attribute or slot or a <cs-tooltip>',
@@ -169,6 +173,7 @@ describe('warning about ARIA on a wrapper host', () => {
         expect(await replacement('cs-button', 'aria-current')).to.contain('not supported yet, so open an issue');
         expect(await replacement('cs-button', 'aria-pressed')).to.contain('not supported yet, so open an issue');
         expect(await replacement('cs-button', 'aria-expanded')).to.contain('<cs-dropdown>');
+        expect(await replacement('cs-button', 'aria-controls')).to.contain('not supported yet, so open an issue');
         expect(await replacement('cs-button', 'aria-disabled')).to.contain('Use the disabled attribute.');
         expect(await replacement('cs-button', 'role')).to.contain('remove it');
       });

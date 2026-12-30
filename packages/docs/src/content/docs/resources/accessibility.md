@@ -167,8 +167,11 @@ meant for the control, such as `aria-label`, `aria-describedby` or `aria-current
 reaches the control. Cornerstone does not copy it inward, because a copy either leaves the same ARIA on two elements
 or goes stale when your app changes the original.
 
-A wrapper logs a console warning when it carries such ARIA, or a `role`. The warning names what to use, or says that
-nothing does the job yet. `aria-hidden` and the live-region attributes do not warn. Use these instead:
+A wrapper logs a console warning when it carries a `role` or one of these: `aria-label`, `aria-labelledby`,
+`aria-describedby`, `aria-description`, `aria-current`, `aria-pressed`, `aria-disabled`, `aria-expanded`,
+`aria-haspopup` or `aria-controls`. The warning names what to use, or says that nothing does the job yet. Other ARIA,
+such as `aria-invalid`, does not warn, but it does not reach the control either. `aria-hidden` and the live-region
+attributes are different: they work on the wrapper. Use these instead:
 
 - **A name** comes from the content: visible text, or a `label` on a slotted `cs-icon` or `cs-avatar` when a button
   shows only an icon. A form control takes its `label`, except `cs-checkbox` and `cs-switch`, which are named by their
@@ -178,10 +181,10 @@ nothing does the job yet. `aria-hidden` and the live-region attributes do not wa
   technology yet (see [Known gaps](#known-gaps)).
 - **`aria-current`** has no way in yet. A `current` property on `cs-button` and `cs-breadcrumb-item` is planned
   (UIUX-213).
-- **`aria-pressed`** has no way in yet. Open an issue if you need it.
+- **`aria-pressed` and `aria-controls`** have no way in yet. Open an issue if you need one.
 - **`aria-disabled`**: use the `disabled` attribute instead, on a control that has one.
 - **`aria-expanded` and `aria-haspopup`** come from [`cs-dropdown`](/components/dropdown). Put the button in its
-  `trigger` slot, and the dropdown sets both on the control.
+  `trigger` slot, and the dropdown sets both on the control. For anything but a menu, they have no way in yet.
 
 ## Known gaps
 

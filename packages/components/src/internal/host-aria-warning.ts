@@ -24,8 +24,8 @@ const libraryValues = new WeakMap<Element, Map<string, string>>();
  * @internal
  *
  * Call before a component writes ARIA on another component's wrapper host, so the host does not warn about it. Only
- * that value is let through: an app's own value still warns. `cs-breadcrumb` is the one caller, until
- * `cs-breadcrumb-item` has a `current` property (UIUX-213).
+ * that value is let through: an app's own value still warns. `cs-tooltip` calls it for a wrapper the app gave a role.
+ * `cs-breadcrumb` calls it only until `cs-breadcrumb-item` has a `current` property (UIUX-213).
  */
 export function allowLibraryAria(element: Element, attribute: string, value: string) {
   const values = libraryValues.get(element) ?? new Map<string, string>();
@@ -102,14 +102,16 @@ class HostAriaWarningController implements ReactiveController {
       }
       case 'aria-expanded':
       case 'aria-haspopup':
-      case 'aria-controls':
-        return 'For a menu, use <cs-dropdown> with a <cs-button> in its trigger slot, which handles this for you.';
+        return (
+          'For a menu, use <cs-dropdown> with a <cs-button> in its trigger slot, which sets it for you. For anything ' +
+          'else, this is not supported yet, so open an issue if you need it.'
+        );
       case 'aria-disabled':
         return 'disabled' in host ? 'Use the disabled attribute.' : unsupported;
       case 'role':
         return 'A role stays on the wrapper and never reaches the control, so remove it.';
       default:
-        // `aria-current` and `aria-pressed` have no property yet.
+        // `aria-controls`, `aria-current` and `aria-pressed` have no way in yet.
         return unsupported;
     }
   }
