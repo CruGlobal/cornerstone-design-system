@@ -1,7 +1,9 @@
 import { aTimeout, expect } from '@open-wc/testing';
 import { html, unsafeStatic } from 'lit/static-html.js';
 import sinon from 'sinon';
+import { expectReleased } from './test/expect-released.js';
 import { fixtures } from './test/fixture.js';
+import { isChromium } from './test/pointer-utilities.js';
 
 // Every host that wraps the element owning its role (docs/research/host-aria.md on research/host-aria, section 2,
 // plus the wrappers added since). `cs-split-panel` and `cs-comparison` are out of scope there.
@@ -145,6 +147,16 @@ describe('warning about ARIA on a wrapper host', () => {
         });
       }
 
+      it('says which element it is about in words, and never logs the element', async () => {
+        await fixture(html`<form id="profile"><cs-button class="save" aria-label="x">Save</cs-button></form>`);
+        await aTimeout(0);
+
+        const calls = warn.getCalls().filter((call) => String(call.args[0]).includes('from its host element'));
+        expect(calls.length).to.equal(1);
+        expect(calls[0].args.length).to.equal(1);
+        expect(calls[0].args[0]).to.match(/ Found on: <cs-button class="save"> in <form id="profile">$/);
+      });
+
       it('names what each component really has', async () => {
         const replacement = async (tag: string, attribute: string) => {
           warn.resetHistory();
@@ -272,6 +284,17 @@ describe('warning about ARIA on a wrapper host', () => {
         await aTimeout(0);
         expect(warnedAbout('aria-current').length).to.equal(1);
       });
+    });
+  }
+});
+
+// Outside the block above, because its stub would keep the element alive itself.
+describe('memory after warning about ARIA on a wrapper host', () => {
+  for (const fixture of fixtures) {
+    // Skipped on Firefox, where an element that never logged is not collected either, and on WebKit, which does not
+    // promise to collect everything unused. The leak was in Chromium.
+    (isChromium ? it : it.skip)(`lets go of the element with "${fixture.type}" rendering`, async () => {
+      await expectReleased(() => fixture(html`<cs-button aria-label="x">Save</cs-button>`));
     });
   }
 });

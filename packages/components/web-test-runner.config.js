@@ -106,6 +106,21 @@ function axNodePlugin() {
   };
 }
 
+// The `request-gc` command behind `src/internal/test/expect-released.ts`, since a page cannot collect its own garbage.
+function requestGcPlugin() {
+  return {
+    name: 'request-gc-command',
+    async executeCommand({ command, session }) {
+      if (command !== 'request-gc') {
+        return undefined;
+      }
+
+      await session.browser.getPage(session.id).requestGC();
+      return { requested: true };
+    },
+  };
+}
+
 export default {
   rootDir: '.',
   files, // "default" group — every test file, or this run's shard of them
@@ -171,6 +186,7 @@ export default {
     // Both call Playwright's deprecated `page.accessibility`. Check it still exists before raising the Playwright pin.
     a11ySnapshotPlugin(),
     axNodePlugin(),
+    requestGcPlugin(),
   ],
   browsers,
   testRunnerHtml: (testFramework) => `

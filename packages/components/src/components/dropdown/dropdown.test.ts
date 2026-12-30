@@ -5,9 +5,10 @@ import sinon from 'sinon';
 import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
+import { expectReleased } from '../../internal/test/expect-released.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { clientFixture, fixtures } from '../../internal/test/fixture.js';
-import { isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
+import { isChromium, isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
 import type CsButton from '../button/button.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
@@ -323,7 +324,7 @@ describe('<cs-dropdown>', () => {
           const warnings = await triggerWarnings(async () => {
             el = await fixture<CsDropdown>(html`
               <cs-dropdown>
-                <cs-avatar slot="trigger" label="Account"></cs-avatar>
+                <cs-avatar class="account" slot="trigger" label="Account"></cs-avatar>
                 <cs-dropdown-item>One</cs-dropdown-item>
               </cs-dropdown>
             `);
@@ -347,12 +348,28 @@ describe('<cs-dropdown>', () => {
             .to.include('not a <cs-avatar>')
             .and.include('Use a <cs-button slot="trigger"> as the trigger')
             .and.include('only non-interactive content inside it');
-          expect(warnings[0].args[1] === trigger).to.be.true;
-          expect(warnings[0].args[2] === el).to.be.true;
+          // Text only: a browser keeps every element it logs alive.
+          expect(warnings[0].args.length).to.equal(1);
+          expect(warnings[0].args[0]).to.match(/ Found on: <cs-avatar class="account">$/);
           for (const attribute of ['aria-haspopup', 'aria-expanded', 'id']) {
             expect(trigger.hasAttribute(attribute), attribute).to.be.false;
           }
         });
+
+        // Skipped outside Chromium for the reasons in `host-aria-warning.test.ts`.
+        (isChromium ? it : it.skip)(
+          'should let go of a dropdown and its trigger after warning about them',
+          async () => {
+            await expectReleased(() =>
+              fixture<CsDropdown>(html`
+                <cs-dropdown>
+                  <span slot="trigger">Actions</span>
+                  <cs-dropdown-item>One</cs-dropdown-item>
+                </cs-dropdown>
+              `),
+            );
+          },
+        );
 
         it('should put no popup state inside a cs-* trigger that is not a cs-button', async () => {
           let el!: CsDropdown;
@@ -396,7 +413,7 @@ describe('<cs-dropdown>', () => {
             await nextFrame();
           });
 
-          expect(warnings.map((call) => call.args[1] === first)).to.deep.equal([true, false]);
+          expect(warnings.map((call) => /not a <(\w+)>/.exec(call.args[0])?.[1])).to.deep.equal(['span', 'div']);
         });
 
         it('should not warn about a button trigger, and put popup state on a native one', async () => {

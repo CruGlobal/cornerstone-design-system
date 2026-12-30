@@ -9,6 +9,9 @@ export const isWebkit =
   !navigator.userAgent.includes('Chrome') &&
   !navigator.userAgent.includes('Chromium');
 
+/** True on Chromium, whether or not it is headless. */
+export const isChromium = navigator.userAgent.includes('Chrome');
+
 function determineMousePosition(el: Element, position: string, offsetX: number, offsetY: number) {
   const { x, y, width, height } = el.getBoundingClientRect();
   const centerX = Math.floor(x + window.pageXOffset + width / 2);

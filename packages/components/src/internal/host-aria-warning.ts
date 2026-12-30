@@ -1,5 +1,6 @@
 import { isServer, type LitElement, type ReactiveController } from 'lit';
 import { hasAriaContract } from './aria-contract.js';
+import { describeElement } from './describe-element.js';
 
 // The accessibility page lists these for app developers, so change it with this list. The docs package's
 // `test:host-aria` compares the two.
@@ -75,8 +76,7 @@ class HostAriaWarningController implements ReactiveController {
       this.warned.add(attribute);
       console.warn(
         `<${this.host.localName}> does not apply ${attribute} from its host element to the control inside it. ` +
-          this.replacementFor(attribute),
-        this.host,
+          `${this.replacementFor(attribute)} Found on: ${describeElement(this.host)}`,
       );
     }
   }
