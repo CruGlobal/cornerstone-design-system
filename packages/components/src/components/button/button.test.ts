@@ -947,6 +947,29 @@ describe('<cs-button>', () => {
               });
             }
 
+            // React sets the property to undefined for `type={condition ? 'submit' : undefined}`.
+            for (const [name, setType] of [
+              ['undefined', (button: CsButton) => Object.assign(button, { type: undefined })],
+              ['null', (button: CsButton) => Object.assign(button, { type: null })],
+              ['an empty string', (button: CsButton) => button.setAttribute('type', '')],
+              ['a word it does not know', (button: CsButton) => button.setAttribute('type', 'link')],
+              ['a removed attribute', (button: CsButton) => button.removeAttribute('type')],
+            ] as const) {
+              it(`should do nothing when its type is ${name}`, async () => {
+                const { button, actions } = await typeForm('submit');
+                button.setAttribute('type', 'submit');
+                await button.updateComplete;
+
+                setType(button);
+                button.click();
+                await button.updateComplete;
+                await clickOnElement(button);
+
+                expect(actions).to.deep.equal([]);
+                expect(button.shadowRoot!.querySelector('button')!.type).to.equal('button');
+              });
+            }
+
             it('should send nothing when a click listener makes it a link', async () => {
               const { button, actions } = await typeForm('submit');
               button.addEventListener('click', () => (button.href = '#'));

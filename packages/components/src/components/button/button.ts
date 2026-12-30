@@ -232,14 +232,14 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   // The browser acts on the inner button's type at the end of the click, so it can't wait for the next render: a script or
   // a click listener may have just changed it. Hydration doesn't correct the server's type either.
   private syncInnerType() {
-    if (this.button.localName !== 'button') {
-      return;
+    if (this.button.localName === 'button') {
+      this.button.setAttribute('type', this.innerType());
     }
-    if (this.type) {
-      this.button.setAttribute('type', this.type);
-    } else {
-      this.button.removeAttribute('type');
-    }
+  }
+
+  // A native button with no type, or one it doesn't know, submits. This one does nothing, like its default.
+  private innerType() {
+    return this.type === 'submit' || this.type === 'reset' ? this.type : 'button';
   }
 
   // The form is sent with a native button beside this one, so `event.submitter`, its data and Turbo see a real button.
@@ -514,7 +514,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
           'is-icon-button': this.isIconButton,
         })}
         ?disabled=${ifDefined(isLink ? undefined : this.disabled)}
-        type=${ifDefined(isLink ? undefined : this.type)}
+        type=${ifDefined(isLink ? undefined : this.innerType())}
         form=${ifDefined(isLink ? undefined : 'form')}
         title=${this.title /* An empty title prevents browser validation tooltips from appearing on hover */}
         name=${ifDefined(isLink ? undefined : this.name)}
