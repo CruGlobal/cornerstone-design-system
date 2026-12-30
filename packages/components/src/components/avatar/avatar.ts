@@ -39,7 +39,8 @@ export default class CsAvatar extends CornerstoneElement {
 
   /**
    * A label to use to describe the avatar to assistive devices. Leave it out when nearby text already names the person
-   * or object: an avatar with no label is hidden from assistive devices.
+   * or object: an avatar with no label is hidden from assistive devices, though WebKit still exposes its text. An avatar
+   * that is all a button or link holds needs a label, because a slotted icon's own label is hidden with it.
    */
   @property() label = '';
 
@@ -98,11 +99,9 @@ export default class CsAvatar extends CornerstoneElement {
     let avatarWithoutImage: ReturnType<typeof html>;
 
     if (this.initials) {
-      avatarWithoutImage = html`
-        <div part="initials" class="initials" role=${role} aria-label=${ariaLabel} aria-hidden=${ariaHidden}>
-          ${this.initials}
-        </div>
-      `;
+      // Kept on one line, because an inherited `white-space: pre` would show the line breaks Prettier adds.
+      // prettier-ignore
+      avatarWithoutImage = html`<div part="initials" class="initials" role=${role} aria-label=${ariaLabel} aria-hidden=${ariaHidden}>${this.initials}</div>`;
     } else {
       avatarWithoutImage = html`
         <div part="icon" class="icon" role=${role} aria-label=${ariaLabel} aria-hidden=${ariaHidden}>

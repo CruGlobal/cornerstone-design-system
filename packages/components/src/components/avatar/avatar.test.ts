@@ -16,6 +16,21 @@ const forms = [
   { name: 'the default icon', part: 'icon', image: '', initials: '' },
 ];
 
+/** Icon slot content that has a name or text of its own. */
+const slotted = [
+  {
+    name: 'a labelled icon',
+    template: html`<cs-avatar><cs-icon slot="icon" name="star" library="system" label="Star"></cs-icon></cs-avatar>`,
+    shownInWebkit: false,
+  },
+  { name: 'text', template: html`<cs-avatar><span slot="icon">X</span></cs-avatar>`, shownInWebkit: true },
+  {
+    name: 'an image with alt text',
+    template: html`<cs-avatar><img slot="icon" src=${pixel} alt="Star" /></cs-avatar>`,
+    shownInWebkit: true,
+  },
+];
+
 /** What the page exposes to assistive tech, below its root. */
 async function treeContent() {
   await nextFrame();
@@ -69,7 +84,7 @@ describe('<cs-avatar>', () => {
             expect(box.getAttribute('aria-hidden')).to.equal('true');
             expect(box.hasAttribute('role')).to.be.false;
             expect(box.hasAttribute('aria-label')).to.be.false;
-            // WebKit still reports the initials as text: a recorded gap on the accessibility page (UIUX-371).
+            // WebKit still reports the initials: a recorded gap on the accessibility page (UIUX-371).
             if (!(isWebkit && part === 'initials')) {
               expect(await treeContent()).to.deep.equal([]);
             }
@@ -77,12 +92,18 @@ describe('<cs-avatar>', () => {
           });
         }
 
-        it('should hide slotted icon content when there is no label', async () => {
-          await fixture<CsAvatar>(
-            html`<cs-avatar><cs-icon slot="icon" name="star" library="system" label="Star"></cs-icon></cs-avatar>`,
-          );
-          expect(await treeContent()).to.deep.equal([]);
-        });
+        for (const { name, template, shownInWebkit } of slotted) {
+          it(`should hide ${name} in the icon slot when there is no label`, async () => {
+            const el = await fixture<CsAvatar>(template);
+            const wrapper = el.shadowRoot!.querySelector('[part~="icon"]')!;
+            expect(wrapper.getAttribute('aria-hidden')).to.equal('true');
+            expect(wrapper.hasAttribute('role')).to.be.false;
+            // WebKit still reports slotted text and images: the same recorded gap as the initials (UIUX-371).
+            if (!(isWebkit && shownInWebkit)) {
+              expect(await treeContent()).to.deep.equal([]);
+            }
+          });
+        }
 
         it('should follow a label that is added and removed', async () => {
           const el = await fixture<CsAvatar>(html`<cs-avatar initials="AB"></cs-avatar>`);
@@ -142,6 +163,11 @@ describe('<cs-avatar>', () => {
           const img = el.shadowRoot!.querySelector('[part~="image"]')!;
           expect(img).to.exist;
           expect(img.getAttribute('src')).to.equal(src);
+        });
+
+        it('should put no space around the initials', async () => {
+          const el = await fixture<CsAvatar>(html`<cs-avatar initials="AB" label="Avatar"></cs-avatar>`);
+          expect(el.shadowRoot!.querySelector('[part~="initials"]')!.textContent).to.equal('AB');
         });
 
         it('should render initials when initials property is set', async () => {
