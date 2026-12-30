@@ -79,6 +79,16 @@ The hidden form value is canonical ISO 8601 (`YYYY-MM-DD`), regardless of the lo
 
 ## Examples
 
+### Label
+
+Use the `label` attribute to say which date you want. It labels the three fields as a group. For labels that contain HTML, use the `label` slot instead.
+
+Every known date needs a label, even when it doesn't show. To hide one, see [Visually Hidden Input Parts](/utilities/visually-hidden#visually-hidden-input-parts).
+
+```html {.example}
+<cs-known-date label="When were you born?"></cs-known-date>
+```
+
 ### Initial Value
 
 Set the `value` attribute to an ISO date to pre-fill the three fields.

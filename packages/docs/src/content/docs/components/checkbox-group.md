@@ -28,6 +28,8 @@ Checkboxes in a group remain independent form controls with their own `name`, `v
 
 Use the `label` attribute to give the group an accessible label. For labels that contain HTML, use the `label` slot instead.
 
+Every group needs a label, even when it doesn't show. To hide one, see [Visually Hidden Input Parts](/utilities/visually-hidden#visually-hidden-input-parts).
+
 ```html {.example}
 <cs-checkbox-group label="Toppings">
   <cs-checkbox name="pepperoni">Pepperoni</cs-checkbox>

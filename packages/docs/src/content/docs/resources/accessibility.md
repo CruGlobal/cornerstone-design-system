@@ -165,17 +165,21 @@ ARIA you put on a `cs-*` element works only when that element owns its role.
 and `cs-rating`. The real control sits inside the component's shadow root, and the host around it has no role. ARIA
 meant for the control, such as `aria-label`, `aria-describedby` or `aria-current`, stays on that wrapper and never
 reaches the control. Cornerstone does not copy it inward, because a copy either leaves the same ARIA on two elements
-or goes stale when your app changes the original. A wrapper logs a console warning when it carries such ARIA, or a
-`role`, and names what to use. `aria-hidden` and the live-region attributes do not warn. Use these instead:
+or goes stale when your app changes the original.
+
+A wrapper logs a console warning when it carries such ARIA, or a `role`. The warning names what to use, or says that
+nothing does the job yet. `aria-hidden` and the live-region attributes do not warn. Use these instead:
 
 - **A name** comes from the content: visible text, or a `label` on a slotted `cs-icon` or `cs-avatar` when a button
-  shows only an icon. A form control takes its `label`. `cs-button` has no `label` of its own.
+  shows only an icon. A form control takes its `label`, except `cs-checkbox` and `cs-switch`, which are named by their
+  content. `cs-button` has no `label` of its own.
 - **A description** comes from `hint` on a form control, or from a [`cs-tooltip`](/components/tooltip). A tooltip
   reaches the control inside `cs-button` and `cs-input`. On the other wrappers its text does not reach assistive
   technology yet (see [Known gaps](#known-gaps)).
 - **`aria-current`** has no way in yet. A `current` property on `cs-button` and `cs-breadcrumb-item` is planned
   (UIUX-213).
-- **`aria-pressed`** has no way in yet.
+- **`aria-pressed`** has no way in yet. Open an issue if you need it.
+- **`aria-disabled`**: use the `disabled` attribute instead, on a control that has one.
 - **`aria-expanded` and `aria-haspopup`** come from [`cs-dropdown`](/components/dropdown). Put the button in its
   `trigger` slot, and the dropdown sets both on the control.
 

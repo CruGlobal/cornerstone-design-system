@@ -21,6 +21,20 @@ description: "Radio groups wrap a set of radios so they function as a single for
 
 ## Examples
 
+### Label
+
+Use the `label` attribute to give the group an accessible label. For labels that contain HTML, use the `label` slot instead.
+
+Every group needs a label, even when it doesn't show. To hide one, see [Visually Hidden Input Parts](/utilities/visually-hidden#visually-hidden-input-parts).
+
+```html {.example}
+<cs-radio-group label="Coffee roast" name="roast">
+  <cs-radio value="light">Light roast</cs-radio>
+  <cs-radio value="medium">Medium roast</cs-radio>
+  <cs-radio value="dark">Dark roast</cs-radio>
+</cs-radio-group>
+```
+
 ### Initial Value
 
 Use the `value` attribute on the radio group to set the initially selected radio. Match it to the `value` of the radio that should start checked, just like native HTML.
