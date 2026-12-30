@@ -175,7 +175,7 @@ describe('warning about ARIA on a wrapper host', () => {
         expect(await replacement('cs-button', 'aria-expanded')).to.contain('<cs-dropdown>');
         expect(await replacement('cs-button', 'aria-controls')).to.contain('not supported yet, so open an issue');
         expect(await replacement('cs-button', 'aria-disabled')).to.contain('Use the disabled attribute.');
-        expect(await replacement('cs-button', 'role')).to.contain('remove it');
+        expect(await replacement('cs-button', 'role')).to.contain('Remove it if you meant it for the control');
       });
 
       it('stays silent about what Cornerstone components write themselves', async () => {
@@ -217,8 +217,31 @@ describe('warning about ARIA on a wrapper host', () => {
         `);
         await aTimeout(100);
 
+        const tooltip = document.querySelector('cs-tooltip[for="with-role"]')!;
+        expect(document.querySelector('#with-role')!.getAttribute('aria-describedby')).to.equal(tooltip.id);
         expect(warnedAbout('role').length).to.equal(1);
         expect(warnedAbout('aria-describedby').length).to.equal(0);
+      });
+
+      it('warns about what changed while the element was off the page, and does not repeat itself', async () => {
+        const el = await fixture(html`<cs-button aria-label="x">Save</cs-button>`);
+        const parent = el.parentElement!;
+        await aTimeout(0);
+        expect(messages().length).to.equal(1);
+
+        el.remove();
+        el.setAttribute('aria-current', 'page');
+        await aTimeout(0);
+        expect(messages().length).to.equal(1);
+
+        parent.append(el);
+        await aTimeout(0);
+        expect(warnedAbout('aria-label').length).to.equal(1);
+        expect(warnedAbout('aria-current').length).to.equal(1);
+
+        el.setAttribute('aria-pressed', 'true');
+        await aTimeout(0);
+        expect(warnedAbout('aria-pressed').length).to.equal(1);
       });
 
       it('stays silent when one of two tooltips on that wrapper goes away', async () => {
