@@ -625,6 +625,24 @@ describe('<cs-button>', () => {
           expect(await looksBusy(button)).to.equal(false);
         });
 
+        it('should not be busy once a morph makes it another kind of button during the send', async () => {
+          const { button, dispatch } = await turboForm();
+          button.click();
+          await dispatch('turbo:submit-start');
+          await button.updateComplete;
+          expect(button.customStates.has('loading')).to.equal(true);
+
+          const handleClick = sinon.spy();
+          button.addEventListener('click', handleClick);
+          button.type = 'button';
+          await button.updateComplete;
+          button.click();
+
+          expect(handleClick.callCount).to.equal(1);
+          expect(button.customStates.has('loading')).to.equal(false);
+          expect(button.shadowRoot!.querySelector('cs-spinner')).to.equal(null);
+        });
+
         it('should come back when the form is removed during the send', async () => {
           const container = await fixture<HTMLDivElement>(html`
             <div>

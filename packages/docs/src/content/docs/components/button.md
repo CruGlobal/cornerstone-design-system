@@ -326,13 +326,14 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 </div>
 ```
 
-With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from `turbo:submit-start` to `turbo:submit-end`, whether the send works or fails, and clicking it again in that time does nothing. The `loading` property doesn't change. If your code sets `loading` too, the button stays busy until both are done.
+With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from `turbo:submit-start` to `turbo:submit-end`, whether the send works or fails, and clicking it again in that time does nothing. The `loading` property doesn't change. You don't need to set `loading` for these sends. If your code sets it too, the button stays busy until both are done, and the Back button can bring back a button that is still loading unless you clear it on `turbo:submit-end`.
 
 This stops most double sends, not all of them, so keep a check for duplicates on your server. The form can still be sent twice:
 
-- By pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`.
-- By a click after the send works but before the next page shows. Turbo ends the send first, so its own buttons have this gap too.
+- By pressing <kbd>Enter</kbd> in a native field, such as a plain `<input>`, or by a script that calls `form.requestSubmit()`.
+- By a click after the send works but before the page shows the reply. Turbo ends the send first, so a plain `<button>` has this gap too.
 - By another submit button in the same form.
+- By a click after a page refresh with morphing replaces the button during the send. Give the button an `id`, so Turbo keeps it.
 
 A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there. Clear it on `pageshow` when `event.persisted` is true, or the Back button can bring back a button that is still loading.
 

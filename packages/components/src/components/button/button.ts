@@ -77,6 +77,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   assumeInteractionOn = ['click'];
   private readonly localize = new LocalizeController(this);
   private readonly ariaContract = new AriaContractController(this, () => this.button);
+  // A second click can start a send before the first one ends, so busy lasts until all of them have ended.
+  private readonly sends = new Set<HTMLElement>();
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
   @query('slot:not([name])') labelSlot: HTMLSlotElement;
@@ -86,8 +88,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   @state() isIconButton = false;
   // Not `loading`, which reflects: Turbo's copy of the page would keep it, and a morph would take it away mid-send.
   @state() private isSending = false;
-  // A second click can start a send before the first one ends, so busy lasts until all of them have ended.
-  private readonly sends = new Set<HTMLElement>();
 
   @property() title = ''; // make reactive to pass through
 
@@ -125,7 +125,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   @property({ type: Boolean }) disabled = false;
 
   /**
-   * Draws the button in a loading state and stops clicks. When a click on a `type="submit"` button makes Turbo send its
+   * Draws the button in a loading state, and clicking it does nothing. When a click on a `type="submit"` button makes Turbo send its
    * form, that button does the same on its own until the send ends, and this property doesn't change.
    */
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -333,7 +333,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   }
 
   private isBusy() {
-    return this.loading || this.isSending;
+    // Only while it is still a submit button: a morph can turn this element into another button during the send.
+    return this.loading || (this.isSending && this.type === 'submit');
   }
 
   private isButton() {
@@ -371,7 +372,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     this.customStates.set('link', this.isLink());
   }
 
-  @watch(['loading', 'isSending'], { waitUntilFirstUpdate: true })
+  @watch(['loading', 'isSending', 'type'], { waitUntilFirstUpdate: true })
   handleLoadingChange() {
     this.customStates.set('loading', this.isBusy());
   }
