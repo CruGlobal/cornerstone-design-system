@@ -31,6 +31,27 @@ const slotted = [
   },
 ];
 
+/** Controls named only by the avatar inside them. */
+const controls = [
+  {
+    name: 'a button',
+    selector: 'cs-button [part~="button"]',
+    template: html`<cs-button><cs-avatar initials="AB" label="Account"></cs-avatar></cs-button>`,
+  },
+  {
+    name: 'a button whose avatar holds a labelled icon',
+    selector: 'cs-button [part~="button"]',
+    template: html`<cs-button
+      ><cs-avatar label="Account"><cs-icon slot="icon" name="star" library="system" label="Star"></cs-icon></cs-avatar
+    ></cs-button>`,
+  },
+  {
+    name: 'a link',
+    selector: 'a[href]',
+    template: html`<a href="#account"><cs-avatar label="Account"></cs-avatar></a>`,
+  },
+];
+
 /** What the page exposes to assistive tech, below its root. */
 async function treeContent() {
   await nextFrame();
@@ -102,6 +123,14 @@ describe('<cs-avatar>', () => {
             if (!(isWebkit && shownInWebkit)) {
               expect(await treeContent()).to.deep.equal([]);
             }
+          });
+        }
+
+        for (const { name, selector, template } of controls) {
+          it(`should name ${name} from the avatar's label`, async () => {
+            await fixture(template);
+            const node = await axNodeInTree(selector);
+            expect(node.name).to.equal('Account');
           });
         }
 

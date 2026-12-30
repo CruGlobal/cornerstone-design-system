@@ -852,7 +852,7 @@ export default class CsDropdown extends CornerstoneElement {
     console.warn(
       `The trigger of a <cs-dropdown> must be a <cs-button> or a <button>, not a <${localName}>, or keyboard users ` +
         `may not be able to open it. Use a <cs-button slot="trigger"> as the trigger, and put only non-interactive ` +
-        `content inside it, such as text, an icon or an avatar.`,
+        `content inside it, such as text, or an icon or an avatar with a label.`,
       trigger,
       this,
     );
