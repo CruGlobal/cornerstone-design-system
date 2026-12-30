@@ -102,7 +102,6 @@
     "@ctrl/tinycolor": "4.1.0",
     "@floating-ui/dom": "^1.6.13",
     "@konnorr/qr-creator": "^1.0.1",
-    "@lit-labs/ssr": "^4.1.0",
     "@lit-labs/ssr-client": "^1.1.8",
     "@lit/context": "^1.1.6",
     "@lit/react": "^1.0.8",
@@ -113,11 +112,20 @@
     "marked": "^11.2.0",
     "nanoid": "^5.1.5"
   },
+  "peerDependencies": {
+    "@lit-labs/ssr": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@lit-labs/ssr": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@ast-grep/cli": "0.45.0",
     "@cruglobal/cornerstone-build-tools": "*",
     "@custom-elements-manifest/analyzer": "^0.11.0",
     "@eslint/js": "^10.0.1",
+    "@lit-labs/ssr": "^4.1.0",
     "@lit-labs/testing": "^0.2.5",
     "@open-wc/testing": "^5.0.0",
     "@types/mocha": "^10.0.10",
