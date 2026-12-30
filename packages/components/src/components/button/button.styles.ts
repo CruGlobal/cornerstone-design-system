@@ -26,7 +26,10 @@ const forwardsOnlyGraphics = unsafeCSS(
   `:has(> slot:not([slot])):has(${labelledGraphic}):not(:has(slot:not(:only-child))):not(:has(:not(slot, ${allowedInLabel})))`,
 );
 
-/* The width is a minimum, so a labelled graphic beside text loses its side padding for a moment but never spills out. */
+/*
+ * Without a caret, the label sets the width, not the button, so an outer ::part(button) width wins here as it does on a
+ * hydrated icon button. It is a minimum, so a labelled graphic beside text loses its side padding for a moment but never spills out.
+ */
 const unreadIconButton = css`
   .button.is-label-unread {
     flex-direction: row;
@@ -35,17 +38,23 @@ const unreadIconButton = css`
     min-width: var(--cs-form-control-height);
     height: var(--cs-form-control-height);
     min-height: var(--_button-min-height, auto);
-    padding: 0;
+    padding: 0 var(--cs-form-control-padding-inline);
     outline-offset: calc(var(--cs-focus-ring-offset) * 2);
   }
 
-  .button.is-label-unread.caret {
-    padding: 0 var(--cs-form-control-padding-inline);
+  /* !important because an outer ::part(button) padding would widen this, and it can't widen a hydrated icon button. */
+  .button.is-label-unread:not(.caret) {
+    min-width: auto;
+    padding: 0 !important;
   }
 
   .is-label-unread .label {
     display: flex;
     justify-content: center;
+  }
+
+  .is-label-unread:not(.caret) .label {
+    min-width: calc(var(--cs-form-control-height) - 2 * var(--cs-form-control-border-width));
   }
 
   .button.is-label-unread [part='caret'] {

@@ -1281,6 +1281,49 @@ describe('<cs-button>', () => {
       });
     }
 
+    describe('with an outer ::part(button) style', () => {
+      const iconButton = html`<cs-button defer-hydration class="outer"
+        ><cs-icon library="system" name="settings" label="Settings"></cs-icon
+      ></cs-button>`;
+      let style: HTMLStyleElement;
+
+      beforeEach(() => {
+        style = document.createElement('style');
+        document.head.append(style);
+      });
+
+      afterEach(() => style.remove());
+
+      for (const { title, css, width } of [
+        { title: 'a narrower width', css: 'width: 20px; padding: 0', width: 20 },
+        { title: 'a wider width', css: 'width: 80px', width: 80 },
+        { title: 'padding', css: 'padding-inline: 12px', width: undefined },
+      ]) {
+        it(`should already be its final size with ${title}`, async () => {
+          style.textContent = `.outer::part(button) { ${css} }`;
+          const el = await serverRender(iconButton);
+          const before = sizeOf(el);
+          const height = Math.round(formControlHeight(partOf(el, 'button')) * 10) / 10;
+          expect(before).to.deep.equal({ width: width ?? height, height });
+
+          // The icon stays in the middle, whatever the button's width.
+          const icon = el.querySelector('cs-icon')!;
+          const middleOf = (element: Element) => {
+            const { left, width: elementWidth } = element.getBoundingClientRect();
+            return left + elementWidth / 2;
+          };
+          const iconMiddle = middleOf(icon);
+          expect(iconMiddle).to.be.closeTo(middleOf(partOf(el, 'button')), 0.5);
+
+          await hydrate(el);
+          await waitUntil(() => el.matches(':state(icon-button)'));
+          await el.updateComplete;
+          expect(sizeOf(el)).to.deep.equal(before);
+          expect(middleOf(icon)).to.be.closeTo(iconMiddle, 0.5);
+        });
+      }
+    });
+
     // A wrapper component passes its icon through a slot of its own, as cs-page does for its menu button.
     describe('with a slot forwarded into the label', () => {
       /**

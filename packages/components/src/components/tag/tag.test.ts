@@ -1,10 +1,45 @@
-import { expect } from '@open-wc/testing';
+import { ssrNonHydratedFixture } from '@lit-labs/testing/fixtures.js';
+import { expect, waitUntil } from '@open-wc/testing';
 import { html } from 'lit';
 import { expectEvent } from '../../internal/test/expect-event.js';
-import { fixtures } from '../../internal/test/fixture.js';
+import { fixtures, serverModulesFor } from '../../internal/test/fixture.js';
+import type CsButton from '../button/button.js';
 import type CsTag from './tag.js';
 
 describe('<cs-tag>', () => {
+  // Not in the fixtures loop: these look at the server's markup before it hydrates.
+  for (const { title, template } of [
+    { title: 'the default size', template: html`<cs-tag defer-hydration with-remove>Test</cs-tag>` },
+    { title: 'size xl', template: html`<cs-tag defer-hydration with-remove size="xl">Test</cs-tag>` },
+  ]) {
+    it(`should draw the remove button at its final size before hydration at ${title}`, async () => {
+      const el = await ssrNonHydratedFixture<CsTag>(template, {
+        base: import.meta.url,
+        modules: serverModulesFor(template),
+      });
+      const removeButton = el.shadowRoot!.querySelector<CsButton>('[part~="remove-button"]')!;
+      const button = removeButton.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+      const sizes = () => {
+        const { width, height } = button.getBoundingClientRect();
+        return { width, height, tag: el.getBoundingClientRect().width };
+      };
+
+      expect(removeButton.hasUpdated).to.equal(false);
+      const before = sizes();
+      const fontSize = parseFloat(getComputedStyle(button).fontSize);
+      expect(before.width).to.be.closeTo(fontSize, 0.1);
+      expect(before.height).to.be.closeTo(fontSize, 0.1);
+
+      el.removeAttribute('defer-hydration');
+      await waitUntil(() => removeButton.matches(':state(icon-button)'));
+      await removeButton.updateComplete;
+      const after = sizes();
+      expect(after.width).to.be.closeTo(before.width, 0.1);
+      expect(after.height).to.be.closeTo(before.height, 0.1);
+      expect(after.tag).to.be.closeTo(before.tag, 0.1);
+    });
+  }
+
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
       describe('accessibility', () => {
