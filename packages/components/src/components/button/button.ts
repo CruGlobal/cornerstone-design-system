@@ -198,7 +198,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
   connectedCallback() {
     super.connectedCallback();
-    sendWatchers.add(this.handleSendChange);
+    // A server render never disconnects, so the button would stay in the list for good.
+    if (!isServer) {
+      sendWatchers.add(this.handleSendChange);
+    }
   }
 
   disconnectedCallback() {
