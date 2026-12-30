@@ -41,7 +41,8 @@ export default class CsAvatar extends CornerstoneElement {
   /**
    * A label to use to describe the avatar to assistive devices. Leave it out when nearby text already names the person
    * or object: an avatar with no label is hidden from assistive devices, though WebKit still exposes its text. An avatar
-   * that is all a button or link holds needs a label, because a slotted icon's own label is hidden with it.
+   * that is all a button or link holds needs a label, because it is the control's only name. A slotted icon's own
+   * label does not count: it is hidden when the avatar has no label.
    */
   @property() label = '';
 
