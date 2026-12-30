@@ -4,13 +4,15 @@ import { a11ySnapshot, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import sinon from 'sinon';
 import { axNodeInTree } from '../../internal/test/ax-node.js';
-import { fixtures, serverModulesFor } from '../../internal/test/fixture.js';
+import { clientFixture, fixtures, serverModulesFor } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { formControlHeight } from '../../internal/test/form-control-height.js';
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
 import type CsDropdown from '../dropdown/dropdown.js';
 import type CsTooltip from '../tooltip/tooltip.js';
 import type CsButton from './button.js';
+
+const isFirefox = navigator.userAgent.includes('Firefox');
 
 const variants = ['brand', 'highlight', 'information', 'success', 'neutral', 'warning', 'danger'];
 
@@ -351,6 +353,72 @@ describe('<cs-button>', () => {
 
           button.removeAttribute('href');
           await expectWired('button', 'button', 'true');
+        });
+      });
+
+      describe('pressed', () => {
+        const innerOf = (el: CsButton) => el.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+
+        it('should have no aria-pressed when pressed is unset', async () => {
+          const el = await fixture<CsButton>(html` <cs-button>Subscribe</cs-button> `);
+          expect(innerOf(el).hasAttribute('aria-pressed')).to.equal(false);
+          expect((await axNodeInTree('cs-button button')).pressed).to.equal(undefined);
+        });
+
+        for (const value of ['true', 'false'] as const) {
+          it(`should be a toggle button when pressed is "${value}"`, async () => {
+            const el = await fixture<CsButton>(html` <cs-button pressed=${value}>Subscribe</cs-button> `);
+            await expect(el).to.be.accessible();
+            expect(innerOf(el).getAttribute('aria-pressed')).to.equal(value);
+            expect(el.hasAttribute('aria-pressed')).to.equal(false);
+
+            const node = await axNodeInTree('cs-button button');
+            // Only Firefox gives a button with `aria-pressed` its own role.
+            expect(node.role).to.equal(isFirefox ? 'toggle button' : 'button');
+            expect(node.name).to.equal('Subscribe');
+            // WebKit's snapshot shows nothing about the pressed state, so there only the attribute check above covers it.
+            // The others may leave `false` out.
+            if (!isWebkit) {
+              expect(node.pressed ?? false).to.equal(value === 'true');
+            }
+          });
+        }
+
+        // A bare attribute is an empty string, which is not an ARIA token.
+        it('should have no aria-pressed for a bare pressed attribute', async () => {
+          const el = await fixture<CsButton>(html` <cs-button pressed>Subscribe</cs-button> `);
+          expect(innerOf(el).hasAttribute('aria-pressed')).to.equal(false);
+        });
+
+        it('should update aria-pressed and the host attribute when pressed changes', async () => {
+          const el = await fixture<CsButton>(html` <cs-button>Subscribe</cs-button> `);
+
+          for (const value of ['true', 'false', undefined, 'true'] as const) {
+            el.pressed = value;
+            await el.updateComplete;
+            expect(innerOf(el).getAttribute('aria-pressed')).to.equal(value ?? null);
+            expect(el.getAttribute('pressed')).to.equal(value ?? null);
+          }
+
+          el.removeAttribute('pressed');
+          await el.updateComplete;
+          expect(innerOf(el).hasAttribute('aria-pressed')).to.equal(false);
+        });
+
+        it('should ignore pressed on a link and apply it again when href is removed', async () => {
+          const el = await fixture<CsButton>(html` <cs-button href="some/path" pressed="true">Subscribe</cs-button> `);
+          expect(innerOf(el).localName).to.equal('a');
+          expect(innerOf(el).hasAttribute('aria-pressed')).to.equal(false);
+          await expect(el).to.be.accessible();
+
+          el.removeAttribute('href');
+          await el.updateComplete;
+          expect(innerOf(el).localName).to.equal('button');
+          expect(innerOf(el).getAttribute('aria-pressed')).to.equal('true');
+
+          el.href = 'some/path';
+          await el.updateComplete;
+          expect(innerOf(el).hasAttribute('aria-pressed')).to.equal(false);
         });
       });
 
@@ -1146,6 +1214,58 @@ describe('<cs-button>', () => {
           expect(calls).to.have.lengthOf(1);
           expect(calls[0].args[1]).to.equal(el);
         });
+      });
+    }
+  });
+
+  // Not in the fixtures loop: a script has to set the property before the button is connected.
+  it('should clear a pressed that a script set before adding the button to the page', async () => {
+    const container = await clientFixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('cs-button');
+    el.textContent = 'Subscribe';
+    el.pressed = 'true';
+    container.append(el);
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector('button')!;
+    expect(button.getAttribute('aria-pressed')).to.equal('true');
+
+    el.pressed = undefined;
+    await el.updateComplete;
+    expect(button.getAttribute('aria-pressed')).to.equal(null);
+    expect(el.getAttribute('pressed')).to.equal(null);
+  });
+
+  // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
+  describe('when pressed changes between the server render and hydration', () => {
+    for (const [server, client] of [
+      [undefined, 'true'],
+      ['false', 'true'],
+      ['true', 'false'],
+      ['true', undefined],
+    ] as const) {
+      it(`should go from a server rendered "${server}" to "${client}"`, async () => {
+        // Two templates, because the server can't be sent lit's `nothing` for an unset value.
+        const template =
+          server === undefined
+            ? html` <cs-button defer-hydration>Subscribe</cs-button> `
+            : html` <cs-button defer-hydration pressed=${server}>Subscribe</cs-button> `;
+        const el = await ssrNonHydratedFixture<CsButton>(template, {
+          base: import.meta.url,
+          modules: serverModulesFor(template),
+        });
+        const button = el.shadowRoot!.querySelector('button')!;
+        expect(el.hasUpdated).to.equal(false);
+        expect(button.getAttribute('aria-pressed')).to.equal(server ?? null);
+
+        // The class has to be defined before a script's `pressed` reaches its setter.
+        await customElements.whenDefined('cs-button');
+        el.pressed = client;
+        el.removeAttribute('defer-hydration');
+        await waitUntil(() => el.hasUpdated);
+        await el.updateComplete;
+
+        expect(el.shadowRoot!.querySelector('button')).to.equal(button);
+        expect(button.getAttribute('aria-pressed')).to.equal(client ?? null);
       });
     }
   });
