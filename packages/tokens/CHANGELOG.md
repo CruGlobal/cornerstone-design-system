@@ -1,5 +1,23 @@
 # @cruglobal/cornerstone-design-system
 
+## 0.15.0
+
+### Added
+
+- [#434](https://github.com/CruGlobal/cornerstone-design-system/pull/434) [`71db0ac`](https://github.com/CruGlobal/cornerstone-design-system/commit/71db0ac5b680ca2504dbd815d73da10b943df784) Thanks [@rguinee](https://github.com/rguinee)! - `npm run validate` fails when a color matches the surface it is named for, when a brand's light and dark differ in more than color, or when a brand file uses a color outside its palette. No token changes.
+
+### Changed
+
+- [#430](https://github.com/CruGlobal/cornerstone-design-system/pull/430) [`183312b`](https://github.com/CruGlobal/cornerstone-design-system/commit/183312b07f2e3b220f45c08c6dff5d24bafcf5b8) Thanks [@rguinee](https://github.com/rguinee)! - The lint rules for `static styles`, handler names and raw hex colors, and the token check for a `_cmp` token that aliases `_ref`, now fail instead of warning. No component or token changes.
+
+### Removed
+
+- [#417](https://github.com/CruGlobal/cornerstone-design-system/pull/417) [`e9225ef`](https://github.com/CruGlobal/cornerstone-design-system/commit/e9225ef97bb51e5373f8c2d3645276d7760f0f71) Thanks [@rguinee](https://github.com/rguinee)! - The `/pull-tokens` contributor command and its `token-hash.mjs` script, which synced tokens from Figma. No token changes.
+
+### Fixed
+
+- [#433](https://github.com/CruGlobal/cornerstone-design-system/pull/433) [`c7d5d97`](https://github.com/CruGlobal/cornerstone-design-system/commit/c7d5d97bcc23cb776f3b15612c20730cdd497716) Thanks [@rguinee](https://github.com/rguinee)! - FamilyLife's `warning.on-pressed` and `success.on-pressed` colors are readable on a pressed button in light and dark, and its button line height in dark now matches light.
+
 ## 0.14.0
 
 ## 0.13.0
