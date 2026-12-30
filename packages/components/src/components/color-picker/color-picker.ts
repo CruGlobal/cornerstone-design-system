@@ -123,8 +123,9 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   private readonly hasSlotController = new HasSlotController(this, 'hint', 'label');
 
   private isSafeValue = false;
-  // Set while the open listeners should be on, so a picker that is moved gets them back.
+  // Whether the picker wants its open listeners, and whether they are on. They differ while it is off the page.
   private needsOpenListeners = false;
+  private hasOpenListeners = false;
   private readonly localize = new LocalizeController(this);
 
   @query('[part~="color-picker"]') base: HTMLElement;
@@ -1015,7 +1016,7 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   connectedCallback() {
     super.connectedCallback();
 
-    // Moved in the DOM while open: keep closing on Escape and on an outside click.
+    // Back on the page while open: close on Escape and on an outside click again.
     if (this.needsOpenListeners) {
       this.attachOpenListeners();
     }
@@ -1023,8 +1024,13 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    // Off the page, an open picker must not take Escape from what is still on it.
-    this.detachOpenListeners();
+    // Off the page, an open picker must not take Escape from what is still on it. Wait to see if it was only moved: a
+    // move keeps its place in the dismissible stack, under whatever opened after it.
+    queueMicrotask(() => {
+      if (!this.isConnected) {
+        this.detachOpenListeners();
+      }
+    });
   }
 
   firstUpdated(changedProperties: PropertyValues<this>): void {
@@ -1157,15 +1163,19 @@ export default class CsColorPicker extends CornerstoneFormAssociatedElement {
   }
 
   private attachOpenListeners() {
+    if (this.hasOpenListeners) {
+      return;
+    }
+
+    this.hasOpenListeners = true;
     this.base.addEventListener('keydown', this.handleKeyDown);
     document.addEventListener('keydown', this.handleDocumentKeyDown);
     document.addEventListener('mousedown', this.handleDocumentMouseDown);
-    // Take out an earlier entry first, so the picker is never in the stack twice.
-    unregisterDismissible(this);
     registerDismissible(this);
   }
 
   private detachOpenListeners() {
+    this.hasOpenListeners = false;
     this.base?.removeEventListener('keydown', this.handleKeyDown);
     document.removeEventListener('keydown', this.handleDocumentKeyDown);
     document.removeEventListener('mousedown', this.handleDocumentMouseDown);

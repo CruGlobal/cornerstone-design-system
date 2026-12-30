@@ -311,6 +311,37 @@ describe('<cs-color-picker>', () => {
           expect(popover.open).to.be.false;
         });
 
+        it('should close on one Escape once it is back on the page', async () => {
+          const { wrapper, popover, el } = await withPopover();
+          el.remove();
+          el.open = true;
+          await el.updateComplete;
+          await el.updateComplete;
+
+          wrapper.append(el);
+          await sendKeys({ press: 'Escape' });
+          expect(el.open).to.be.false;
+          expect(popover.open).to.be.true;
+
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+        });
+
+        it('should stay under what opened after it when it is moved', async () => {
+          const { wrapper, popover, el } = await withPopover();
+          await popover.hide();
+          await el.show();
+          await popover.show();
+
+          wrapper.prepend(el);
+          await sendKeys({ press: 'Escape' });
+          expect(popover.open).to.be.false;
+          expect(el.open).to.be.true;
+
+          await sendKeys({ press: 'Escape' });
+          expect(el.open).to.be.false;
+        });
+
         it('should still close on one Escape after it is moved', async () => {
           const { wrapper, popover, el } = await withPopover();
           await el.show();
