@@ -1,5 +1,5 @@
 ---
-'@cruglobal/cornerstone-design-system': minor
+'@cruglobal/cornerstone-components': minor
 ---
 
-Added: `_cmp.table` tokens shared by `cs-table` and `cs-data-grid`: container, header, row, cell and footer, with `compact` and `roomy` heights and padding, row status colors, and grid-only active-cell, editing and selection colors.
+Added: `--cs-table-*` theme tokens for the coming `cs-table` and `cs-data-grid` to share: header, row and footer colors, plus `compact` and `roomy` row heights and cell padding.

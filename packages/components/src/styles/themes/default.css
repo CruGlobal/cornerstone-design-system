@@ -416,6 +416,30 @@
     --cs-panel-border-style: var(--cs-border-style);
     --cs-panel-border-width: var(--cs-border-width-s);
     --cs-panel-border-radius: var(--cs-border-radius-l);
+
+    /* Tables, shared by cs-table and cs-data-grid. Sizes are `em` of the table's own font size and named for the
+     * density they belong to. Text on a row can be quiet, and in dark mode a neutral or brand fill above `quiet`
+     * drops it under 4.5:1. */
+    --cs-table-header-background-color: var(--cs-color-surface-lowered);
+    --cs-table-header-border-color: var(--cs-color-neutral-border-normal);
+    --cs-table-header-font-weight: var(--cs-font-weight-semibold);
+
+    --cs-table-row-border-color: var(--cs-color-neutral-border-quiet);
+    --cs-table-row-background-color-hover: var(--cs-color-neutral-fill-quiet);
+    --cs-table-row-background-color-selected: var(--cs-color-brand-fill-quiet);
+
+    --cs-table-footer-background-color: var(--cs-color-surface-lowered);
+    --cs-table-footer-border-color: var(--cs-color-neutral-border-normal);
+    --cs-table-footer-border-width: var(--cs-border-width-m);
+    --cs-table-footer-font-weight: var(--cs-font-weight-bold);
+
+    --cs-table-row-height-compact: round(2em, 1px);
+    --cs-table-cell-padding-block-compact: 0.25em;
+    --cs-table-cell-padding-inline-compact: 0.5em;
+
+    --cs-table-row-height-roomy: round(3em, 1px);
+    --cs-table-cell-padding-block-roomy: 0.75em;
+    --cs-table-cell-padding-inline-roomy: 1em;
     /* #endregion */
   }
 
