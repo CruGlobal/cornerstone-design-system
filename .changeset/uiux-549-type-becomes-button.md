@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': minor
 ---
 
-Breaking: A submit `cs-button` whose `type` becomes `button` during its click no longer sends the form. If Save turns back into Edit, do that in the form's `submit` listener, not in the button's `click` listener.
+Breaking: A submit or reset `cs-button` whose `type` becomes `button` during its click no longer sends or resets the form. If Save turns back into Edit, do that once the send has worked, not in the button's `click` listener.
