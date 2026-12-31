@@ -1130,7 +1130,8 @@ describe('<cs-button>', () => {
         });
 
         describe('with htmx 2', () => {
-          // What htmx 2 does to learn which button was clicked. It never reads `event.submitter`.
+          // What htmx 2 does to learn which button was clicked. It never reads `event.submitter`. Like htmx, it takes the
+          // action and method from a button that has left the page, but not the name and value.
           const fakeHtmx = (form: HTMLFormElement, tracked: HTMLElement[]) => {
             let clicked: HTMLButtonElement | null = null;
             const track = (event: Event) => {
@@ -1145,20 +1146,23 @@ describe('<cs-button>', () => {
               }
             }
             const sent: unknown[] = [];
+            const send = () => {
+              const action = clicked?.getAttribute('formaction') ?? null;
+              const method = clicked?.getAttribute('formmethod') ?? null;
+              const button = clicked?.isConnected ? clicked : null;
+              sent.push([
+                button?.getAttribute('name') ?? null,
+                button?.value ?? null,
+                action,
+                method,
+                button?.formNoValidate ?? false,
+              ]);
+            };
             form.addEventListener('submit', (event) => {
               event.preventDefault();
-              const button = clicked?.isConnected ? clicked : null;
-              sent.push(
-                button && [
-                  button.getAttribute('name'),
-                  button.value,
-                  button.getAttribute('formaction'),
-                  button.getAttribute('formmethod'),
-                  button.formNoValidate,
-                ],
-              );
+              send();
             });
-            return sent;
+            return { sent, send };
           };
 
           it('should say which of two buttons was clicked, and let one click reach the form once', async () => {
@@ -1172,7 +1176,7 @@ describe('<cs-button>', () => {
               </form>
             `);
             const [approve, reject] = form.querySelectorAll<CsButton>('cs-button');
-            const sent = fakeHtmx(form, [form]);
+            const { sent } = fakeHtmx(form, [form]);
             const handleClick = sinon.spy();
             form.addEventListener('click', handleClick);
 
@@ -1196,13 +1200,130 @@ describe('<cs-button>', () => {
             `);
             const button = el.querySelector<CsButton>('cs-button')!;
             // htmx also listens on a submit button that has a `form` attribute.
-            const sent = fakeHtmx(el.querySelector('form')!, [el.querySelector('form')!, button]);
+            const { sent } = fakeHtmx(el.querySelector('form')!, [el.querySelector('form')!, button]);
 
             button.click();
 
             expect(sent).to.deep.equal([['do', 'approve', null, null, false]]);
             expect(button.querySelector('button')).to.equal(null);
           });
+
+          const deleteForms = {
+            inside: html`
+              <div>
+                <form id="htmx-form">
+                  <input />
+                  <span><cs-button type="submit" name="do" value="delete" formaction="/delete">Delete</cs-button></span>
+                </form>
+              </div>
+            `,
+            outside: html`
+              <div>
+                <form id="htmx-form"><input /></form>
+                <span>
+                  <cs-button type="submit" form="htmx-form" name="do" value="delete" formaction="/delete">
+                    Delete
+                  </cs-button>
+                </span>
+              </div>
+            `,
+          };
+
+          for (const [place, template] of Object.entries(deleteForms)) {
+            for (const isBlocked of [false, true]) {
+              it(`should not reuse the formaction of a button ${place} the form after ${isBlocked ? 'a blocked' : 'a'} send`, async () => {
+                const el = await fixture<HTMLDivElement>(template);
+                const form = el.querySelector('form')!;
+                const button = el.querySelector<CsButton>('cs-button')!;
+                form.querySelector('input')!.required = isBlocked;
+                const { sent, send } = fakeHtmx(form, [form, button]);
+
+                button.click();
+                expect(sent).to.deep.equal(isBlocked ? [] : [['do', 'delete', '/delete', null, false]]);
+
+                // As `hx-trigger="submit, change"` does when a field changes.
+                send();
+                expect(sent[sent.length - 1]).to.deep.equal([null, null, null, null, false]);
+              });
+            }
+
+            it(`should not let anything around the form or the button hear it, when the button is ${place} the form`, async () => {
+              const el = await fixture<HTMLDivElement>(template);
+              const handleFocus = sinon.spy();
+              const targets = [el, el.querySelector('span')!, document];
+              for (const type of ['focusin', 'focusout']) {
+                targets.forEach((target) => target.addEventListener(type, handleFocus));
+              }
+              const form = el.querySelector('form')!;
+              const handleSubmit = sinon.spy((event: Event) => event.preventDefault());
+              form.addEventListener('submit', handleSubmit);
+
+              try {
+                el.querySelector<CsButton>('cs-button')!.click();
+              } finally {
+                for (const type of ['focusin', 'focusout']) {
+                  document.removeEventListener(type, handleFocus);
+                }
+              }
+
+              expect(handleSubmit.callCount).to.equal(1);
+              expect(handleFocus.callCount).to.equal(0);
+            });
+          }
+
+          it('should let a real focus event through after a send', async () => {
+            const el = await fixture<HTMLDivElement>(deleteForms.inside);
+            el.querySelector('form')!.addEventListener('submit', (event) => event.preventDefault());
+            el.querySelector<CsButton>('cs-button')!.click();
+            const handleFocus = sinon.spy();
+            el.addEventListener('focusin', handleFocus);
+
+            el.querySelector('input')!.focus();
+
+            expect(handleFocus.callCount).to.equal(1);
+          });
+        });
+
+        it('should not submit when a click listener clears the href of a link', async () => {
+          for (const isEarly of [false, true]) {
+            const form = await fixture<HTMLFormElement>(html`
+              <form><cs-button type="submit" href="javascript:void 0">Export</cs-button></form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+            const handleSubmit = sinon.spy((event: Event) => event.preventDefault());
+            form.addEventListener('submit', handleSubmit);
+            form.addEventListener('click', () => button.removeAttribute('href'), isEarly);
+
+            button.click();
+            await aTimeout(50);
+
+            expect(button.button.localName).to.equal('button');
+            expect(handleSubmit.callCount).to.equal(0);
+          }
+        });
+
+        it('should do what a native button does to the returnValue of a dialog when it has no value', async () => {
+          const dialog = await fixture<HTMLDialogElement>(html`
+            <dialog>
+              <form>
+                <cs-button type="submit" formmethod="dialog">Close</cs-button>
+                <cs-button type="submit" formmethod="dialog" value="yes">Yes</cs-button>
+                <button formmethod="dialog">Close</button>
+              </form>
+            </dialog>
+          `);
+          const [close, yes] = dialog.querySelectorAll<CsButton>('cs-button');
+          const returnValueAfter = (button: HTMLElement) => {
+            dialog.returnValue = 'kept';
+            dialog.show();
+            button.click();
+            expect(dialog.open).to.equal(false);
+            return dialog.returnValue;
+          };
+
+          // Firefox clears it, and the others leave it alone.
+          expect(returnValueAfter(close)).to.equal(returnValueAfter(dialog.querySelector('button')!));
+          expect(returnValueAfter(yes)).to.equal('yes');
         });
 
         it('should submit with an attribute whose name only the HTML parser takes, such as "@click"', async () => {
@@ -1231,11 +1352,32 @@ describe('<cs-button>', () => {
           expect(submitterFor(form, button, (submitter) => new FormData(form, submitter).get('row'))).to.equal('0');
         });
 
-        it('should not use a function set as formAction as a URL', async () => {
-          const { form, button } = await turboForm();
-          Object.assign(button, { formAction: () => {} });
+        it('should send an empty value when its value is false or not set', async () => {
+          for (const value of [false, undefined]) {
+            const { form, button } = await turboForm();
+            // React sets false for `value={isDraft && 'yes'}`.
+            Object.assign(button, { name: 'draft', value });
+            await button.updateComplete;
 
-          expect(submitterFor(form, button, (submitter) => submitter.getAttribute('formaction'))).to.equal(null);
+            expect(submitterFor(form, button, (submitter) => new FormData(form, submitter).get('draft'))).to.equal('');
+          }
+        });
+
+        it('should not use a function set as formAction as a URL, and should warn about it', async () => {
+          const { form, button } = await turboForm();
+          button.id = 'delete';
+          Object.assign(button, { formAction: () => {} });
+          const warn = sinon.stub(console, 'warn');
+
+          try {
+            expect(submitterFor(form, button, (submitter) => submitter.getAttribute('formaction'))).to.equal(null);
+            expect(warn.callCount).to.equal(1);
+            // Text only: a browser keeps every element it logs alive.
+            expect(warn.firstCall.args.length).to.equal(1);
+            expect(warn.firstCall.args[0]).to.match(/function.* Found on: <cs-button id="delete">$/);
+          } finally {
+            warn.restore();
+          }
         });
 
         it('should submit when the button is right under a shadow root', async () => {
@@ -1916,6 +2058,33 @@ describe('<cs-button>', () => {
     it('should warn when an icon-only button has no icon label', async () => {
       const calls = await warningsFor(html`<cs-button><cs-icon library="system" name="check"></cs-icon></cs-button>`);
       expect(calls).to.have.lengthOf(1);
+    });
+
+    it('should not warn again when the button sends a form', async () => {
+      const warn = sinon.stub(console, 'warn');
+
+      try {
+        const el = await fixtures[0]<HTMLDivElement>(html`
+          <div>
+            <form id="icon-form"></form>
+            <cs-button type="submit" form="icon-form"><cs-icon library="system" name="check"></cs-icon></cs-button>
+          </div>
+        `);
+        const button = el.querySelector<CsButton>('cs-button')!;
+        const handleSubmit = sinon.spy((event: Event) => event.preventDefault());
+        el.querySelector('form')!.addEventListener('submit', handleSubmit);
+        await button.updateComplete;
+        await aTimeout(0);
+        warn.resetHistory();
+
+        button.click();
+        await aTimeout(0);
+
+        expect(handleSubmit.callCount).to.equal(1);
+        expect(warn.callCount).to.equal(0);
+      } finally {
+        warn.restore();
+      }
     });
 
     it('should warn when an icon-only button has an empty icon label', async () => {

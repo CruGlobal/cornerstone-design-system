@@ -13,6 +13,7 @@ import {
 } from '../../internal/aria-contract.js';
 import { CornerstoneFormAssociatedElement } from '../../internal/cornerstone-form-associated-element.js';
 import { customElement } from '../../internal/custom-element.js';
+import { describeElement } from '../../internal/describe-element.js';
 import { warnsOnHostAria } from '../../internal/host-aria-warning.js';
 import { followTurboSend } from '../../internal/turbo-send.js';
 import { MirrorValidator } from '../../internal/validators/mirror-validator.js';
@@ -188,7 +189,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
    * value of this attribute must be an id of a form in the same document or shadow root as the button.
    */
 
-  /** Used to override the form owner's `action` attribute. It takes a URL. A function, as in React 19, is ignored. */
+  /**
+   * Used to override the form owner's `action` attribute. It takes a URL. A function, as in React 19, is ignored with a
+   * console warning, and the form's own action runs instead.
+   */
   @property({ attribute: 'formaction' }) formAction: string;
 
   /** Used to override the form owner's `enctype` attribute. */
@@ -256,21 +260,30 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       // Not setAttribute(), which throws on names that only the HTML parser takes, such as Alpine's `@click`.
       button.setAttributeNode(attribute.cloneNode() as Attr);
     }
+    // A slot that doesn't exist, so no component it sits in for a moment takes it for content.
+    button.slot = 'submitter';
 
     // The properties, because React sets those and not the attributes. Setting an attribute sets its property too.
-    const overrides = {
+    const values: Record<string, unknown> = {
+      value: this.value,
       formaction: this.formAction,
       formenctype: this.formEnctype,
       formmethod: this.formMethod,
       formtarget: this.formTarget,
     };
-    for (const [name, value] of Object.entries(overrides)) {
-      // React 19 takes a function as `formAction`. As text, its source code would become the URL.
-      if (value === undefined || value === null || typeof value === 'function') {
+    for (const [name, value] of Object.entries(values)) {
+      // React sets false for `value={isDraft && 'yes'}`, and 19 takes a function as `formAction`.
+      if (value === undefined || value === null || value === false || typeof value === 'function') {
         button.removeAttribute(name);
       } else {
-        button.setAttribute(name, value);
+        button.setAttribute(name, String(value));
       }
+    }
+    if (typeof this.formAction === 'function') {
+      console.warn(
+        `The formAction of a <cs-button> takes a URL, not a function, so the form's own action runs instead. Handle ` +
+          `this button in the form's submit listener. Found on: ${describeElement(this)}`,
+      );
     }
     button.formNoValidate = Boolean(this.formNoValidate);
 
@@ -281,7 +294,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     if (this.name) {
       button.name = this.name;
     }
-    button.value = this.value ?? '';
 
     return button;
   }
@@ -291,6 +303,11 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     if (this.disabled || this.isBusy()) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      return;
+    }
+
+    // The browser follows the link, even if a listener clears `href` during the click.
+    if ((event.currentTarget as Element).localName === 'a') {
       return;
     }
 
@@ -340,6 +357,18 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
   }
 
+  // htmx learns which button was used only from events on a native one, and never reads `event.submitter`. It listens on
+  // the form, or on this button when that is outside the form. The event stops there, or code further out that tracks
+  // focus, such as an autoplaying carousel, would count it.
+  private signalHtmx(type: 'focusin' | 'focusout', lightDOMButton: HTMLButtonElement, listener: Element) {
+    const stop = (event: Event) => event.stopPropagation();
+    // From the prototype, because a field named "append" hides the form's own method.
+    Element.prototype.append.call(listener, lightDOMButton);
+    listener.addEventListener(type, stop);
+    lightDOMButton.dispatchEvent(new FocusEvent(type, { bubbles: true, relatedTarget: this }));
+    listener.removeEventListener(type, stop);
+  }
+
   private submit() {
     const lightDOMButton = this.constructLightDOMButton();
     followTurboSend(lightDOMButton, (isSending) => {
@@ -351,10 +380,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       this.isSending = this.sends.size > 0;
     });
 
-    // htmx learns which button was clicked only from a click or focusin inside a native one, and never reads
-    // `event.submitter`. Sent from in here, so a form elsewhere on the page hears it too: htmx then listens on this button.
-    this.append(lightDOMButton);
-    lightDOMButton.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: this }));
+    const form = this.getForm();
+    const htmxListener = form && this.closest('form') === form ? form : this;
+    this.signalHtmx('focusin', lightDOMButton, htmxListener);
 
     // Not the parent's append(), which a field named "append" hides on a form.
     this.after(lightDOMButton);
@@ -362,6 +390,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       // Not click(), which every click listener above this button would hear a second time.
       HTMLFormElement.prototype.requestSubmit.call(lightDOMButton.form, lightDOMButton);
     }
+
+    // Or htmx would use this button's `formaction` for the form's next send, whatever starts it.
+    this.signalHtmx('focusout', lightDOMButton, htmxListener);
     lightDOMButton.remove();
   }
 

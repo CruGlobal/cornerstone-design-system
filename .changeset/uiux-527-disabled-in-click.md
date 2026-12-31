@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': minor
 ---
 
-Breaking: A submit or reset `cs-button` now acts after its `click` listeners, not before. A listener that disables or removes the button, or removes the form, stops the send, and so can app state such as `disabled={saving}`. Set `loading` in the form's `submit` listener instead. To block a send, call `preventDefault()`: `stopPropagation()` no longer does it. Listeners no longer hear a second click from the hidden button.
+Breaking: A submit or reset `cs-button` now acts after its `click` listeners, so one that disables or removes the button stops the send. To show a send, set `loading` in the form's `submit` listener. To block one, call `preventDefault()`, because `stopPropagation()` no longer does.

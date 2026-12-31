@@ -341,7 +341,7 @@ A form sent without Turbo gives no sign of when the send ends, so set `loading` 
 
 Set `type="submit"` to send the surrounding form, or `type="reset"` to put its fields back. To reach a form somewhere else on the page, set `form` to its `id`.
 
-Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. `event.stopPropagation()` doesn't stop it. Disabling or removing the button in a `click` listener does stop it, and so does removing the form. App state that disables it there, such as `setSaving(true)` with `disabled={saving}` in React, can stop it too. To show that the form is being sent, set `loading` in the form's `submit` listener instead, or in `onSubmit` in React.
+Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. `event.stopPropagation()` doesn't stop it. Disabling or removing the button in a `click` listener does stop it, and so does removing the form. App state that disables it there, such as `setSaving(true)` with `disabled={saving}` in React, can stop it too. To show that the form is being sent, set `loading` in the form's `submit` listener instead, or in `onSubmit` in React. There, `event.submitter` is a hidden native button that stands in for the `<cs-button>`, so setting `loading` on it does nothing. Keep a reference to the `<cs-button>` and set it on that.
 
 ```html {.example}
 <form class="cs-cluster cs-gap-2xs submit-example">
@@ -368,7 +368,7 @@ Both act after every `click` listener has run, like a native `<button>`. To stop
 </script>
 ```
 
-To send the form differently from one button, set `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate` on it. Each also works as a property, such as `formAction`, which is what React sets. The attribute and the property are one value, so whichever you set last wins. `formAction` takes a URL. A function there, as React 19 allows on a native button, is ignored, so use the form's `onSubmit`.
+To send the form differently from one button, set `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate` on it. Each also works as a property, such as `formAction`, which is what React sets. The attribute and the property are one value, so whichever you set last wins. `formAction` takes a URL. A function there, as React 19 allows on a native button, is ignored with a console warning, and the form's own action runs instead. Handle that button in the form's `onSubmit`.
 
 ### Disabled
 
