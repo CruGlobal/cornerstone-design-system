@@ -1100,6 +1100,7 @@ describe('<cs-select>', () => {
               </cs-select>
             `);
             const displayInput = el.shadowRoot!.querySelector<HTMLInputElement>('.display-input')!;
+            const listbox = el.shadowRoot!.querySelector<HTMLElement>('.listbox')!;
             const press = (name: string) =>
               displayInput.dispatchEvent(
                 new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, composed: true }),
@@ -1112,12 +1113,12 @@ describe('<cs-select>', () => {
               await el.updateComplete;
               expect(el.open, 'open after ArrowDown').to.be.true;
 
-              const afterHide = oneEvent(el, 'cs-after-hide');
               press(key);
               await el.updateComplete;
               // The frame the opening asked for arrives only now, after the key has closed the listbox
               clock.runToFrame();
-              await afterHide;
+              // `waitUntil` gives up before the test times out, so the clock is always restored
+              await waitUntil(() => listbox.hidden, 'the listbox never hid');
 
               expect(el.open).to.be.false;
               expect(el.value).to.equal(key === 'Enter' ? 'option-1' : null);
