@@ -390,6 +390,9 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   @watch('open', { waitUntilFirstUpdate: true })
   async handleOpenChange() {
     if (this.isOpenAndEnabled) {
+      // The focus move belongs to this open. Dropped here, one that is cancelled or closed early can't leave it for the next.
+      const { moveFocusToColumnOnShow } = this;
+      this.moveFocusToColumnOnShow = false;
       const showEvent = new CsShowEvent();
       this.dispatchEvent(showEvent);
       if (showEvent.defaultPrevented) {
@@ -401,14 +404,13 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       // The columns can't take focus until the popup has rendered as active.
       await this.updateComplete;
       await this.popup.updateComplete;
-      // Focus moves before the show animation, not after it, or a key pressed meanwhile would step the segment. The
-      // move belongs to this open, so a close that got here first drops it, or the next pointer open would make it.
-      const { moveFocusToColumnOnShow } = this;
-      this.moveFocusToColumnOnShow = false;
       if (!this.isOpenAndEnabled) {
         return;
       }
+      // Center each column on its current value.
+      this.scrollColumnsToCurrent();
       const animation = animateWithClass(this.popup.popup, 'show');
+      // Focus moves before the show animation ends, or a key pressed meanwhile would step the segment.
       if (moveFocusToColumnOnShow) {
         this.focusFirstColumn();
       }
@@ -417,8 +419,6 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       if (!this.isOpenAndEnabled) {
         return;
       }
-      // Center each column on its current value.
-      this.scrollColumnsToCurrent();
       this.dispatchEvent(new CsAfterShowEvent());
     } else {
       const hideEvent = new CsHideEvent();
@@ -920,15 +920,16 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     const column = event.currentTarget as HTMLElement;
     const field = column.dataset.field as TimeField;
 
-    if (event.key === 'Escape') {
+    // Escape is left to `handleDocumentKeyDown`, which also keeps it from closing a dialog around this.
+    if (event.key === 'Enter' || (event.altKey && event.key === 'ArrowUp')) {
       event.preventDefault();
       this.hide();
       return;
     }
 
-    if (event.key === 'Enter') {
+    // The key that opens the popup. Here already, so it does nothing.
+    if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();
-      this.hide();
       return;
     }
 

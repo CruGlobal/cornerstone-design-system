@@ -6,6 +6,7 @@ import { finishAnimations, settleAnimations } from '../../internal/test/finish-a
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { serialize } from '../../utilities/form.js';
+import type CsDialog from '../dialog/dialog.js';
 import type CsPopup from '../popup/popup.js';
 import type CsTimeInput from './time-input.js';
 
@@ -1144,6 +1145,8 @@ describe('<cs-time-input>', () => {
           { key: 'Tab', value: '10:30', focus: 'column minute', open: true },
           { key: 'Enter', value: '10:30', focus: 'segment hour', open: false },
           { key: 'Escape', value: '10:30', focus: 'segment hour', open: false },
+          { key: 'Alt+ArrowUp', value: '10:30', focus: 'segment hour', open: false },
+          { key: 'Alt+ArrowDown', value: '10:30', focus: 'column hour', open: true },
         ]) {
           for (const timing of ['during', 'after']) {
             it(`handles ${key} ${timing} the show animation, when opened by ${opener}`, async () => {
@@ -1167,6 +1170,50 @@ describe('<cs-time-input>', () => {
           }
         }
       }
+
+      for (const timing of ['during', 'after']) {
+        it(`closes only the popup with Escape ${timing} the show animation, in a dialog`, async () => {
+          const dialog = await fixture<CsDialog>(html`
+            <cs-dialog label="Shift" open>
+              <cs-time-input lang="en-GB" label="Start" value="10:30" style="--cs-show-duration: 10s"></cs-time-input>
+            </cs-dialog>
+          `);
+          const el = dialog.querySelector<CsTimeInput>('cs-time-input')!;
+          const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+          await settleAnimations(dialog);
+          getSegment(el, 'hour').focus();
+          await sendKeys({ press: 'Alt+ArrowDown' });
+          await waitUntil(() => focusedPart(el) === 'column hour');
+          if (timing === 'after') {
+            const shown = oneEvent(el, 'cs-after-show');
+            finishAnimations(popup);
+            await shown;
+          }
+
+          const dialogHide = sinon.spy();
+          dialog.addEventListener('cs-hide', (event) => event.target === dialog && dialogHide());
+          await sendKeys({ press: 'Escape' });
+          await waitUntil(() => !popup.active);
+
+          expect(el.open).to.be.false;
+          expect(dialogHide.called).to.be.false;
+          expect(dialog.open).to.be.true;
+        });
+      }
+
+      it('does not move focus into the columns after an open that was cancelled', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>`,
+        );
+        getSegment(el, 'hour').focus();
+        el.addEventListener('cs-show', (event) => event.preventDefault(), { once: true });
+        await sendKeys({ press: 'Alt+ArrowDown' });
+        await el.updateComplete;
+        expect(el.open).to.be.false;
+
+        await el.show();
+        expect(focusedPart(el)).to.equal('segment hour');
+      });
 
       it('points aria-activedescendant at the current option as soon as the column has focus', async () => {
         const { el } = await startOpening('Alt+ArrowDown');
