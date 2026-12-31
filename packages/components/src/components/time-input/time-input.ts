@@ -361,7 +361,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     this.lastEmittedValue = this._value;
 
     // Rendered open, which `handleOpenChange()` never sees.
-    if (this.isOpenAndEnabled) {
+    if (this.isConnected && this.isOpenAndEnabled) {
       this.addOpenListeners();
     }
   }
@@ -393,6 +393,8 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   handleDisabledChange() {
     if (this.disabled && this.open) {
       this.open = false;
+    } else if (this.open) {
+      this.addOpenListeners();
     }
   }
 
@@ -643,6 +645,8 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     document.addEventListener('focusin', this.handleDocumentFocusIn);
     document.addEventListener('keydown', this.handleDocumentKeyDown);
     document.addEventListener('mousedown', this.handleDocumentMouseDown);
+    // A move and an open in one task both get here, and the stack would keep the second entry after a close.
+    unregisterDismissible(this);
     registerDismissible(this);
   }
 
@@ -818,9 +822,6 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   };
 
   private handleNowClick = () => {
-    if (this.readonly) {
-      return;
-    }
     const now = new Date();
     this.value = now;
     // `value` setter is async via update queue; emit input/change immediately for the gesture.
@@ -936,7 +937,12 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     const column = event.currentTarget as HTMLElement;
     const field = column.dataset.field as TimeField;
 
-    // Escape is left to `handleDocumentKeyDown`, which also keeps it from closing a dialog around this.
+    // `handleDocumentKeyDown` closes the popup, which also keeps Escape from closing a dialog around this.
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      return;
+    }
+
     if (event.key === 'Enter' || (event.altKey && event.key === 'ArrowUp')) {
       event.preventDefault();
       this.hide();
@@ -965,9 +971,13 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     }
 
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) {
+      // Left to the browser when readonly, so the keys scroll the column.
+      if (this.readonly) {
+        return;
+      }
       event.preventDefault();
       const items = this.columnItemsFor(field);
-      if (this.readonly || items.length === 0) {
+      if (items.length === 0) {
         return;
       }
       const { value } = items[this.nextItemIndex(items, this.segments[field], event.key)];
@@ -1170,7 +1180,13 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
                   ? html`<div class="popup-footer"><slot name="footer"></slot></div>`
                   : this.withNow
                     ? html`<div class="popup-footer">
-                        <button part="now-button" type="button" class="now-button" @click=${this.handleNowClick}>
+                        <button
+                          part="now-button"
+                          type="button"
+                          class="now-button"
+                          ?disabled=${this.readonly}
+                          @click=${this.handleNowClick}
+                        >
                           ${this.term('now', 'Now')}
                         </button>
                       </div>`
@@ -1264,6 +1280,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       tabindex="0"
       aria-label=${this.fieldLabelFor(field)}
       aria-orientation="vertical"
+      aria-readonly=${this.readonly ? 'true' : 'false'}
       aria-activedescendant=${ifDefined(activedescendantId)}
       @click=${this.handleColumnItemClick}
       @keydown=${this.handleColumnKeyDown}

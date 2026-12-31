@@ -1211,9 +1211,19 @@ describe('<cs-time-input>', () => {
         await el.show();
         const columns = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.column')];
         columns[0].focus();
-        for (const press of ['ArrowDown', 'PageUp', 'Home', 'End']) {
+        const column = columns[0];
+        for (const [press, scrolledTo] of [
+          ['End', () => column.scrollHeight - column.clientHeight],
+          ['Home', () => 0],
+        ] as const) {
           await sendKeys({ press });
+          // The keys scroll the list instead, or the times out of view could not be read by keyboard.
+          await waitUntil(() => Math.abs(column.scrollTop - scrolledTo()) < 2, `${press} should scroll the column`);
         }
+        await sendKeys({ press: 'ArrowDown' });
+        await sendKeys({ press: 'PageUp' });
+        expect(columns.every((listbox) => listbox.getAttribute('aria-readonly') === 'true')).to.be.true;
+        expect(el.shadowRoot!.querySelector<HTMLButtonElement>('.now-button')!.disabled).to.be.true;
         columns[0].querySelector<HTMLElement>('[data-value="12"]')!.click();
         el.shadowRoot!.querySelector<HTMLElement>('.now-button')!.click();
         await el.updateComplete;
@@ -1263,6 +1273,9 @@ describe('<cs-time-input>', () => {
         { from: '10:32', step: 300, column: 'minute', key: 'ArrowDown', to: '10:35' },
         { from: '10:32', step: 300, column: 'minute', key: 'ArrowUp', to: '10:30' },
         { from: '10:58', step: 300, column: 'minute', key: 'ArrowDown', to: '10:00' },
+        { from: '10:58', step: 300, column: 'minute', key: 'ArrowUp', to: '10:55' },
+        { from: '10:32', step: 300, column: 'minute', key: 'PageDown', to: '10:55' },
+        { from: '10:32', step: 300, column: 'minute', key: 'PageUp', to: '10:10' },
       ]) {
         it(`steps from ${from} to ${to} with ${key} when the list goes by ${step / 60} minutes`, async () => {
           const el = await fixture<CsTimeInput>(
@@ -1293,6 +1306,70 @@ describe('<cs-time-input>', () => {
           expect(column.querySelector<HTMLElement>('[aria-selected="true"]')!.dataset.value).to.equal(value);
         });
       }
+
+      it('shows the current time in each column before the show animation ends', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input
+            lang="en-GB"
+            label="Start"
+            value="22:45"
+            style="--cs-show-duration: 10s"
+          ></cs-time-input>`,
+        );
+        const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+        const columns = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.column')];
+        columns.forEach((column) => (column.style.scrollBehavior = 'auto'));
+        el.open = true;
+        await waitUntil(() => popup.popup.classList.contains('show'));
+        for (const column of columns) {
+          const picked = column.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
+          const box = column.getBoundingClientRect();
+          expect(picked.top).to.be.at.least(box.top - 1);
+          expect(picked.bottom).to.be.at.most(box.bottom + 1);
+        }
+      });
+
+      it('lets a dialog around it close with Escape after it was moved and opened in the same task', async () => {
+        const dialog = await fixture<CsDialog>(html`
+          <cs-dialog label="Shift" open>
+            <cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>
+          </cs-dialog>
+        `);
+        const el = dialog.querySelector<CsTimeInput>('cs-time-input')!;
+        await settleAnimations(dialog);
+        const shown = oneEvent(el, 'cs-after-show');
+        el.open = true;
+        dialog.append(el);
+        await shown;
+        const hidden = oneEvent(el, 'cs-after-hide');
+        el.open = false;
+        await hidden;
+
+        getSegment(el, 'hour').focus();
+        await sendKeys({ press: 'Escape' });
+        await waitUntil(() => !dialog.open, 'Escape should close the dialog');
+      });
+
+      it('closes with Escape when it was rendered open and disabled, then enabled', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30" open disabled></cs-time-input>`,
+        );
+        el.disabled = false;
+        await el.updateComplete;
+        el.shadowRoot!.querySelector<HTMLElement>('.column')!.focus();
+        await sendKeys({ press: 'Escape' });
+        expect(el.open).to.be.false;
+      });
+
+      it('marks Escape from a column as handled for the elements around it', async () => {
+        const { el } = await startOpening('Alt+ArrowDown');
+        const prevented: boolean[] = [];
+        el.parentElement!.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented), {
+          once: true,
+        });
+        await sendKeys({ press: 'Escape' });
+        expect(prevented).to.deep.equal([true]);
+      });
 
       it('scrolls to the option Home and End pick', async () => {
         const el = await fixture<CsTimeInput>(
