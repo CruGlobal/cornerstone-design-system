@@ -331,6 +331,14 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   // Lifecycle
   //
 
+  connectedCallback() {
+    super.connectedCallback();
+    // Moved in the page while open: disconnecting took the listeners away.
+    if (this.hasUpdated && this.isOpenAndEnabled) {
+      this.addOpenListeners();
+    }
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
     this.removeOpenListeners();
@@ -351,6 +359,11 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     this.input = this.valueInput;
     this.updateValidity();
     this.lastEmittedValue = this._value;
+
+    // Rendered open, which `handleOpenChange()` never sees.
+    if (this.isOpenAndEnabled) {
+      this.addOpenListeners();
+    }
   }
 
   protected updated(changed: Map<string, unknown>) {
@@ -805,6 +818,9 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   };
 
   private handleNowClick = () => {
+    if (this.readonly) {
+      return;
+    }
     const now = new Date();
     this.value = now;
     // `value` setter is async via update queue; emit input/change immediately for the gesture.
@@ -903,7 +919,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
 
   private handleColumnItemClick = (event: MouseEvent) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('.column-item');
-    if (!target || target.getAttribute('aria-disabled') === 'true') {
+    if (!target || this.readonly || target.getAttribute('aria-disabled') === 'true') {
       return;
     }
     const field = target.dataset.field as TimeField;
@@ -939,7 +955,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       if (fields.length < 2) {
         return;
       }
-      const delta = event.key === 'ArrowLeft' ? -1 : 1;
+      const delta = (event.key === 'ArrowLeft') === this.isRtl ? 1 : -1;
       const currentIdx = fields.indexOf(field);
       const nextIdx = (((currentIdx + delta) % fields.length) + fields.length) % fields.length;
       const nextField = fields[nextIdx];
@@ -948,63 +964,46 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       return;
     }
 
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'PageUp' || event.key === 'PageDown') {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
-      const delta = event.key === 'ArrowUp' || event.key === 'PageUp' ? -1 : 1;
-      const jump = event.key === 'PageUp' || event.key === 'PageDown' ? 5 : 1;
       const items = this.columnItemsFor(field);
-      if (items.length === 0) {
+      if (this.readonly || items.length === 0) {
         return;
       }
-      const currentValue = this.segments[field];
-      const idx =
-        currentValue == null
-          ? 0
-          : Math.max(
-              0,
-              items.findIndex((it) => it.value === currentValue),
-            );
-      const nextIdx = (((idx + delta * jump) % items.length) + items.length) % items.length;
-      const nextItem = items[nextIdx];
-      this.segments = { ...this.segments, [field]: nextItem.value };
+      const { value } = items[this.nextItemIndex(items, this.segments[field], event.key)];
+      this.segments = { ...this.segments, [field]: value };
       this.recomputeValue();
       this.requestUpdate();
-      // Scroll to keep the new item centered.
+      // Scroll to keep the new item in view.
       requestAnimationFrame(() => {
-        const itemEl = column.querySelector<HTMLElement>(`[data-value="${nextItem.value}"]`);
+        const itemEl = column.querySelector<HTMLElement>(`[data-value="${value}"]`);
         if (itemEl) {
           this.keepItemInView(column, itemEl);
         }
       });
-      return;
-    }
-
-    if (event.key === 'Home') {
-      event.preventDefault();
-      const items = this.columnItemsFor(field);
-      if (items.length === 0) {
-        return;
-      }
-      this.segments = { ...this.segments, [field]: items[0].value };
-      this.recomputeValue();
-      this.requestUpdate();
-      return;
-    }
-
-    if (event.key === 'End') {
-      event.preventDefault();
-      const items = this.columnItemsFor(field);
-      if (items.length === 0) {
-        return;
-      }
-
-      const lastItem = items[items.length - 1];
-      this.segments = { ...this.segments, [field]: lastItem.value };
-      this.recomputeValue();
-      this.requestUpdate();
-      return;
     }
   };
+
+  /** The index a key moves to from `current`, which can be empty or between two items when `step` skips it. */
+  private nextItemIndex(items: { value: number }[], current: number | null | undefined, key: string) {
+    if (key === 'Home') {
+      return 0;
+    }
+    if (key === 'End') {
+      return items.length - 1;
+    }
+    const isForward = key === 'ArrowDown' || key === 'PageDown';
+    const jump = key.startsWith('Page') ? 5 : 1;
+    let from = items.findIndex((item) => item.value === current);
+    if (from === -1) {
+      // Start from the gap `current` sits in, so one step lands on the item beside it.
+      const above = current == null ? 0 : items.findIndex((item) => item.value > current);
+      const gap = above === -1 ? items.length : above;
+      from = isForward ? gap - 1 : gap;
+    }
+    const to = from + (isForward ? jump : -jump);
+    return ((to % items.length) + items.length) % items.length;
+  }
 
   //
   // Segment placeholders / a11y labels
@@ -1255,7 +1254,8 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   private renderColumn(field: TimeField): TemplateResult {
     const items = this.columnItemsFor(field);
     const currentValue = this.segments[field];
-    const activedescendantId = currentValue != null ? `${this.popupId}-${field}-${currentValue}` : undefined;
+    const hasCurrentItem = items.some((item) => item.value === currentValue);
+    const activedescendantId = hasCurrentItem ? `${this.popupId}-${field}-${currentValue}` : undefined;
     return html`<div
       part="column ${COLUMN_PARTS[field]}"
       class=${classMap({ column: true, [`column-${field}`]: true })}
