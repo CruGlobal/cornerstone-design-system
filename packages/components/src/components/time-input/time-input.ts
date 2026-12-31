@@ -52,9 +52,6 @@ export type CsTimeInputSize = 'xs' | 's' | 'm' | 'l' | 'xl';
 export type CsTimeInputPlacement = 'top' | 'top-start' | 'top-end' | 'bottom' | 'bottom-start' | 'bottom-end';
 export type CsTimeInputHourFormat = 'auto' | '12' | '24';
 
-let uniqueId = 0;
-const generateId = (): string => `cs-time-input-${++uniqueId}`;
-
 const SINGLE_GROUP = 'single';
 
 /**
@@ -149,7 +146,9 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
 
   private readonly hasSlotController = new HasSlotController(this, 'hint', 'label', 'footer');
   private readonly localize = new LocalizeController(this);
-  private readonly popupId = generateId();
+  // Every id built on this stays in the shadow root, so it needs no random part. One would differ between the server and
+  // the browser, and after hydration `aria-activedescendant` would point at an option that isn't there.
+  private readonly popupId = 'popup';
   private readonly keyboardHelpId = `${this.popupId}-help`;
 
   private pendingValue: string | null = null;
@@ -332,6 +331,14 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   // Lifecycle
   //
 
+  connectedCallback() {
+    super.connectedCallback();
+    // Moved in the page while open: disconnecting took the listeners away.
+    if (this.hasUpdated && this.isOpenAndEnabled) {
+      this.addOpenListeners();
+    }
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
     this.removeOpenListeners();
@@ -352,6 +359,11 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     this.input = this.valueInput;
     this.updateValidity();
     this.lastEmittedValue = this._value;
+
+    // Rendered open, which `handleOpenChange()` never sees.
+    if (this.isOpenAndEnabled) {
+      this.addOpenListeners();
+    }
   }
 
   protected updated(changed: Map<string, unknown>) {
@@ -380,7 +392,14 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   @watch('disabled', { waitUntilFirstUpdate: true })
   handleDisabledChange() {
     if (this.disabled && this.open) {
+      // This runs inside the update, after `handleOpenChange()` has looked at `open`, so clean up here. There is no
+      // `cs-hide` to refuse, and no focus to give back to a disabled field.
+      this.removeOpenListeners();
       this.open = false;
+      // Set by hand in `handleOpenChange()`, so rendering `?active` alone can miss it.
+      this.popup.active = false;
+    } else if (this.open && this.popup.active) {
+      this.addOpenListeners();
     }
   }
 
@@ -391,27 +410,36 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   @watch('open', { waitUntilFirstUpdate: true })
   async handleOpenChange() {
     if (this.isOpenAndEnabled) {
+      // The focus move belongs to this open. Dropped here, one that is cancelled or closed early can't leave it for the next.
+      const { moveFocusToColumnOnShow } = this;
+      this.moveFocusToColumnOnShow = false;
       const showEvent = new CsShowEvent();
       this.dispatchEvent(showEvent);
       if (showEvent.defaultPrevented) {
+        // A move in the same task may have added them already.
+        this.removeOpenListeners();
         this.open = false;
         return;
       }
       this.addOpenListeners();
       this.popup.active = true;
+      // The columns can't take focus until the popup has rendered as active.
       await this.updateComplete;
-      await animateWithClass(this.popup.popup, 'show');
-      // Closed during the show animation: the hide that closed it owns the final state. The pending focus move
-      // belongs to this open, so drop it, or the next pointer open would move focus into the columns.
+      await this.popup.updateComplete;
       if (!this.isOpenAndEnabled) {
-        this.moveFocusToColumnOnShow = false;
         return;
       }
       // Center each column on its current value.
       this.scrollColumnsToCurrent();
-      if (this.moveFocusToColumnOnShow) {
-        this.moveFocusToColumnOnShow = false;
+      const animation = animateWithClass(this.popup.popup, 'show');
+      // Focus moves before the show animation ends, or a key pressed meanwhile would step the segment.
+      if (moveFocusToColumnOnShow) {
         this.focusFirstColumn();
+      }
+      await animation;
+      // Closed during the show animation: the hide that closed it owns the final state.
+      if (!this.isOpenAndEnabled) {
+        return;
       }
       this.dispatchEvent(new CsAfterShowEvent());
     } else {
@@ -621,9 +649,15 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   //
 
   private addOpenListeners() {
+    // Removed from the page while an update was waiting. `connectedCallback()` adds them if it comes back.
+    if (!this.isConnected) {
+      return;
+    }
     document.addEventListener('focusin', this.handleDocumentFocusIn);
     document.addEventListener('keydown', this.handleDocumentKeyDown);
     document.addEventListener('mousedown', this.handleDocumentMouseDown);
+    // A move and an open in one task both get here, and the stack would keep the second entry after a close.
+    unregisterDismissible(this);
     registerDismissible(this);
   }
 
@@ -718,10 +752,10 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     // Popup-specific shortcuts the controller doesn't know about.
     if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();
-      this.moveFocusToColumnOnShow = true;
       if (this.open) {
         this.focusFirstColumn();
       } else {
+        this.moveFocusToColumnOnShow = true;
         this.show();
       }
       return;
@@ -897,7 +931,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
 
   private handleColumnItemClick = (event: MouseEvent) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('.column-item');
-    if (!target || target.getAttribute('aria-disabled') === 'true') {
+    if (!target || this.readonly || target.getAttribute('aria-disabled') === 'true') {
       return;
     }
     const field = target.dataset.field as TimeField;
@@ -914,15 +948,23 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     const column = event.currentTarget as HTMLElement;
     const field = column.dataset.field as TimeField;
 
+    // `handleDocumentKeyDown` closes the popup, which also keeps Escape from closing a dialog around this.
     if (event.key === 'Escape') {
+      if (this.isOpenAndEnabled) {
+        event.preventDefault();
+      }
+      return;
+    }
+
+    if (event.key === 'Enter' || (event.altKey && event.key === 'ArrowUp')) {
       event.preventDefault();
       this.hide();
       return;
     }
 
-    if (event.key === 'Enter') {
+    // The key that opens the popup. Here already, so it does nothing.
+    if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();
-      this.hide();
       return;
     }
 
@@ -932,7 +974,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       if (fields.length < 2) {
         return;
       }
-      const delta = event.key === 'ArrowLeft' ? -1 : 1;
+      const delta = (event.key === 'ArrowLeft') === this.isRtl ? 1 : -1;
       const currentIdx = fields.indexOf(field);
       const nextIdx = (((currentIdx + delta) % fields.length) + fields.length) % fields.length;
       const nextField = fields[nextIdx];
@@ -941,63 +983,51 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       return;
     }
 
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'PageUp' || event.key === 'PageDown') {
-      event.preventDefault();
-      const delta = event.key === 'ArrowUp' || event.key === 'PageUp' ? -1 : 1;
-      const jump = event.key === 'PageUp' || event.key === 'PageDown' ? 5 : 1;
-      const items = this.columnItemsFor(field);
-      if (items.length === 0) {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) {
+      // Left to the browser when readonly, so the keys scroll the column. One with nothing to scroll would pass the
+      // scroll on to the page.
+      if (this.readonly && column.scrollHeight > column.clientHeight) {
         return;
       }
-      const currentValue = this.segments[field];
-      const idx =
-        currentValue == null
-          ? 0
-          : Math.max(
-              0,
-              items.findIndex((it) => it.value === currentValue),
-            );
-      const nextIdx = (((idx + delta * jump) % items.length) + items.length) % items.length;
-      const nextItem = items[nextIdx];
-      this.segments = { ...this.segments, [field]: nextItem.value };
+      event.preventDefault();
+      const items = this.columnItemsFor(field);
+      if (this.readonly || items.length === 0) {
+        return;
+      }
+      const { value } = items[this.nextItemIndex(items, this.segments[field], event.key)];
+      this.segments = { ...this.segments, [field]: value };
       this.recomputeValue();
       this.requestUpdate();
-      // Scroll to keep the new item centered.
+      // Scroll to keep the new item in view.
       requestAnimationFrame(() => {
-        const itemEl = column.querySelector<HTMLElement>(`[data-value="${nextItem.value}"]`);
+        const itemEl = column.querySelector<HTMLElement>(`[data-value="${value}"]`);
         if (itemEl) {
           this.keepItemInView(column, itemEl);
         }
       });
-      return;
-    }
-
-    if (event.key === 'Home') {
-      event.preventDefault();
-      const items = this.columnItemsFor(field);
-      if (items.length === 0) {
-        return;
-      }
-      this.segments = { ...this.segments, [field]: items[0].value };
-      this.recomputeValue();
-      this.requestUpdate();
-      return;
-    }
-
-    if (event.key === 'End') {
-      event.preventDefault();
-      const items = this.columnItemsFor(field);
-      if (items.length === 0) {
-        return;
-      }
-
-      const lastItem = items[items.length - 1];
-      this.segments = { ...this.segments, [field]: lastItem.value };
-      this.recomputeValue();
-      this.requestUpdate();
-      return;
     }
   };
+
+  /** The index a key moves to from `current`, which can be empty or between two items when `step` skips it. */
+  private nextItemIndex(items: { value: number }[], current: number | null | undefined, key: string) {
+    if (key === 'Home') {
+      return 0;
+    }
+    if (key === 'End') {
+      return items.length - 1;
+    }
+    const isForward = key === 'ArrowDown' || key === 'PageDown';
+    const jump = key.startsWith('Page') ? 5 : 1;
+    let from = items.findIndex((item) => item.value === current);
+    if (from === -1) {
+      // Start from the gap `current` sits in, so one step lands on the item beside it.
+      const above = current == null ? 0 : items.findIndex((item) => item.value > current);
+      const gap = above === -1 ? items.length : above;
+      from = isForward ? gap - 1 : gap;
+    }
+    const to = from + (isForward ? jump : -jump);
+    return ((to % items.length) + items.length) % items.length;
+  }
 
   //
   // Segment placeholders / a11y labels
@@ -1164,7 +1194,13 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
                   ? html`<div class="popup-footer"><slot name="footer"></slot></div>`
                   : this.withNow
                     ? html`<div class="popup-footer">
-                        <button part="now-button" type="button" class="now-button" @click=${this.handleNowClick}>
+                        <button
+                          part="now-button"
+                          type="button"
+                          class="now-button"
+                          ?disabled=${this.readonly}
+                          @click=${this.handleNowClick}
+                        >
                           ${this.term('now', 'Now')}
                         </button>
                       </div>`
@@ -1248,7 +1284,8 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   private renderColumn(field: TimeField): TemplateResult {
     const items = this.columnItemsFor(field);
     const currentValue = this.segments[field];
-    const activedescendantId = currentValue != null ? `${this.popupId}-${field}-${currentValue}` : undefined;
+    const hasCurrentItem = items.some((item) => item.value === currentValue);
+    const activedescendantId = hasCurrentItem ? `${this.popupId}-${field}-${currentValue}` : undefined;
     return html`<div
       part="column ${COLUMN_PARTS[field]}"
       class=${classMap({ column: true, [`column-${field}`]: true })}
@@ -1257,6 +1294,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       tabindex="0"
       aria-label=${this.fieldLabelFor(field)}
       aria-orientation="vertical"
+      aria-readonly=${this.readonly ? 'true' : 'false'}
       aria-activedescendant=${ifDefined(activedescendantId)}
       @click=${this.handleColumnItemClick}
       @keydown=${this.handleColumnKeyDown}

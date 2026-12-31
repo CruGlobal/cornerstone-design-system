@@ -2,9 +2,11 @@ import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/t
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import sinon from 'sinon';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
+import { finishAnimations, settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { serialize } from '../../utilities/form.js';
+import type CsDialog from '../dialog/dialog.js';
 import type CsPopup from '../popup/popup.js';
 import type CsTimeInput from './time-input.js';
 
@@ -1103,6 +1105,451 @@ describe('<cs-time-input>', () => {
         );
         await el.updateComplete;
         await expect(el).to.be.accessible();
+      });
+    });
+  }
+
+  for (const fixture of fixtures) {
+    describe(`keys while the popup opens, with "${fixture.type}" rendering`, () => {
+      /** The segment or column that has focus. */
+      function focusedPart(el: CsTimeInput) {
+        const active = el.shadowRoot!.activeElement as HTMLElement | null;
+        return active?.dataset.segment ? `segment ${active.dataset.segment}` : `column ${active?.dataset.field}`;
+      }
+
+      /** Opens the popup by the keyboard or the expand button, with its show animation held open for 10s. */
+      async function startOpening(opener: string) {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input
+            lang="en-GB"
+            label="Start"
+            value="10:30"
+            style="--cs-show-duration: 10s"
+          ></cs-time-input>`,
+        );
+        const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+        if (opener === 'the expand button') {
+          el.shadowRoot!.querySelector<HTMLElement>('[part~="expand-button"]')!.click();
+        } else {
+          getSegment(el, 'hour').focus();
+          await sendKeys({ press: 'Alt+ArrowDown' });
+        }
+        await waitUntil(() => popup.popup.classList.contains('show'), 'the popup should start its show animation');
+        return { el, popup };
+      }
+
+      for (const opener of ['Alt+ArrowDown', 'the expand button']) {
+        for (const { key, value, focus, open } of [
+          { key: 'ArrowDown', value: '11:30', focus: 'column hour', open: true },
+          { key: 'ArrowUp', value: '09:30', focus: 'column hour', open: true },
+          { key: 'Tab', value: '10:30', focus: 'column minute', open: true },
+          { key: 'Enter', value: '10:30', focus: 'segment hour', open: false },
+          { key: 'Escape', value: '10:30', focus: 'segment hour', open: false },
+          { key: 'Alt+ArrowUp', value: '10:30', focus: 'segment hour', open: false },
+          { key: 'Alt+ArrowDown', value: '10:30', focus: 'column hour', open: true },
+        ]) {
+          for (const timing of ['during', 'after']) {
+            it(`handles ${key} ${timing} the show animation, when opened by ${opener}`, async () => {
+              const { el, popup } = await startOpening(opener);
+              if (timing === 'after') {
+                const shown = oneEvent(el, 'cs-after-show');
+                finishAnimations(popup);
+                await shown;
+              }
+
+              await sendKeys({ press: key });
+              await settleAnimations(popup);
+              await settleAnimations(popup);
+              await waitUntil(() => popup.active === open);
+              await el.updateComplete;
+
+              expect(el.value).to.equal(value);
+              expect(el.open).to.equal(open);
+              expect(focusedPart(el)).to.equal(focus);
+            });
+          }
+        }
+      }
+
+      for (const timing of ['during', 'after']) {
+        it(`closes only the popup with Escape ${timing} the show animation, in a dialog`, async () => {
+          const dialog = await fixture<CsDialog>(html`
+            <cs-dialog label="Shift" open>
+              <cs-time-input lang="en-GB" label="Start" value="10:30" style="--cs-show-duration: 10s"></cs-time-input>
+            </cs-dialog>
+          `);
+          const el = dialog.querySelector<CsTimeInput>('cs-time-input')!;
+          const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+          await settleAnimations(dialog);
+          getSegment(el, 'hour').focus();
+          await sendKeys({ press: 'Alt+ArrowDown' });
+          await waitUntil(() => focusedPart(el) === 'column hour');
+          if (timing === 'after') {
+            const shown = oneEvent(el, 'cs-after-show');
+            finishAnimations(popup);
+            await shown;
+          }
+
+          const dialogHide = sinon.spy();
+          dialog.addEventListener('cs-hide', (event) => event.target === dialog && dialogHide());
+          await sendKeys({ press: 'Escape' });
+          await waitUntil(() => !popup.active);
+
+          expect(el.open).to.be.false;
+          expect(dialogHide.called).to.be.false;
+          expect(dialog.open).to.be.true;
+        });
+      }
+
+      it('changes nothing from the popup when readonly, but still moves between columns', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30" readonly with-now></cs-time-input>`,
+        );
+        const events = sinon.spy();
+        el.addEventListener('input', events);
+        el.addEventListener('change', events);
+        await el.show();
+        const columns = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.column')];
+        columns[0].focus();
+        const column = columns[0];
+        for (const [press, scrolledTo] of [
+          ['End', () => column.scrollHeight - column.clientHeight],
+          ['Home', () => 0],
+        ] as const) {
+          await sendKeys({ press });
+          // The keys scroll the list instead, or the times out of view could not be read by keyboard.
+          await waitUntil(() => Math.abs(column.scrollTop - scrolledTo()) < 2, `${press} should scroll the column`);
+        }
+        await sendKeys({ press: 'ArrowDown' });
+        await sendKeys({ press: 'PageUp' });
+        expect(columns.every((listbox) => listbox.getAttribute('aria-readonly') === 'true')).to.be.true;
+        expect(el.shadowRoot!.querySelector<HTMLButtonElement>('.now-button')!.disabled).to.be.true;
+        await expect(el).to.be.accessible();
+        columns[0].querySelector<HTMLElement>('[data-value="12"]')!.click();
+        el.shadowRoot!.querySelector<HTMLElement>('.now-button')!.click();
+        await el.updateComplete;
+        expect(el.value).to.equal('10:30');
+        expect(events.called).to.be.false;
+
+        await sendKeys({ press: 'ArrowRight' });
+        expect(focusedPart(el)).to.equal('column minute');
+        await sendKeys({ press: 'Escape' });
+        expect(el.open).to.be.false;
+      });
+
+      for (const state of ['rendered open', 'moved in the page while open']) {
+        for (const part of ['.column', '[data-segment="hour"]']) {
+          it(`closes with Escape from ${part} when ${state}`, async () => {
+            const el = await fixture<CsTimeInput>(
+              html`<cs-time-input lang="en-GB" label="Start" value="10:30" open></cs-time-input>`,
+            );
+            if (state !== 'rendered open') {
+              const parent = el.parentElement!;
+              el.remove();
+              parent.append(el);
+              await el.updateComplete;
+            }
+            el.shadowRoot!.querySelector<HTMLElement>(part)!.focus();
+            await sendKeys({ press: 'Escape' });
+            expect(el.open).to.be.false;
+          });
+        }
+      }
+
+      it('moves between columns the way they look in a right-to-left page', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" dir="rtl" label="Start" value="10:30:15" step="1"></cs-time-input>`,
+        );
+        await el.show();
+        const columns = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.column')];
+        // With two, both arrows would wrap to the same one.
+        expect(columns.length).to.equal(3);
+        columns[0].focus();
+        await sendKeys({ press: 'ArrowLeft' });
+        expect(el.shadowRoot!.activeElement === columns[1]).to.be.true;
+        expect(columns[1].getBoundingClientRect().left).to.be.below(columns[0].getBoundingClientRect().left);
+      });
+
+      for (const { from, step, column, key, to } of [
+        { from: '10:32', step: 300, column: 'minute', key: 'ArrowDown', to: '10:35' },
+        { from: '10:32', step: 300, column: 'minute', key: 'ArrowUp', to: '10:30' },
+        { from: '10:58', step: 300, column: 'minute', key: 'ArrowDown', to: '10:00' },
+        { from: '10:58', step: 300, column: 'minute', key: 'ArrowUp', to: '10:55' },
+        { from: '10:32', step: 300, column: 'minute', key: 'PageDown', to: '10:55' },
+        { from: '10:32', step: 300, column: 'minute', key: 'PageUp', to: '10:10' },
+      ]) {
+        it(`steps from ${from} to ${to} with ${key} when the list goes by ${step / 60} minutes`, async () => {
+          const el = await fixture<CsTimeInput>(
+            html`<cs-time-input lang="en-GB" label="Start" value=${from} step=${step}></cs-time-input>`,
+          );
+          await el.show();
+          const part = el.shadowRoot!.querySelector<HTMLElement>(`.column[data-field="${column}"]`)!;
+          expect(part.hasAttribute('aria-activedescendant')).to.be.false;
+          part.focus();
+          await sendKeys({ press: key });
+          await el.updateComplete;
+          expect(el.value).to.equal(to);
+          expect(el.shadowRoot!.getElementById(part.getAttribute('aria-activedescendant')!)).to.exist;
+        });
+      }
+
+      for (const { key, value } of [
+        { key: 'ArrowDown', value: '0' },
+        { key: 'ArrowUp', value: '23' },
+      ]) {
+        it(`picks option ${value} with ${key} in an empty column`, async () => {
+          const el = await fixture<CsTimeInput>(html`<cs-time-input lang="en-GB" label="Start"></cs-time-input>`);
+          await el.show();
+          const column = el.shadowRoot!.querySelector<HTMLElement>('.column')!;
+          column.focus();
+          await sendKeys({ press: key });
+          await el.updateComplete;
+          expect(column.querySelector<HTMLElement>('[aria-selected="true"]')!.dataset.value).to.equal(value);
+        });
+      }
+
+      it('shows the current time in each column before the show animation ends', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input
+            lang="en-GB"
+            label="Start"
+            value="22:45"
+            style="--cs-show-duration: 10s"
+          ></cs-time-input>`,
+        );
+        const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+        const columns = [...el.shadowRoot!.querySelectorAll<HTMLElement>('.column')];
+        columns.forEach((column) => (column.style.scrollBehavior = 'auto'));
+        el.open = true;
+        await waitUntil(() => popup.popup.classList.contains('show'));
+        for (const column of columns) {
+          const picked = column.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
+          const box = column.getBoundingClientRect();
+          expect(picked.top).to.be.at.least(box.top - 1);
+          expect(picked.bottom).to.be.at.most(box.bottom + 1);
+        }
+      });
+
+      // Each of these ends with the popup closed, so the next Escape belongs to the dialog.
+      for (const { title, attributes, act } of [
+        {
+          title: 'moved and opened in the same task, then closed',
+          attributes: '',
+          act: async (el: CsTimeInput, dialog: CsDialog) => {
+            const shown = oneEvent(el, 'cs-after-show');
+            el.open = true;
+            dialog.append(el);
+            await shown;
+            const hidden = oneEvent(el, 'cs-after-hide');
+            el.open = false;
+            await hidden;
+          },
+        },
+        {
+          title: 'moved and opened in the same task, but the open was cancelled',
+          attributes: '',
+          act: async (el: CsTimeInput, dialog: CsDialog) => {
+            el.addEventListener('cs-show', (event) => event.preventDefault(), { once: true });
+            el.open = true;
+            dialog.append(el);
+            await el.updateComplete;
+          },
+        },
+        {
+          title: 'disabled while open',
+          attributes: '',
+          act: async (el: CsTimeInput) => {
+            await el.show();
+            el.disabled = true;
+            await el.updateComplete;
+          },
+        },
+        {
+          title: 'enabled and disabled again while open',
+          attributes: 'open disabled',
+          act: async (el: CsTimeInput) => {
+            el.disabled = false;
+            await el.updateComplete;
+            el.disabled = true;
+            await el.updateComplete;
+          },
+        },
+        {
+          title: 'removed, then enabled while open',
+          attributes: 'open disabled',
+          act: async (el: CsTimeInput) => {
+            el.remove();
+            el.disabled = false;
+            await el.updateComplete;
+          },
+        },
+        {
+          title: 'removed before its first render while open',
+          attributes: '',
+          act: async (_el: CsTimeInput, dialog: CsDialog) => {
+            const late = document.createElement('cs-time-input');
+            late.open = true;
+            dialog.append(late);
+            late.remove();
+            await late.updateComplete;
+          },
+        },
+      ]) {
+        it(`leaves Escape to a dialog around it when ${title}`, async () => {
+          const dialog = await fixture<CsDialog>(html`
+            <cs-dialog label="Shift" open>
+              <cs-time-input
+                lang="en-GB"
+                label="Start"
+                value="10:30"
+                ?open=${attributes.includes('open')}
+                ?disabled=${attributes.includes('disabled')}
+              ></cs-time-input>
+              <button>Save</button>
+            </cs-dialog>
+          `);
+          await settleAnimations(dialog);
+          // Before `act`, since a listener left behind would clean itself up when focus moves.
+          dialog.querySelector('button')!.focus();
+          await act(dialog.querySelector<CsTimeInput>('cs-time-input')!, dialog);
+
+          await sendKeys({ press: 'Escape' });
+          await waitUntil(() => !dialog.open, 'Escape should close the dialog');
+        });
+      }
+
+      it('closes with Escape when it was rendered open and disabled, then enabled', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30" open disabled></cs-time-input>`,
+        );
+        el.disabled = false;
+        await el.updateComplete;
+        el.shadowRoot!.querySelector<HTMLElement>('.column')!.focus();
+        await sendKeys({ press: 'Escape' });
+        expect(el.open).to.be.false;
+      });
+
+      it('closes quietly when disabled with focus in a column, and leaves the disabled field alone', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-US" label="Start" value="10:30"></cs-time-input>`,
+        );
+        getSegment(el, 'dayPeriod').focus();
+        await sendKeys({ press: 'Alt+ArrowDown' });
+        await waitUntil(() => focusedPart(el).startsWith('column'));
+        // Disabling is not a close an app can refuse.
+        const hide = sinon.spy((event: Event) => event.preventDefault());
+        el.addEventListener('cs-hide', hide);
+        el.disabled = true;
+        await el.updateComplete;
+        await aTimeout(0);
+
+        expect(el.open).to.be.false;
+        expect(hide.called).to.be.false;
+        expect(el.shadowRoot!.querySelector<CsPopup>('cs-popup')!.active).to.be.false;
+        expect(getSegments(el).some((segment) => segment.tabIndex === 0)).to.be.false;
+      });
+
+      it('shows no popup when a cs-show listener disables it', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>`,
+        );
+        el.addEventListener('cs-show', () => (el.disabled = true), { once: true });
+        el.open = true;
+        await el.updateComplete;
+        await aTimeout(0);
+        const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+        await popup.updateComplete;
+
+        expect(el.open).to.be.false;
+        expect(popup.active).to.be.false;
+        expect(popup.popup.matches(':popover-open')).to.be.false;
+      });
+
+      it('does not mark Escape as handled in a column of a disabled input, which cannot close', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30" open disabled></cs-time-input>`,
+        );
+        const prevented: boolean[] = [];
+        el.parentElement!.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented));
+        el.shadowRoot!.querySelector<HTMLElement>('.column')!.focus();
+        await sendKeys({ press: 'Escape' });
+        expect(prevented).to.deep.equal([false]);
+      });
+
+      it('keeps an arrow key from scrolling the page when a readonly column has nothing to scroll', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-US" label="Start" value="10:30" readonly></cs-time-input>`,
+        );
+        await el.show();
+        const prevented: boolean[] = [];
+        el.parentElement!.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented));
+        el.shadowRoot!.querySelector<HTMLElement>('.column[data-field="dayPeriod"]')!.focus();
+        await sendKeys({ press: 'ArrowDown' });
+        expect(prevented).to.deep.equal([true]);
+        expect(el.value).to.equal('10:30');
+      });
+
+      it('marks Escape from a column as handled for the elements around it', async () => {
+        const { el } = await startOpening('Alt+ArrowDown');
+        const prevented: boolean[] = [];
+        el.parentElement!.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented), {
+          once: true,
+        });
+        await sendKeys({ press: 'Escape' });
+        expect(prevented).to.deep.equal([true]);
+      });
+
+      it('scrolls to the option Home and End pick', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>`,
+        );
+        await el.show();
+        const column = el.shadowRoot!.querySelector<HTMLElement>('.column')!;
+        column.style.scrollBehavior = 'auto';
+        column.focus();
+        for (const press of ['End', 'Home']) {
+          await sendKeys({ press });
+          await waitUntil(() => {
+            const picked = column.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
+            const box = column.getBoundingClientRect();
+            return picked.top >= box.top - 1 && picked.bottom <= box.bottom + 1;
+          }, `the option ${press} picked should be in view`);
+        }
+      });
+
+      it('does not move focus into the columns after an open that was cancelled', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>`,
+        );
+        getSegment(el, 'hour').focus();
+        el.addEventListener('cs-show', (event) => event.preventDefault(), { once: true });
+        await sendKeys({ press: 'Alt+ArrowDown' });
+        await el.updateComplete;
+        expect(el.open).to.be.false;
+
+        await el.show();
+        expect(focusedPart(el)).to.equal('segment hour');
+      });
+
+      it('points aria-activedescendant at the current option as soon as the column has focus', async () => {
+        const { el } = await startOpening('Alt+ArrowDown');
+        const column = el.shadowRoot!.activeElement as HTMLElement;
+        expect(focusedPart(el)).to.equal('column hour');
+        const option = el.shadowRoot!.getElementById(column.getAttribute('aria-activedescendant')!)!;
+        expect(option.dataset.value).to.equal('10');
+        expect(option.getAttribute('aria-selected')).to.equal('true');
+      });
+
+      it('keeps the column an arrow key moved to when Alt+ArrowDown was pressed in an open popup', async () => {
+        const { el, popup } = await startOpening('Alt+ArrowDown');
+        getSegment(el, 'hour').focus();
+        await sendKeys({ press: 'Alt+ArrowDown' });
+        await sendKeys({ press: 'ArrowRight' });
+        expect(focusedPart(el)).to.equal('column minute');
+        const shown = oneEvent(el, 'cs-after-show');
+        finishAnimations(popup);
+        await shown;
+        expect(focusedPart(el)).to.equal('column minute');
       });
     });
   }

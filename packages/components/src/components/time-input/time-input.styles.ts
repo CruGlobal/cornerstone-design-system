@@ -115,8 +115,13 @@ export default css`
     transition: background-color var(--cs-transition-fast);
   }
 
-  .now-button:hover {
+  .now-button:hover:not(:disabled) {
     background-color: var(--cs-color-neutral-fill-quiet);
+  }
+
+  .now-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .now-button:focus-visible {
