@@ -172,6 +172,19 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
       expect(dropdown.querySelector<CsDropdownItem>('#lemon')!.active).to.be.true;
     });
 
+    it('should mark the row active that holds the focused control when the submenu finishes opening', async () => {
+      const { dropdown, more } = await startOpeningSubmenu();
+      const lemon = dropdown.querySelector<CsDropdownItem>('#lemon')!;
+      const input = document.createElement('input');
+      lemon.append(input);
+      input.focus();
+      await settleSubmenu(more);
+
+      expect(document.activeElement === input).to.be.true;
+      expect(lemon.active).to.be.true;
+      expect(dropdown.querySelector<CsDropdownItem>('#grape')!.active).to.be.false;
+    });
+
     it('should leave focus on the parent item when the submenu is closed before it finishes opening', async () => {
       const { more } = await startOpeningSubmenu();
       await sendKeys({ press: 'ArrowLeft' });

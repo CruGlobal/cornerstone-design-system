@@ -303,15 +303,21 @@ export default class CsDropdown extends CornerstoneElement {
       return;
     }
     // With nothing focused, the browser applies `autofocus` on the next frame, unless something takes focus first.
-    const awaitsAutofocus = focused === document.body && this.querySelector('[autofocus]') !== null;
-    const movedFocus = !awaitsAutofocus && this.focusInitialItem([focused]);
+    const awaitsAutofocus =
+      focused === document.body && [document, this].some((root) => root.querySelector('[autofocus]') !== null);
+    const placed = awaitsAutofocus ? null : this.focusInitialItem([focused]);
 
-    // Initial anchor slot changes can restart the popup on the next frame, which drops focus from inside it to the body.
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     if (!this.open || !this.isConnected) {
+      // Closed within that frame by something that left focus alone: give it back before the menu hides.
+      if (placed && [...this.children].some((el) => el.slot !== 'trigger' && el.matches(':focus-within'))) {
+        (focused as HTMLElement).focus({ preventScroll: true });
+      }
       return;
     }
-    this.focusInitialItem(movedFocus ? [focused, document.body] : [focused]);
+    // Check again after that frame: an app that fills the menu on cs-show can put another item first, and a popup whose
+    // anchor was just slotted is only usable now.
+    this.focusInitialItem([focused, placed ?? focused]);
 
     await animation;
     if (!this.open || !this.isConnected) {
@@ -321,15 +327,22 @@ export default class CsDropdown extends CornerstoneElement {
   }
 
   /**
-   * Moves focus to the first item of the open menu, unless it is already in the menu or has left `origins`, the elements
-   * it may be taken from. Input received while the popup becomes usable takes precedence over initial focus. Returns
-   * whether focus is in the menu.
+   * Moves focus to the first item of the open menu, but only from `origins`. Focus anywhere else was put there by the
+   * user or the app while the menu was opening, and stays. Returns the item it focused, or null.
    */
   private focusInitialItem(origins: (Element | null | undefined)[]) {
     const submenu = this.getCurrentSubmenuItem();
     const items = submenu ? this.getSubmenuItems(submenu) : this.getItems();
-    const content = this.defaultSlot.assignedElements({ flatten: true });
     const activeEls = [...activeElements()];
+
+    if (origins.includes(activeEls.at(-1))) {
+      const [firstItem] = items;
+      items.forEach((item) => (item.active = item === firstItem));
+      firstItem?.focus({ preventScroll: true });
+      return firstItem ?? null;
+    }
+
+    const content = this.defaultSlot.assignedElements({ flatten: true });
     const focusedContent = activeEls.find(
       (element) =>
         element instanceof HTMLElement &&
@@ -338,19 +351,10 @@ export default class CsDropdown extends CornerstoneElement {
         content.some((root) => root.contains(element)),
     );
 
-    if (!focusedContent && !origins.includes(activeEls.pop())) {
-      // Focus moved outside the menu, so no row stays active from the last time it was open.
-      items.forEach((item) => (item.active = false));
-      return false;
-    }
-
-    // A focused control inside a row keeps that row active.
-    const initialItem = focusedContent ? items.find((item) => item.contains(focusedContent)) : items[0];
-    items.forEach((item) => (item.active = item === initialItem));
-    if (!focusedContent) {
-      items[0]?.focus({ preventScroll: true });
-    }
-    return true;
+    // A focused control inside a row keeps that row active. With focus outside the menu, no row stays active from the
+    // last time it was open.
+    items.forEach((item) => (item.active = focusedContent !== undefined && item.contains(focusedContent)));
+    return null;
   }
 
   /** Hides the dropdown menu. This should only be called from within updated(). */
