@@ -35,10 +35,10 @@ const hiddenStyles = {
   'white-space': 'nowrap',
 };
 
-// htmx 1 and 2 put this property on every form on its page, even one with no `hx-*` attribute. They never read
+// htmx 1 and 2 put this property on every form they run, and from 1.9.4 on every form on the page. They never read
 // `event.submitter`, and learn which button was used last, submit or reset, from a click on a native one. htmx 4 has no
 // such mark and needs no help, because it reads `event.submitter`.
-const htmx2Mark = 'htmx-internal-data';
+const htmxMark = 'htmx-internal-data';
 
 /**
  * @summary Buttons represent actions the user can take, such as submitting a form, opening a dialog, or navigating to
@@ -358,7 +358,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       return;
     }
 
-    if (type === 'reset' && !(htmx2Mark in form)) {
+    if (type === 'reset' && !(htmxMark in form)) {
       // From the prototype, because a field named "reset" hides the form's own method.
       HTMLFormElement.prototype.reset.call(form);
     } else {
@@ -380,7 +380,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // From the prototype, because a field named "appendChild" hides the form's own method.
     Node.prototype.appendChild.call(this.parentNode!, lightDOMButton);
     const { form } = lightDOMButton;
-    if (type === 'reset' || (form && htmx2Mark in form)) {
+    if (type === 'reset' || (form && htmxMark in form)) {
       lightDOMButton.click();
     } else if (form) {
       // Not click(), which every click listener above this button would hear a second time.
