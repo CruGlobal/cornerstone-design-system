@@ -24,9 +24,6 @@ export function submitOnEnter<T extends HTMLElement>(event: KeyboardEvent, el: T
   }
 }
 
-// Forms where Enter was pressed before their submit button loaded, so pressing it twice sends once.
-const waitingForms = new WeakSet<HTMLFormElement>();
-
 export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
   let form: HTMLFormElement | null = null;
 
@@ -42,41 +39,26 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
     return;
   }
 
-  // Until `<cs-button>` loads, its buttons aren't in `form.elements`, so any other choice could be the wrong button.
-  const unloadedButton =
-    !customElements.get('cs-button') && form.querySelector<CsButton>('cs-button[type="submit"]:not([href])');
-  if (unloadedButton) {
-    if (!waitingForms.has(form)) {
-      waitingForms.add(form);
-      void customElements
-        .whenDefined('cs-button')
-        .then(() => unloadedButton.updateComplete)
-        .then(() => {
-          waitingForms.delete(form);
-          submitForm(el);
-        });
-    }
-    return;
-  }
-
   // From the prototype, because a field named "elements" or "requestSubmit" hides the form's own.
   const { get: getElements } = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')!;
   const formElements = [...(getElements!.call(form) as HTMLFormControlsCollection)];
 
-  // `form.elements` leaves out image buttons, which submit too.
+  // `form.elements` leaves out image buttons, which submit too, and any `<cs-button>` that has not loaded yet.
   const root = form.getRootNode() as Document | ShadowRoot;
   const images = [...root.querySelectorAll<HTMLInputElement>('input[type="image"]')].filter((el) => el.form === form);
+  const unloaded = form.querySelectorAll<CsButton>('cs-button[type="submit"]:not(:defined, [href])');
 
   // The first submit button, even a disabled one: the browser never moves on to the next, which may be "Delete". A
   // `<cs-button>` with an `href` is a link, whatever its type says.
   const submitButtons = formElements.filter((el: HTMLButtonElement & CsButton) => el.type === 'submit' && !el.href);
-  const [button] = [...submitButtons, ...images].sort((a, b) =>
+  const [button] = [...submitButtons, ...images, ...unloaded].sort((a, b) =>
     a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
   ) as (HTMLButtonElement | HTMLInputElement | CsButton)[];
 
   if (button) {
-    // A click, not requestSubmit(), so the button's click listeners run and can cancel it.
-    if (!button.matches(':disabled')) {
+    // A click, not requestSubmit(), so the button's click listeners run and can cancel it. One that has not loaded can't
+    // be pressed, and sending later could surprise someone who has moved on.
+    if (!button.matches(':disabled, :not(:defined)')) {
       button.click();
     }
     return;

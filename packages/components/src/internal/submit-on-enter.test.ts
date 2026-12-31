@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
 import { html } from 'lit';
 import sinon from 'sinon';
+import { submitForm } from './submit-on-enter.js';
 import { fixtures } from './test/fixture.js';
 
 // Each case is one form written twice, with Cornerstone fields and with native ones. Enter in the first field has to do the
@@ -158,6 +159,33 @@ cases.push(
   },
 );
 
+describe('submitForm', () => {
+  // Elements never load in a document that no window shows. It can't send a form either, so this counts clicks.
+  for (const [name, markup, expected] of [
+    [
+      'do nothing when the first submit button has not loaded',
+      '<cs-button type="submit"></cs-button><button></button>',
+      0,
+    ],
+    [
+      'press a native button that comes before one that has not loaded',
+      '<button></button><cs-button type="submit"></cs-button>',
+      1,
+    ],
+    ['skip a link that has not loaded', '<cs-button type="submit" href="#"></cs-button><button></button>', 1],
+  ] as const) {
+    it(`should ${name}`, () => {
+      const { body } = document.implementation.createHTMLDocument();
+      body.innerHTML = `<form><input>${markup}</form>`;
+      const handleClick = sinon.spy();
+      body.querySelector('button')!.addEventListener('click', handleClick);
+
+      submitForm(body.querySelector('input')!);
+      expect(handleClick.callCount).to.equal(expected);
+    });
+  }
+});
+
 describe('submitOnEnter', () => {
   for (const fixture of fixtures) {
     describe(`with "${fixture.type}" rendering`, () => {
@@ -229,43 +257,6 @@ describe('submitOnEnter', () => {
           <form><cs-slider label="Size"></cs-slider><cs-button type="submit" id="save">Save</cs-button></form>
         `);
         expect(events).to.deep.equal(['click save', 'submit']);
-      });
-
-      it('should wait for a submit button that has not loaded, then press it once', async () => {
-        const form = await fixture<HTMLFormElement>(html`
-          <form>
-            <cs-input></cs-input>
-            <cs-button type="submit" name="save">Save</cs-button>
-            <button name="delete">Delete</button>
-          </form>
-        `);
-        const submitters: string[] = [];
-        form.addEventListener('submit', (event) => {
-          event.preventDefault();
-          submitters.push((event.submitter as HTMLButtonElement).name);
-        });
-
-        // The page has already loaded it, so act as if the registry has not.
-        let load = () => {};
-        const loaded = new Promise<void>((resolve) => (load = resolve));
-        const get = sinon.stub(customElements, 'get').callThrough();
-        const whenDefined = sinon.stub(customElements, 'whenDefined').callThrough();
-        try {
-          get.withArgs('cs-button').returns(undefined);
-          whenDefined.withArgs('cs-button').returns(loaded.then(() => HTMLElement));
-          form.querySelector('cs-input')!.focus();
-          await sendKeys({ press: 'Enter' });
-          await sendKeys({ press: 'Enter' });
-          await aTimeout(50);
-          expect(submitters).to.deep.equal([]);
-        } finally {
-          get.restore();
-          whenDefined.restore();
-        }
-
-        load();
-        await aTimeout(50);
-        expect(submitters).to.deep.equal(['save']);
       });
 
       for (const isDisabled of [true, false]) {
