@@ -6,6 +6,7 @@ import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
 import { expectReleased } from '../../internal/test/expect-released.js';
+import { useFakeFrameClock } from '../../internal/test/fake-frame-clock.js';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
 import { clientFixture, fixtures } from '../../internal/test/fixture.js';
 import { isChromium, isWebkit, moveMouseOnElement } from '../../internal/test/pointer-utilities.js';
@@ -65,6 +66,32 @@ describe('<cs-dropdown>', () => {
             >`,
           );
           await expect(el).to.be.accessible();
+        });
+
+        // Closed, the menu is not displayed and axe skips it.
+        it('should pass accessibility tests with the menu open', async () => {
+          const el = await fixture<CsDropdown>(
+            html`<cs-dropdown
+              ><cs-button slot="trigger">Dropdown</cs-button><cs-dropdown-item>One</cs-dropdown-item
+              ><cs-dropdown-item type="checkbox" checked>Two</cs-dropdown-item></cs-dropdown
+            >`,
+          );
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await shown;
+          await expect(el).to.be.accessible();
+        });
+
+        it('should leave aria-expanded to the trigger, not the menu', async () => {
+          const el = await fixture<CsDropdown>(
+            html`<cs-dropdown
+              ><cs-button slot="trigger">Dropdown</cs-button><cs-dropdown-item>One</cs-dropdown-item></cs-dropdown
+            >`,
+          );
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await shown;
+          expect(el.shadowRoot!.querySelector('[role="menu"]')!.hasAttribute('aria-expanded')).to.be.false;
         });
       });
 
@@ -1171,6 +1198,160 @@ describe('<cs-dropdown>', () => {
       } finally {
         animation.cancel();
       }
+    });
+
+    // Opens the dropdown and runs `action` before any animation frame, which a busy page can hold back for a while.
+    async function beforeFirstFrame(dropdown: CsDropdown, action: () => unknown) {
+      const clock = useFakeFrameClock();
+      try {
+        const trigger = dropdown.querySelector<HTMLElement>('[slot="trigger"]')!;
+        trigger.focus();
+        trigger.click();
+        await dropdown.updateComplete;
+        await dropdown.shadowRoot!.querySelector('cs-popup')!.updateComplete;
+        await aTimeout(0);
+        await action();
+        await aTimeout(0);
+        clock.runToFrame();
+        await aTimeout(0);
+      } finally {
+        clock.restore();
+      }
+    }
+
+    it('should focus the first item before the browser can deliver another key', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      await beforeFirstFrame(dropdown, () => {
+        expect(document.activeElement === dropdown.querySelector('cs-dropdown-item')).to.be.true;
+      });
+    });
+
+    it('should return focus to the trigger when closed by code before the first frame', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      await beforeFirstFrame(dropdown, () => {
+        dropdown.open = false;
+      });
+      expect(document.activeElement === dropdown.querySelector('[slot="trigger"]')).to.be.true;
+    });
+
+    it('should focus the item an app puts first while the menu opens', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const added = document.createElement('cs-dropdown-item');
+      added.textContent = 'Zero';
+      await beforeFirstFrame(dropdown, async () => {
+        dropdown.querySelector('cs-dropdown-item')!.before(added);
+        await added.updateComplete;
+      });
+      expect(document.activeElement === added).to.be.true;
+    });
+
+    it('should focus the first item when an app replaces the items while the menu opens', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const added = document.createElement('cs-dropdown-item');
+      added.textContent = 'Zero';
+      await beforeFirstFrame(dropdown, async () => {
+        dropdown.querySelectorAll('cs-dropdown-item').forEach((item) => item.remove());
+        dropdown.append(added);
+        await added.updateComplete;
+      });
+      expect(document.activeElement === added).to.be.true;
+    });
+
+    it('should leave focus on a control in the menu when reopened during the hide animation', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const input = dropdown.querySelector('input')!;
+      const animation = await startOpening(dropdown);
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      animation.finish();
+      await shown;
+      input.focus();
+      const hiding = oneEvent(dropdown, 'cs-hide');
+      dropdown.open = false;
+      await hiding;
+      dropdown.open = true;
+      await dropdown.updateComplete;
+      await nextFrame();
+      await nextFrame();
+
+      expect(document.activeElement === input).to.be.true;
+    });
+
+    // SSR: a dropdown item with a submenu does not hydrate yet (UIUX-241).
+    it('should move focus out of a submenu that is closing when reopened during the hide animation', async () => {
+      const dropdown = await clientFixture<CsDropdown>(html`
+        <cs-dropdown>
+          <button slot="trigger">Menu</button>
+          <cs-dropdown-item id="parent">
+            Parent
+            <cs-dropdown-item slot="submenu" id="child">Child</cs-dropdown-item>
+          </cs-dropdown-item>
+        </cs-dropdown>
+      `);
+      const parent = dropdown.querySelector<CsDropdownItem>('#parent')!;
+      const child = dropdown.querySelector<CsDropdownItem>('#child')!;
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      dropdown.open = true;
+      await shown;
+      await parent.openSubmenu();
+      await waitUntil(() => document.activeElement === child);
+
+      const hiding = oneEvent(dropdown, 'cs-hide');
+      dropdown.open = false;
+      await hiding;
+      dropdown.open = true;
+      await waitUntil(() => parent.submenuElement.hidden);
+      await nextFrame();
+
+      expect(dropdown.open).to.be.true;
+      expect(document.activeElement === parent).to.be.true;
+    });
+
+    // The browser applies `autofocus` on the next frame, so the frame is held back to see who has focus before it.
+    for (const opener of ['the app', 'its trigger']) {
+      it(`should ${opener === 'the app' ? 'leave the next frame to' : 'not wait for'} autofocus beside it when opened by ${opener}`, async () => {
+        const host = await clientFixture<HTMLDivElement>(html`<div></div>`);
+        const root = host.attachShadow({ mode: 'open' });
+        root.innerHTML = `
+          <cs-dropdown><button slot="trigger">Menu</button><cs-dropdown-item>One</cs-dropdown-item></cs-dropdown>
+          <input autofocus aria-label="Search" />
+        `;
+        const dropdown = root.querySelector('cs-dropdown')!;
+        const item = root.querySelector('cs-dropdown-item')!;
+        await waitUntil(() => item.active);
+        (root.activeElement as HTMLElement | null)?.blur();
+        const clock = useFakeFrameClock();
+        try {
+          if (opener === 'the app') {
+            dropdown.open = true;
+          } else {
+            dropdown.querySelector('button')!.click();
+          }
+          await dropdown.updateComplete;
+          await dropdown.shadowRoot!.querySelector('cs-popup')!.updateComplete;
+          await aTimeout(0);
+          expect(root.activeElement === item).to.equal(opener === 'its trigger');
+        } finally {
+          clock.restore();
+        }
+      });
+    }
+
+    it('should focus the first item of a dropdown added already open while another control has focus', async () => {
+      const host = await clientFixture<HTMLDivElement>(html`<div><button>Add a menu</button></div>`);
+      host.querySelector('button')!.focus();
+      const dropdown = document.createElement('cs-dropdown');
+      dropdown.open = true;
+      dropdown.innerHTML = '<button slot="trigger">Menu</button><cs-dropdown-item>One</cs-dropdown-item>';
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      host.append(dropdown);
+      await shown;
+
+      expect(document.activeElement === dropdown.querySelector('cs-dropdown-item')).to.be.true;
     });
 
     it('should select the focused row instead of a previously active row', async () => {
