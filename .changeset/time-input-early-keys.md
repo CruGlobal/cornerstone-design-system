@@ -2,4 +2,4 @@
 "@cruglobal/cornerstone-components": patch
 ---
 
-Fixed: `<cs-time-input>` handles keys pressed while its popup is still opening, instead of stepping the hour the wrong way. Escape, `readonly`, right-to-left pages and screen readers after a server render now work as expected in the popup.
+Fixed: A key pressed while `<cs-time-input>`'s popup is still opening goes to the time list, so an arrow key no longer steps the hour the wrong way. Escape in the list no longer closes a dialog around the input, and `readonly` keeps the list from changing the time.

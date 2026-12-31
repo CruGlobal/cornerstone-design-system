@@ -1359,9 +1359,8 @@ describe('<cs-time-input>', () => {
           title: 'disabled while open',
           attributes: 'open',
           act: async (el: CsTimeInput) => {
-            const hidden = oneEvent(el, 'cs-after-hide');
             el.disabled = true;
-            await hidden;
+            await el.updateComplete;
           },
         },
         {
@@ -1370,9 +1369,8 @@ describe('<cs-time-input>', () => {
           act: async (el: CsTimeInput) => {
             el.disabled = false;
             await el.updateComplete;
-            const hidden = oneEvent(el, 'cs-after-hide');
             el.disabled = true;
-            await hidden;
+            await el.updateComplete;
           },
         },
         {
@@ -1410,9 +1408,10 @@ describe('<cs-time-input>', () => {
             </cs-dialog>
           `);
           await settleAnimations(dialog);
+          // Before `act`, since a listener left behind would clean itself up when focus moves.
+          dialog.querySelector('button')!.focus();
           await act(dialog.querySelector<CsTimeInput>('cs-time-input')!, dialog);
 
-          dialog.querySelector('button')!.focus();
           await sendKeys({ press: 'Escape' });
           await waitUntil(() => !dialog.open, 'Escape should close the dialog');
         });
@@ -1427,6 +1426,40 @@ describe('<cs-time-input>', () => {
         el.shadowRoot!.querySelector<HTMLElement>('.column')!.focus();
         await sendKeys({ press: 'Escape' });
         expect(el.open).to.be.false;
+      });
+
+      it('closes quietly when disabled with focus in a column, and leaves the disabled field alone', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-US" label="Start" value="10:30"></cs-time-input>`,
+        );
+        getSegment(el, 'dayPeriod').focus();
+        await sendKeys({ press: 'Alt+ArrowDown' });
+        await waitUntil(() => focusedPart(el).startsWith('column'));
+        // Disabling is not a close an app can refuse.
+        const hide = sinon.spy((event: Event) => event.preventDefault());
+        el.addEventListener('cs-hide', hide);
+        el.disabled = true;
+        await el.updateComplete;
+        await aTimeout(0);
+
+        expect(el.open).to.be.false;
+        expect(hide.called).to.be.false;
+        expect(getSegments(el).some((segment) => segment.tabIndex === 0)).to.be.false;
+        await sendKeys({ press: 'p' });
+        expect(el.value).to.equal('10:30');
+      });
+
+      it('keeps an arrow key from scrolling the page when a readonly column has nothing to scroll', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-US" label="Start" value="10:30" readonly></cs-time-input>`,
+        );
+        await el.show();
+        const prevented: boolean[] = [];
+        el.parentElement!.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented));
+        el.shadowRoot!.querySelector<HTMLElement>('.column[data-field="dayPeriod"]')!.focus();
+        await sendKeys({ press: 'ArrowDown' });
+        expect(prevented).to.deep.equal([true]);
+        expect(el.value).to.equal('10:30');
       });
 
       it('marks Escape from a column as handled for the elements around it', async () => {

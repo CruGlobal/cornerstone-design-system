@@ -361,7 +361,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     this.lastEmittedValue = this._value;
 
     // Rendered open, which `handleOpenChange()` never sees.
-    if (this.isConnected && this.isOpenAndEnabled) {
+    if (this.isOpenAndEnabled) {
       this.addOpenListeners();
     }
   }
@@ -390,21 +390,14 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   }
 
   @watch('disabled', { waitUntilFirstUpdate: true })
-  async handleDisabledChange() {
-    if (!this.open) {
-      return;
-    }
-    if (!this.disabled) {
-      if (this.isConnected && this.popup.active) {
-        this.addOpenListeners();
-      }
-      return;
-    }
-    // Closing inside the running update would skip `handleOpenChange()`, which has already looked at `open`, and leave
-    // the listeners behind.
-    await this.updateComplete;
-    if (this.disabled) {
+  handleDisabledChange() {
+    if (this.disabled && this.open) {
+      // This runs inside the update, after `handleOpenChange()` has looked at `open`, so clean up here. There is no
+      // `cs-hide` to refuse, and no focus to give back to a disabled field.
+      this.removeOpenListeners();
       this.open = false;
+    } else if (this.open && this.popup.active) {
+      this.addOpenListeners();
     }
   }
 
@@ -654,6 +647,10 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   //
 
   private addOpenListeners() {
+    // Removed from the page while an update was waiting. `connectedCallback()` adds them if it comes back.
+    if (!this.isConnected) {
+      return;
+    }
     document.addEventListener('focusin', this.handleDocumentFocusIn);
     document.addEventListener('keydown', this.handleDocumentKeyDown);
     document.addEventListener('mousedown', this.handleDocumentMouseDown);
@@ -951,7 +948,7 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
 
     // `handleDocumentKeyDown` closes the popup, which also keeps Escape from closing a dialog around this.
     if (event.key === 'Escape') {
-      if (this.open) {
+      if (this.isOpenAndEnabled) {
         event.preventDefault();
       }
       return;
