@@ -2,4 +2,4 @@
 '@cruglobal/cornerstone-components': minor
 ---
 
-Breaking: Enter in a Cornerstone field now does what it does in a native one. When the form's first submit button is disabled it does nothing, where it used to press the next one. When the form has no submit button and one text field, it sends the form even if there are other controls, such as a `cs-select`. To stop that, call `preventDefault()` on the field's `keydown` or the form's `submit`.
+Breaking: Enter in a Cornerstone text field or slider, and `autosubmit` on `cs-otp-input`, now do nothing when the form's first submit button is disabled. With no submit button, a form's only text field now sends it even beside other controls, such as a `cs-select`, and a slider never does. Cancel the Enter `keydown` to stop a send.

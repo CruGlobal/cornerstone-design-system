@@ -15,12 +15,20 @@ Cornerstone form controls are form-associated custom elements, meaning they will
 
 ## Submitting with Enter
 
-<kbd>Enter</kbd> in a one-line text field, such as `<cs-input>` or `<cs-number-input>`, sends the form the way it does in a native `<input>`:
+<kbd>Enter</kbd> in `<cs-input>`, `<cs-number-input>`, `<cs-combobox>`, `<cs-otp-input>` or `<cs-slider>` sends the form the way it does in a native field. The date and time fields don't send it.
 
 - It clicks the form's first submit button. If that one is disabled, nothing happens, so put the main button first.
-- With no submit button, it sends the form only when there is one text field. Other controls, such as a checkbox or a select, don't count.
+- With no submit button, it sends the form only from its one text field, never from a slider. Date and time fields count as text fields. A checkbox, a select or a textarea doesn't.
 
-To stop it, call `event.preventDefault()` in a `keydown` listener on the field.
+To stop it, cancel the key:
+
+```js
+field.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+  }
+});
+```
 
 ## Constraint Validation
 

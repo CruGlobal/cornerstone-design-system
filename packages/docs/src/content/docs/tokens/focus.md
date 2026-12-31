@@ -42,11 +42,11 @@ Focus tokens create a consistent, recognizable outline that lets keyboard users 
 See your theme's focus ring by navigating this form with your keyboard:
 
 ```html {.example}
-<form class="cs-stack">
+<div class="cs-stack">
   <cs-input label="Text Input">
     <span slot="hint">Press <kbd>Tab</kbd> to move focus to other interactive elements.</span>
   </cs-input>
   <cs-checkbox>Checkbox</cs-checkbox>
   <cs-button variant="brand">Button</cs-button>
-</form>
+</div>
 ```

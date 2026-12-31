@@ -2,7 +2,8 @@ import type CsButton from '../components/button/button.js';
 import type { CornerstoneFormAssociatedElement } from './cornerstone-form-associated-element.js';
 
 export function submitOnEnter<T extends HTMLElement>(event: KeyboardEvent, el: T) {
-  const hasModifier = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  // Not Shift: a native field sends the form on Shift+Enter in every browser. They disagree about the other three.
+  const hasModifier = event.metaKey || event.ctrlKey || event.altKey;
 
   // Pressing enter when focused on an input should submit the form like a native input, but we wait a tick before
   // submitting to allow users to cancel the keydown event if they need to
@@ -11,11 +12,12 @@ export function submitOnEnter<T extends HTMLElement>(event: KeyboardEvent, el: T
     setTimeout(() => {
       //
       // When using an Input Method Editor (IME), pressing enter will cause the form to submit unexpectedly. One way
-      // to check for this is to look at event.isComposing, which will be true when the IME is open.
+      // to check for this is to look at event.isComposing, which will be true when the IME is open. Safari has already
+      // set it back to false by the Enter that accepts a suggestion, but gives that key the code 229.
       //
       // See https://github.com/shoelace-style/shoelace/pull/988
       //
-      if (!event.defaultPrevented && !event.isComposing) {
+      if (!event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
         submitForm(el);
       }
     });
@@ -41,10 +43,16 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
   const { get: getElements } = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')!;
   const formElements = [...(getElements!.call(form) as HTMLFormControlsCollection)];
 
+  // `form.elements` leaves out image buttons, which submit too.
+  const root = form.getRootNode() as Document | ShadowRoot;
+  const images = [...root.querySelectorAll<HTMLInputElement>('input[type="image"]')].filter((el) => el.form === form);
+
   // The first submit button, even a disabled one: the browser never moves on to the next, which may be "Delete". A
   // `<cs-button>` with an `href` is a link, whatever its type says.
-  const button = formElements.find((el: HTMLButtonElement & CsButton) => el.type === 'submit' && !el.href) as
-    undefined | HTMLButtonElement | CsButton;
+  const submitButtons = formElements.filter((el: HTMLButtonElement & CsButton) => el.type === 'submit' && !el.href);
+  const [button] = [...submitButtons, ...images].sort((a, b) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+  ) as (HTMLButtonElement | HTMLInputElement | CsButton)[];
 
   if (button) {
     // A click, not requestSubmit(), so the button's click listeners run and can cancel it.
@@ -54,8 +62,14 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
     return;
   }
 
-  // With no submit button, the browser sends the form only when it has a single text field.
-  if (formElements.filter(isTextField).length <= 1) {
+  // A submit button that has not loaded yet isn't in `form.elements`, but the form does have one.
+  if (form.querySelector('cs-button[type="submit"]:not(:defined, [href])')) {
+    return;
+  }
+
+  // With no submit button, the browser sends the form only from its single text field, so never from a slider.
+  const textFields = formElements.filter(isTextField);
+  if (textFields.length === 1 && textFields[0] === el) {
     HTMLFormElement.prototype.requestSubmit.call(form, null);
   }
 }
