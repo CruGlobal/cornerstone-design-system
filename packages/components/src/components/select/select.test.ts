@@ -1114,6 +1114,7 @@ describe('<cs-select>', () => {
 
               const afterHide = oneEvent(el, 'cs-after-hide');
               press(key);
+              await el.updateComplete;
               // The frame the opening asked for arrives only now, after the key has closed the listbox
               clock.runToFrame();
               await afterHide;
