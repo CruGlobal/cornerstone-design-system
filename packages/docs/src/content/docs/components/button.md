@@ -326,7 +326,7 @@ Use the `loading` attribute to put a button in a busy state. Its width stays the
 </div>
 ```
 
-With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from `turbo:submit-start` to `turbo:submit-end`, whether the send works or fails, and clicking it again in that time does nothing. The `loading` property doesn't change. You don't need to set `loading` for these sends. If your code sets it too, the button stays busy until both are done, and the Back button can bring back a button that is still loading unless you clear it on `turbo:submit-end`.
+With [Turbo](https://turbo.hotwired.dev/), a `type="submit"` button is busy on its own from `turbo:submit-start` to `turbo:submit-end`, whether the send works or fails. It goes busy only when a click on it starts the send, not when a script or another button does. In that time, clicking it again does nothing, and neither does anything that clicks it for you: <kbd>Enter</kbd> in a Cornerstone field, a [one-time code field](/components/otp-input) with `autosubmit`, or `button.click()`. The `loading` property doesn't change. You don't need to set `loading` for these sends. If your code sets it too, the button stays busy until both are done, and the Back button can bring back a button that is still loading unless you clear it on `turbo:submit-end`.
 
 This stops most double sends, not all of them, so keep a check for duplicates on your server. The form can still be sent twice:
 
@@ -335,7 +335,40 @@ This stops most double sends, not all of them, so keep a check for duplicates on
 - By another submit button in the same form.
 - By a click after a page refresh with morphing replaces the button during the send. Give the button an `id`, so Turbo keeps it.
 
-A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there. Clear it on `pageshow` when `event.persisted` is true, or the Back button can bring back a button that is still loading.
+A form sent without Turbo gives no sign of when the send ends, so set `loading` yourself there, in the form's `submit` listener. Don't set it in a `click` listener: when a field is invalid the form isn't sent and no `submit` event fires, so the button would stay loading and the form could never be sent. Clear it on `pageshow` when `event.persisted` is true, or the Back button can bring back a button that is still loading.
+
+### Submit & Reset
+
+Set `type="submit"` to send the surrounding form, or `type="reset"` to put its fields back. To reach a form somewhere else on the page, set `form` to its `id`.
+
+Both act after every `click` listener has run, like a native `<button>`. To stop one, such as when someone says no to "Are you sure?", call `event.preventDefault()` in a `click` listener on the button or anything around it. On a page that uses htmx 2, put it on the button itself, because a listener around it runs twice. `event.stopPropagation()` doesn't stop it. Disabling or removing the button in a `click` listener does stop it, and so does removing the form. App state that disables it there, such as `setSaving(true)` with `disabled={saving}` in React, can stop it too. To close a dialog after a send, close it in the form's `submit` listener, which runs only when the form is valid. A `type` set in a `click` listener applies to that same click. To show that the form is being sent, set `loading` in the form's `submit` listener instead, or in `onSubmit` in React. There, `event.submitter` is a hidden native button that stands in for the `<cs-button>`, so setting `loading` on it does nothing. Keep a reference to the `<cs-button>` and set it on that.
+
+```html {.example}
+<form class="cs-cluster cs-gap-2xs submit-example">
+  <cs-button type="submit" variant="brand">Delete Draft</cs-button>
+  <cs-checkbox>I'm sure</cs-checkbox>
+</form>
+<p class="submit-example-result" role="status"></p>
+
+<script type="module">
+  const form = document.querySelector('.submit-example');
+  const result = document.querySelector('.submit-example-result');
+
+  form.querySelector('cs-button').addEventListener('click', (event) => {
+    if (!form.querySelector('cs-checkbox').checked) {
+      event.preventDefault();
+      result.textContent = 'Not sent. Check the box first.';
+    }
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    result.textContent = 'Sent.';
+  });
+</script>
+```
+
+To send the form differently from one button, set `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate` on it. Each also works as a property, such as `formAction`, which is what React sets. The attribute and the property are one value, so whichever you set last wins. `formAction` takes a URL. A function there, as React 19 allows on a native button, is ignored with a console warning, and the form's own action runs instead. Handle that button in the form's `onSubmit`.
 
 ### Disabled
 

@@ -45,8 +45,10 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
     return;
   }
 
-  const button = formElements.find((el: HTMLButtonElement) => el.type === 'submit' && !el.matches(':disabled')) as
-    undefined | HTMLButtonElement | CsButton;
+  // A `<cs-button>` with an `href` is a link, whatever its type says.
+  const button = formElements.find(
+    (el: HTMLButtonElement & CsButton) => el.type === 'submit' && !el.href && !el.matches(':disabled'),
+  ) as undefined | HTMLButtonElement | CsButton;
 
   // No button found, don't submit.
   if (!button) {

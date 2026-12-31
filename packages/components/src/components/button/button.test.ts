@@ -770,6 +770,795 @@ describe('<cs-button>', () => {
           expect(submitter.name).to.equal('btn-2');
           expect(submitter.value).to.equal('value-2');
         });
+
+        describe('acting on a click like a native button', () => {
+          // Counts the submits and resets that reach the form, and lets none of them leave the page.
+          const actionForm = async (type: 'submit' | 'reset') => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form action="/sent" method="post">
+                <input name="note" value="first" />
+                <cs-button type=${type}>Go</cs-button>
+              </form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+            await button.updateComplete;
+            const handleAction = sinon.spy((event: Event) => event.preventDefault());
+            form.addEventListener(type, handleAction);
+            return { form, button, handleAction };
+          };
+
+          const withListener = async (
+            target: EventTarget,
+            capture: boolean,
+            listener: (event: Event) => void,
+            action: () => unknown,
+          ) => {
+            target.addEventListener('click', listener, { capture });
+            try {
+              await action();
+            } finally {
+              target.removeEventListener('click', listener, { capture });
+            }
+          };
+
+          for (const type of ['submit', 'reset'] as const) {
+            for (const place of ['button', 'form', 'document', 'window'] as const) {
+              const targetIn = (form: HTMLFormElement, button: CsButton) =>
+                ({ button, form, document, window })[place] as EventTarget;
+
+              it(`should not ${type} when a listener on the ${place} cancels the click`, async () => {
+                const { form, button, handleAction } = await actionForm(type);
+
+                for (const capture of [false, true]) {
+                  await withListener(
+                    targetIn(form, button),
+                    capture,
+                    (event) => event.preventDefault(),
+                    async () => {
+                      button.click();
+                      expect(handleAction.callCount).to.equal(0);
+                      // A person's click runs microtasks between listeners, and click() does not.
+                      await clickOnElement(button);
+                      expect(handleAction.callCount).to.equal(0);
+                    },
+                  );
+                }
+
+                button.click();
+                expect(handleAction.callCount).to.equal(1);
+              });
+
+              it(`should still ${type} when a listener on the ${place} only stops the click`, async () => {
+                const { form, button, handleAction } = await actionForm(type);
+
+                await withListener(
+                  targetIn(form, button),
+                  true,
+                  (event) => event.stopImmediatePropagation(),
+                  async () => {
+                    button.click();
+                    expect(handleAction.callCount).to.equal(1);
+                    await clickOnElement(button);
+                    expect(handleAction.callCount).to.equal(2);
+                  },
+                );
+              });
+            }
+
+            it(`should ${type} after every click listener and before click() returns`, async () => {
+              const { form, button } = await actionForm(type);
+              const order: string[] = [];
+              form.addEventListener(type, () => order.push(type));
+
+              await withListener(
+                window,
+                false,
+                () => order.push('click'),
+                () => {
+                  button.click();
+                  order.push('returned');
+                },
+              );
+
+              expect(order).to.deep.equal(['click', type, 'returned']);
+            });
+
+            it(`should let one click on a ${type} button reach each listener once`, async () => {
+              const { form, button, handleAction } = await actionForm(type);
+              const inline = sinon.spy();
+              const counter = window as unknown as { countInlineClick?: () => void };
+              counter.countInlineClick = inline;
+              button.setAttribute('onclick', 'window.countInlineClick()');
+              const spies = [button, form, document, window].map((target) => {
+                const spy = sinon.spy();
+                target.addEventListener('click', spy);
+                return { target, spy };
+              });
+
+              await clickOnElement(button);
+              for (const { target, spy } of spies) {
+                target.removeEventListener('click', spy);
+              }
+              delete counter.countInlineClick;
+
+              expect(handleAction.callCount).to.equal(1);
+              expect(inline.callCount).to.equal(1);
+              expect(spies.map(({ spy }) => spy.callCount)).to.deep.equal([1, 1, 1, 1]);
+            });
+
+            it(`should ${type} nothing when its own click listener disables it`, async () => {
+              const { button, handleAction } = await actionForm(type);
+              button.addEventListener('click', () => (button.disabled = true));
+
+              button.click();
+              expect(handleAction.callCount).to.equal(0);
+
+              button.disabled = false;
+              await button.updateComplete;
+              await clickOnElement(button);
+              expect(handleAction.callCount).to.equal(0);
+            });
+          }
+
+          describe('when its type changes', () => {
+            // Records the submits and resets that reach the form.
+            const typeForm = async (type: CsButton['type']) => {
+              const { form, button } = await actionForm('submit');
+              button.type = type;
+              await button.updateComplete;
+              const actions: string[] = [];
+              form.addEventListener('submit', () => actions.push('submit'));
+              form.addEventListener('reset', () => actions.push('reset'));
+              return { button, actions };
+            };
+            const types = ['button', 'submit', 'reset'] as const;
+            const pairs = types.flatMap((from) => types.filter((to) => to !== from).map((to) => [from, to] as const));
+
+            for (const [from, to] of pairs) {
+              const expected = to === 'button' ? [] : [to];
+
+              it(`should act as "${to}" when set from "${from}" right before click()`, async () => {
+                const { button, actions } = await typeForm(from);
+
+                button.type = to;
+                button.click();
+
+                expect(actions).to.deep.equal(expected);
+              });
+
+              it(`should act as "${to}" when a click listener sets it from "${from}"`, async () => {
+                const { button, actions } = await typeForm(from);
+                button.addEventListener('click', () => (button.type = to));
+                const clicks = {
+                  'click()': () => button.click(),
+                  mouse: () => clickOnElement(button),
+                  Enter: () => sendKeys({ press: 'Enter' }),
+                  Space: () => sendKeys({ press: 'Space' }),
+                };
+
+                for (const [name, click] of Object.entries(clicks)) {
+                  actions.length = 0;
+                  button.type = from;
+                  await button.updateComplete;
+                  button.focus();
+                  await click();
+                  expect(actions, name).to.deep.equal(expected);
+                }
+              });
+            }
+
+            // React sets the property to undefined for `type={condition ? 'submit' : undefined}`.
+            for (const [name, setType] of [
+              ['undefined', (button: CsButton) => Object.assign(button, { type: undefined })],
+              ['null', (button: CsButton) => Object.assign(button, { type: null })],
+              ['an empty string', (button: CsButton) => button.setAttribute('type', '')],
+              ['a word it does not know', (button: CsButton) => button.setAttribute('type', 'link')],
+              ['a removed attribute', (button: CsButton) => button.removeAttribute('type')],
+            ] as const) {
+              it(`should do nothing when its type is ${name}`, async () => {
+                const { button, actions } = await typeForm('submit');
+                button.setAttribute('type', 'submit');
+                await button.updateComplete;
+
+                setType(button);
+                button.click();
+                await button.updateComplete;
+                await clickOnElement(button);
+
+                expect(actions).to.deep.equal([]);
+                expect(button.shadowRoot!.querySelector('button')!.type).to.equal('button');
+              });
+            }
+
+            it('should send nothing when a click listener makes it a link', async () => {
+              const { button, actions } = await typeForm('submit');
+              button.addEventListener('click', () => (button.href = '#'));
+
+              button.click();
+
+              expect(actions).to.deep.equal([]);
+            });
+          });
+
+          it('should send nothing when a click listener disables it a moment later, as a framework does', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            button.addEventListener('click', () => void Promise.resolve().then(() => (button.disabled = true)));
+
+            await clickOnElement(button);
+
+            expect(handleAction.callCount).to.equal(0);
+          });
+
+          it('should still submit when a click listener sets loading a moment later', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            button.addEventListener('click', () => void Promise.resolve().then(() => (button.loading = true)));
+
+            await clickOnElement(button);
+            expect(handleAction.callCount).to.equal(1);
+
+            await clickOnElement(button);
+            expect(handleAction.callCount).to.equal(1);
+          });
+
+          it('should put the fields back when a reset button is clicked, even with a field named reset', async () => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form>
+                <input name="reset" value="first" />
+                <cs-button type="reset">Reset</cs-button>
+              </form>
+            `);
+            const input = form.querySelector('input')!;
+            input.value = 'changed';
+
+            form.querySelector<CsButton>('cs-button')!.click();
+
+            expect(input.value).to.equal('first');
+          });
+
+          it('should submit when its own click listener sets loading, and not again while loading', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            button.addEventListener('click', () => (button.loading = true));
+
+            await clickOnElement(button);
+            expect(handleAction.callCount).to.equal(1);
+
+            await clickOnElement(button);
+            button.click();
+            expect(handleAction.callCount).to.equal(1);
+          });
+
+          it('should not submit while loading when a listener above stops the click', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            const cancel = (event: Event) => event.preventDefault();
+            // Leaves behind a click the button accepted and the app canceled.
+            await withListener(window, false, cancel, () => button.click());
+            button.loading = true;
+            await button.updateComplete;
+
+            await withListener(
+              window,
+              true,
+              (event) => event.stopImmediatePropagation(),
+              async () => {
+                button.click();
+                await clickOnElement(button);
+              },
+            );
+
+            expect(handleAction.callCount).to.equal(0);
+          });
+
+          it('should not count a click it did nothing with as a later click that it never saw', async () => {
+            const { button, handleAction } = await actionForm('submit');
+            button.type = 'button';
+            await button.updateComplete;
+            await clickOnElement(button);
+            await aTimeout(0);
+
+            button.type = 'submit';
+            button.loading = true;
+            await button.updateComplete;
+            await withListener(
+              window,
+              true,
+              (event) => event.stopImmediatePropagation(),
+              () => button.click(),
+            );
+
+            expect(handleAction.callCount).to.equal(0);
+          });
+
+          describe('when a click listener replaces the clicked label', () => {
+            // WebKit does nothing with such a click, on a native button too.
+            const replaceLabel = async (
+              type: 'submit' | 'reset',
+              listener: (event: Event, button: CsButton) => void,
+            ) => {
+              const { form, button, handleAction } = await actionForm(type);
+              button.innerHTML = '<span>Save the draft</span>';
+              await button.updateComplete;
+              button.addEventListener('click', (event) => {
+                button.innerHTML = '<b>Saving</b>';
+                listener(event, button);
+              });
+              await clickOnElement(button.querySelector('span')!);
+              await aTimeout(50);
+              return { form, button, handleAction };
+            };
+
+            for (const type of ['submit', 'reset'] as const) {
+              it(`should ${type} once`, async () => {
+                const { handleAction } = await replaceLabel(type, () => {});
+                expect(handleAction.callCount).to.equal(1);
+              });
+            }
+
+            it('should submit once when it also sets loading', async () => {
+              const { handleAction } = await replaceLabel('submit', (_event, button) => (button.loading = true));
+              expect(handleAction.callCount).to.equal(1);
+            });
+
+            for (const [name, listener] of [
+              ['cancels the click', (event: Event) => event.preventDefault()],
+              ['disables the button', (_event: Event, button: CsButton) => (button.disabled = true)],
+              ['removes the button', (_event: Event, button: CsButton) => button.remove()],
+              ['makes it a plain button', (_event: Event, button: CsButton) => (button.type = 'button')],
+            ] as const) {
+              it(`should send nothing when it also ${name}`, async () => {
+                const { handleAction } = await replaceLabel('submit', listener);
+                expect(handleAction.callCount).to.equal(0);
+              });
+            }
+          });
+
+          it('should not go busy after a canceled click', async () => {
+            const { form, button } = await actionForm('submit');
+            const { submitters } = fakeTurbo(form);
+
+            await withListener(
+              form,
+              false,
+              (event) => event.preventDefault(),
+              () => button.click(),
+            );
+            expect(submitters.length).to.equal(0);
+            expect(await looksBusy(button)).to.equal(false);
+
+            button.click();
+            expect(submitters.length).to.equal(1);
+          });
+        });
+
+        describe('with htmx 2', () => {
+          // The real one, so an update that changes how it marks a form or learns the clicked button fails here.
+          let htmx: { process: (element: Element) => void };
+          before(async () => {
+            // Its types say the default export is the whole module, which is not so in a browser.
+            htmx = (await import('htmx.org')).default as unknown as typeof htmx;
+          });
+
+          // A form that htmx runs, and the requests it would have sent.
+          const htmxForm = async () => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form hx-post="/save" hx-swap="none" hx-trigger="submit, change">
+                <input name="note" value="first" />
+                <cs-button type="submit" name="do" value="approve">Approve</cs-button>
+                <cs-button type="submit" name="do" value="reject" formaction="/no" formmethod="get">Reject</cs-button>
+                <cs-button type="reset">Reset</cs-button>
+              </form>
+            `);
+            htmx.process(form);
+            const requests: unknown[] = [];
+            form.addEventListener('htmx:beforeRequest', (event) => {
+              event.preventDefault();
+              const { verb, path, formData } = (event as CustomEvent).detail.requestConfig;
+              requests.push([verb, path, formData.get('note'), formData.get('do')]);
+            });
+            const [approve, reject, reset] = form.querySelectorAll<CsButton>('cs-button');
+            return { form, approve, reject, reset, requests };
+          };
+
+          it('should send one request per click, with the name, value, action and method of the clicked button', async () => {
+            const { approve, reject, requests } = await htmxForm();
+
+            await clickOnElement(reject);
+            expect(requests).to.deep.equal([['get', '/no', 'first', 'reject']]);
+
+            await clickOnElement(approve);
+            expect(requests.slice(1)).to.deep.equal([['post', '/save', 'first', 'approve']]);
+          });
+
+          it('should send nothing when a click listener cancels the click', async () => {
+            const { reject, requests } = await htmxForm();
+            reject.addEventListener('click', (event) => event.preventDefault(), { once: true });
+
+            await clickOnElement(reject);
+            expect(requests).to.deep.equal([]);
+
+            await clickOnElement(reject);
+            expect(requests.length).to.equal(1);
+          });
+
+          it('should make htmx forget the last submit button when it resets the form', async () => {
+            const { form, reject, reset, requests } = await htmxForm();
+            const note = form.querySelector('input')!;
+
+            await clickOnElement(reject);
+            note.value = 'edited';
+            await clickOnElement(reset);
+            expect(note.value).to.equal('first');
+
+            // A send that no button starts, so it goes to the form's own address.
+            note.dispatchEvent(new Event('change', { bubbles: true }));
+            expect(requests).to.deep.equal([
+              ['get', '/no', 'first', 'reject'],
+              ['post', '/save', 'first', null],
+            ]);
+          });
+        });
+
+        it('should not submit when a click listener clears the href of a link', async () => {
+          for (const isEarly of [false, true]) {
+            const form = await fixture<HTMLFormElement>(html`
+              <form><cs-button type="submit" href="javascript:void 0">Export</cs-button></form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+            const handleSubmit = sinon.spy((event: Event) => event.preventDefault());
+            form.addEventListener('submit', handleSubmit);
+            form.addEventListener('click', () => button.removeAttribute('href'), isEarly);
+
+            button.click();
+            await aTimeout(50);
+
+            expect(button.button.localName).to.equal('button');
+            expect(handleSubmit.callCount).to.equal(0);
+          }
+        });
+
+        it('should do what a native button does to the returnValue of a dialog when it has no value', async () => {
+          const dialog = await fixture<HTMLDialogElement>(html`
+            <dialog>
+              <form>
+                <cs-button type="submit" formmethod="dialog">Close</cs-button>
+                <cs-button type="submit" formmethod="dialog" value="yes">Yes</cs-button>
+                <button formmethod="dialog">Close</button>
+              </form>
+            </dialog>
+          `);
+          const [close, yes] = dialog.querySelectorAll<CsButton>('cs-button');
+          const returnValueAfter = (button: HTMLElement) => {
+            dialog.returnValue = 'kept';
+            dialog.show();
+            button.click();
+            expect(dialog.open).to.equal(false);
+            return dialog.returnValue;
+          };
+
+          // Firefox clears it, and the others leave it alone.
+          expect(returnValueAfter(close)).to.equal(returnValueAfter(dialog.querySelector('button')!));
+          expect(returnValueAfter(yes)).to.equal('yes');
+        });
+
+        it('should submit with an attribute whose name only the HTML parser takes, such as "@click"', async () => {
+          const form = await fixture<HTMLFormElement>(html`<form></form>`);
+          form.innerHTML = '<cs-button type="submit" @click="count++" x-on:click="count++">Save</cs-button>';
+          const button = form.querySelector('cs-button')!;
+          await button.updateComplete;
+
+          expect(submitterFor(form, button, (submitter) => submitter.getAttribute('@click'))).to.equal('count++');
+        });
+
+        for (const field of ['append', 'appendChild', 'requestSubmit']) {
+          it(`should submit from a form with a field named "${field}"`, async () => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form><input name=${field} /><cs-button type="submit" name="go" value="yes">Go</cs-button></form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+
+            expect(submitterFor(form, button, (submitter) => submitter.name)).to.equal('go');
+          });
+        }
+
+        it('should not send when a plain button becomes a submit button after its click', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form>
+              <cs-button><span>Edit</span></cs-button>
+            </form>
+          `);
+          const button = form.querySelector<CsButton>('cs-button')!;
+          const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+          form.addEventListener('submit', handleSubmit);
+          const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            button.querySelector('span')!.click();
+            button.type = 'submit';
+            button.innerHTML = '<b>Save</b>';
+            clock.tick(1);
+          } finally {
+            clock.restore();
+          }
+
+          expect(handleSubmit.callCount).to.equal(0);
+        });
+
+        // WebKit skips a click whose label is gone, so there the button has to act on its own.
+        for (const [from, to, later, expected] of [
+          ['button', 'submit', undefined, 'submit'],
+          ['submit', 'button', undefined, undefined],
+          ['submit', 'reset', undefined, 'reset'],
+          ['submit', undefined, 'reset', 'submit'],
+          ['reset', undefined, 'submit', 'reset'],
+        ] as const) {
+          const change = to ? `a listener makes it "${to}"` : `it becomes "${later}" right after`;
+
+          it(`should ${expected ?? 'do nothing'} when "${from}" is clicked, its label is replaced and ${change}`, async () => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form>
+                <cs-button type=${from}><span>Go</span></cs-button>
+              </form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+            const actions: string[] = [];
+            for (const name of ['submit', 'reset']) {
+              form.addEventListener(name, (event) => {
+                event.preventDefault();
+                actions.push(name);
+              });
+            }
+            button.addEventListener('click', () => {
+              if (to) {
+                button.type = to;
+              }
+              button.innerHTML = '<b>Working</b>';
+            });
+
+            button.querySelector('span')!.click();
+            if (later) {
+              button.type = later;
+            }
+            await aTimeout(10);
+
+            expect(actions).to.deep.equal(expected ? [expected] : []);
+          });
+        }
+
+        it('should send a name of 0', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form><cs-button type="submit" value="yes">Go</cs-button></form>
+          `);
+          const button = form.querySelector<CsButton>('cs-button')!;
+          Object.assign(button, { name: 0 });
+
+          expect(submitterFor(form, button, (submitter) => submitter.name)).to.equal('0');
+        });
+
+        it('should copy what a submit listener reads, with the current name', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form><cs-button type="submit" name="old" onboarding-step="2" onclick="void 0">Go</cs-button></form>
+          `);
+          const button = form.querySelector<CsButton>('cs-button')!;
+          let submitter: HTMLElement | null = null;
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitter = event.submitter;
+          });
+
+          button.name = '';
+          button.click();
+
+          expect(submitter!.getAttribute('onboarding-step')).to.equal('2');
+          expect(submitter!.hasAttribute('onclick')).to.equal(false);
+          expect(submitter!.hasAttribute('name')).to.equal(false);
+        });
+
+        it('should send a value of 0', async () => {
+          const { form, button } = await turboForm();
+          // A framework can set a number.
+          Object.assign(button, { name: 'row', value: 0 });
+
+          expect(submitterFor(form, button, (submitter) => new FormData(form, submitter).get('row'))).to.equal('0');
+        });
+
+        it('should send an empty value when its value is false or not set', async () => {
+          for (const value of [false, undefined]) {
+            const { form, button } = await turboForm();
+            // React sets false for `value={isDraft && 'yes'}`.
+            Object.assign(button, { name: 'draft', value });
+            await button.updateComplete;
+
+            expect(submitterFor(form, button, (submitter) => new FormData(form, submitter).get('draft'))).to.equal('');
+          }
+        });
+
+        it('should not use a function set as formAction as a URL, and should warn about it', async () => {
+          const { form, button } = await turboForm();
+          button.id = 'delete';
+          Object.assign(button, { formAction: () => {} });
+          const warn = sinon.stub(console, 'warn');
+
+          try {
+            expect(submitterFor(form, button, (submitter) => submitter.getAttribute('formaction'))).to.equal(null);
+            expect(warn.callCount).to.equal(1);
+            // Text only: a browser keeps every element it logs alive.
+            expect(warn.firstCall.args.length).to.equal(1);
+            expect(warn.firstCall.args[0]).to.match(/function.* Found on: <cs-button id="delete">$/);
+          } finally {
+            warn.restore();
+          }
+        });
+
+        it('should submit when the button is right under a shadow root', async () => {
+          const host = await fixture<HTMLDivElement>(html`<div></div>`);
+          const root = host.attachShadow({ mode: 'open' });
+          const form = document.createElement('form');
+          form.id = 'in-shadow';
+          const button = document.createElement('cs-button');
+          button.type = 'submit';
+          button.setAttribute('form', 'in-shadow');
+          root.append(form, button);
+          await button.updateComplete;
+          const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+          form.addEventListener('submit', handleSubmit);
+
+          button.click();
+
+          expect(handleSubmit.callCount).to.equal(1);
+          expect([...root.children]).to.deep.equal([form, button]);
+        });
+
+        it('should only follow its link when it has an href', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form>
+              <cs-button type="submit" href="#followed">Go</cs-button>
+            </form>
+          `);
+          const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+          form.addEventListener('submit', handleSubmit);
+
+          form.querySelector<CsButton>('cs-button')!.click();
+          await waitUntil(() => location.hash === '#followed', 'the link was not followed');
+          history.replaceState(null, '', location.pathname + location.search);
+
+          expect(handleSubmit.callCount).to.equal(0);
+        });
+
+        // Clicks the button and reads the native button its form was sent with, while that button is on the page.
+        const submitterFor = <T>(
+          form: HTMLFormElement,
+          button: CsButton,
+          read: (submitter: HTMLButtonElement) => T,
+        ) => {
+          let result: T | undefined;
+          form.addEventListener(
+            'submit',
+            (event) => {
+              event.preventDefault();
+              result = read(event.submitter as HTMLButtonElement);
+            },
+            { once: true },
+          );
+          button.click();
+          return result;
+        };
+        const overridesOf = (submitter: HTMLButtonElement) => [
+          submitter.getAttribute('formaction'),
+          submitter.formMethod,
+          submitter.formEnctype,
+          submitter.formTarget,
+          submitter.formNoValidate,
+        ];
+
+        it('should override form attributes when they are set as properties', async () => {
+          const { form, button } = await turboForm();
+          button.formAction = '/other';
+          button.formMethod = 'post';
+          button.formEnctype = 'multipart/form-data';
+          button.formTarget = 'elsewhere';
+          button.formNoValidate = true;
+
+          expect(submitterFor(form, button, overridesOf)).to.deep.equal([
+            '/other',
+            'post',
+            'multipart/form-data',
+            'elsewhere',
+            true,
+          ]);
+        });
+
+        it('should use the last form override set, whether as an attribute or as a property', async () => {
+          const { form, button } = await turboForm();
+          button.setAttribute('formaction', '/attribute');
+          button.toggleAttribute('formnovalidate', true);
+          button.formAction = '/property';
+          button.formNoValidate = false;
+          expect(submitterFor(form, button, overridesOf)).to.deep.equal(['/property', '', '', '', false]);
+
+          button.setAttribute('formaction', '/attribute-again');
+          expect(submitterFor(form, button, overridesOf)![0]).to.equal('/attribute-again');
+
+          button.removeAttribute('formaction');
+          expect(submitterFor(form, button, overridesOf)![0]).to.equal(null);
+        });
+
+        it('should close a dialog and send nothing when formMethod is "dialog"', async () => {
+          const dialog = await fixture<HTMLDialogElement>(html`
+            <dialog>
+              <form action="/sent" method="post">
+                <cs-button type="submit" value="yes">Yes</cs-button>
+              </form>
+            </dialog>
+          `);
+          const button = dialog.querySelector<CsButton>('cs-button')!;
+          button.formMethod = 'dialog';
+          // Keeps the test page open if it is sent some other way.
+          dialog.addEventListener('submit', (event) => {
+            if ((event.submitter as HTMLButtonElement).formMethod !== 'dialog') {
+              event.preventDefault();
+            }
+          });
+          dialog.showModal();
+
+          button.click();
+
+          expect(dialog.open).to.equal(false);
+          expect(dialog.returnValue).to.equal('yes');
+        });
+
+        it('should skip validation only when formNoValidate is set', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form>
+              <input required />
+              <cs-button type="submit">Submit</cs-button>
+            </form>
+          `);
+          const input = form.querySelector('input')!;
+          const button = form.querySelector<CsButton>('cs-button')!;
+          const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+          const handleInvalid = sinon.spy();
+          form.addEventListener('submit', handleSubmit);
+          input.addEventListener('invalid', handleInvalid);
+
+          await clickOnElement(button);
+          expect(handleSubmit.callCount).to.equal(0);
+          expect(handleInvalid.callCount).to.equal(1);
+          expect(document.activeElement).to.equal(input);
+
+          button.formNoValidate = true;
+          await clickOnElement(button);
+          expect(handleSubmit.callCount).to.equal(1);
+          expect(handleInvalid.callCount).to.equal(1);
+        });
+
+        it('should hide the native button it sends the form with', async () => {
+          const { form, button } = await turboForm();
+          const sheet = document.createElement('style');
+          sheet.textContent = 'button { position: static !important; width: 200px !important; padding: 0; border: 0; }';
+          form.append(sheet);
+
+          const box = submitterFor(form, button, (submitter) => {
+            const { position, width, height, clipPath } = getComputedStyle(submitter);
+            return { position, width, height, clipPath };
+          });
+
+          expect(box).to.deep.equal({ position: 'absolute', width: '0px', height: '0px', clipPath: 'inset(50%)' });
+        });
+
+        it('should not be busy once a morph makes it a link during the send', async () => {
+          const { button, dispatch } = await turboForm();
+          button.click();
+          await dispatch('turbo:submit-start');
+          expect(await looksBusy(button)).to.equal(true);
+
+          button.href = '#';
+
+          expect(await looksBusy(button)).to.equal(false);
+        });
+
+        it('should match :state(loading) when first rendered with loading', async () => {
+          const button = await fixture<CsButton>(html`<cs-button loading>Save</cs-button>`);
+
+          expect(await looksBusy(button)).to.equal(true);
+        });
       });
 
       describe('icon button focus ring', () => {
@@ -1427,6 +2216,50 @@ describe('<cs-button>', () => {
     await el.updateComplete;
     expect(button.getAttribute('aria-pressed')).to.equal(null);
     expect(el.getAttribute('pressed')).to.equal(null);
+  });
+
+  // Not in the fixtures loop: the click has to land after the server render and before it hydrates.
+  it('should send nothing when a server rendered submit button is clicked before hydration', async () => {
+    const template = html` <form action="/sent"><cs-button defer-hydration type="submit">Save</cs-button></form> `;
+    const form = await ssrNonHydratedFixture<HTMLFormElement>(template, {
+      base: import.meta.url,
+      modules: serverModulesFor(template),
+    });
+    const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+    form.addEventListener('submit', handleSubmit);
+    const button = form.querySelector('cs-button')!.shadowRoot!.querySelector('button')!;
+    const handleClick = sinon.spy();
+    form.addEventListener('click', handleClick);
+
+    // The click submits this inner form. Any other method would leave the page.
+    expect(button.form!.method).to.equal('dialog');
+    button.click();
+    await aTimeout(0);
+
+    expect(handleClick.callCount).to.equal(1);
+    expect(handleSubmit.callCount).to.equal(0);
+  });
+
+  // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
+  it('should use a type set between the server render and hydration', async () => {
+    const template = html` <form action="/sent"><cs-button defer-hydration type="button">Save</cs-button></form> `;
+    const form = await ssrNonHydratedFixture<HTMLFormElement>(template, {
+      base: import.meta.url,
+      modules: serverModulesFor(template),
+    });
+    const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+    form.addEventListener('submit', handleSubmit);
+    const button = form.querySelector<CsButton>('cs-button')!;
+    expect(button.hasUpdated).to.equal(false);
+
+    await customElements.whenDefined('cs-button');
+    button.type = 'submit';
+    button.removeAttribute('defer-hydration');
+    await waitUntil(() => button.hasUpdated);
+    await button.updateComplete;
+    button.click();
+
+    expect(handleSubmit.callCount).to.equal(1);
   });
 
   // Not in the fixtures loop: a script has to change the button after the server renders it and before it hydrates.
