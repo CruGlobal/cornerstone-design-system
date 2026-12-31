@@ -766,6 +766,126 @@ describe('<cs-dropdown>', () => {
         });
       });
 
+      describe('closing with Tab', () => {
+        async function openMenu() {
+          const el = await fixture<CsDropdown>(html`
+            <cs-dropdown>
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+          `);
+          el.open = true;
+          await el.updateComplete;
+          await settleAnimations(el);
+          return el;
+        }
+
+        it('should fire cs-hide and cs-after-hide once', async () => {
+          const el = await openMenu();
+          const hideSpy = sinon.spy();
+          const afterHideSpy = sinon.spy();
+          el.addEventListener('cs-hide', hideSpy);
+          el.addEventListener('cs-after-hide', afterHideSpy);
+
+          await sendKeys({ press: 'Tab' });
+          await waitUntil(() => afterHideSpy.called);
+          await settleAnimations(el);
+
+          expect(el.open).to.be.false;
+          expect(hideSpy.callCount).to.equal(1);
+          expect(afterHideSpy.callCount).to.equal(1);
+        });
+
+        it('should stay open when cs-hide is prevented', async () => {
+          const el = await openMenu();
+          const hideSpy = sinon.spy((event: Event) => event.preventDefault());
+          el.addEventListener('cs-hide', hideSpy);
+
+          await sendKeys({ press: 'Tab' });
+          await el.updateComplete;
+          await settleAnimations(el);
+
+          expect(hideSpy.callCount).to.equal(1);
+          expect(el.open).to.be.true;
+          expect(el.shadowRoot!.querySelector('cs-popup')!.active).to.be.true;
+        });
+      });
+
+      describe('leaving the page while open', () => {
+        async function openFirstOfTwo() {
+          const el = await fixture<HTMLDivElement>(html`
+            <div>
+              <cs-dropdown id="first">
+                <cs-button slot="trigger">First</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+              <cs-dropdown id="second">
+                <cs-button slot="trigger">Second</cs-button>
+                <cs-dropdown-item>Two</cs-dropdown-item>
+              </cs-dropdown>
+              <section></section>
+            </div>
+          `);
+          const first = el.querySelector<CsDropdown>('#first')!;
+          const second = el.querySelector<CsDropdown>('#second')!;
+          first.open = true;
+          await first.updateComplete;
+          await settleAnimations(first);
+          return { el, first, second, section: el.querySelector('section')! };
+        }
+
+        it('should get no events from a dropdown opened after it is removed', async () => {
+          const { first, second } = await openFirstOfTwo();
+          const hideSpy = sinon.spy();
+          first.addEventListener('cs-hide', hideSpy);
+
+          first.remove();
+          second.open = true;
+          await second.updateComplete;
+          await settleAnimations(second);
+          await first.updateComplete;
+
+          expect(second.open).to.be.true;
+          expect(hideSpy.callCount).to.equal(0);
+        });
+
+        it('should still close on Escape, and for another dropdown, after it is moved', async () => {
+          const { first, second, section } = await openFirstOfTwo();
+
+          section.append(first);
+          await first.updateComplete;
+          await sendKeys({ press: 'Escape' });
+          await first.updateComplete;
+          expect(first.open, 'open after Escape').to.be.false;
+          await settleAnimations(first);
+
+          first.open = true;
+          await first.updateComplete;
+          await settleAnimations(first);
+          section.before(first);
+          second.open = true;
+          await second.updateComplete;
+          await first.updateComplete;
+          expect(second.open).to.be.true;
+          expect(first.open, 'open after another dropdown opened').to.be.false;
+        });
+
+        it('should close the open dropdown when it is put back open', async () => {
+          const { first, second, section } = await openFirstOfTwo();
+
+          first.remove();
+          second.open = true;
+          await second.updateComplete;
+          await settleAnimations(second);
+          section.append(first);
+          await first.updateComplete;
+          await second.updateComplete;
+
+          expect(first.open).to.be.true;
+          expect(second.open).to.be.false;
+        });
+      });
+
       describe('rapid toggling', () => {
         it('should keep its document listeners when reopened during the hide animation', async () => {
           const el = await fixture<CsDropdown>(html`
@@ -1281,35 +1401,36 @@ describe('<cs-dropdown>', () => {
       expect(document.activeElement === input).to.be.true;
     });
 
-    // SSR: a dropdown item with a submenu does not hydrate yet (UIUX-241).
-    it('should move focus out of a submenu that is closing when reopened during the hide animation', async () => {
-      const dropdown = await clientFixture<CsDropdown>(html`
-        <cs-dropdown>
-          <button slot="trigger">Menu</button>
-          <cs-dropdown-item id="parent">
-            Parent
-            <cs-dropdown-item slot="submenu" id="child">Child</cs-dropdown-item>
-          </cs-dropdown-item>
-        </cs-dropdown>
-      `);
-      const parent = dropdown.querySelector<CsDropdownItem>('#parent')!;
-      const child = dropdown.querySelector<CsDropdownItem>('#child')!;
-      const shown = oneEvent(dropdown, 'cs-after-show');
-      dropdown.open = true;
-      await shown;
-      await parent.openSubmenu();
-      await waitUntil(() => document.activeElement === child);
+    for (const fixture of fixtures) {
+      it(`should move focus out of a submenu that is closing when reopened during the hide animation, with "${fixture.type}" rendering`, async () => {
+        const dropdown = await fixture<CsDropdown>(html`
+          <cs-dropdown>
+            <button slot="trigger">Menu</button>
+            <cs-dropdown-item id="parent">
+              Parent
+              <cs-dropdown-item slot="submenu" id="child">Child</cs-dropdown-item>
+            </cs-dropdown-item>
+          </cs-dropdown>
+        `);
+        const parent = dropdown.querySelector<CsDropdownItem>('#parent')!;
+        const child = dropdown.querySelector<CsDropdownItem>('#child')!;
+        const shown = oneEvent(dropdown, 'cs-after-show');
+        dropdown.open = true;
+        await shown;
+        await parent.openSubmenu();
+        await waitUntil(() => document.activeElement === child);
 
-      const hiding = oneEvent(dropdown, 'cs-hide');
-      dropdown.open = false;
-      await hiding;
-      dropdown.open = true;
-      await waitUntil(() => parent.submenuElement.hidden);
-      await nextFrame();
+        const hiding = oneEvent(dropdown, 'cs-hide');
+        dropdown.open = false;
+        await hiding;
+        dropdown.open = true;
+        await waitUntil(() => parent.submenuElement.hidden);
+        await nextFrame();
 
-      expect(dropdown.open).to.be.true;
-      expect(document.activeElement === parent).to.be.true;
-    });
+        expect(dropdown.open).to.be.true;
+        expect(document.activeElement === parent).to.be.true;
+      });
+    }
 
     // The browser applies `autofocus` on the next frame, so the frame is held back to see who has focus before it.
     for (const opener of ['the app', 'its trigger']) {
@@ -1390,203 +1511,203 @@ describe('<cs-dropdown>', () => {
     });
   });
 
-  describe('submenu hover', () => {
-    async function openSubmenu() {
-      const el = await fixtures[0]<HTMLDivElement>(html`
-        <div style="padding: 50px;">
-          <cs-dropdown id="dropdown">
-            <cs-button slot="trigger">Dropdown</cs-button>
-            <cs-dropdown-item id="parent">
-              Parent
-              <cs-dropdown-item slot="submenu" id="child">Child</cs-dropdown-item>
-            </cs-dropdown-item>
-            <cs-dropdown-item id="sibling">Sibling</cs-dropdown-item>
-          </cs-dropdown>
-        </div>
-      `);
+  for (const fixture of fixtures) {
+    describe(`submenu with "${fixture.type}" rendering`, () => {
+      async function openSubmenu() {
+        const el = await fixture<HTMLDivElement>(html`
+          <div style="padding: 50px;">
+            <cs-dropdown id="dropdown">
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item id="parent">
+                Parent
+                <cs-dropdown-item slot="submenu" id="child">Child</cs-dropdown-item>
+              </cs-dropdown-item>
+              <cs-dropdown-item id="sibling">Sibling</cs-dropdown-item>
+            </cs-dropdown>
+          </div>
+        `);
 
-      const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
-      const parent = el.querySelector<CsDropdownItem>('#parent')!;
-      const child = el.querySelector<CsDropdownItem>('#child')!;
-      const sibling = el.querySelector<CsDropdownItem>('#sibling')!;
+        const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
+        const parent = el.querySelector<CsDropdownItem>('#parent')!;
+        const child = el.querySelector<CsDropdownItem>('#child')!;
+        const sibling = el.querySelector<CsDropdownItem>('#sibling')!;
 
-      // Settle each scale-in before pointing at it, so the pointer lands where the item finally sits.
-      dropdown.open = true;
-      await dropdown.updateComplete;
-      await settleAnimations(dropdown);
-
-      await moveMouseOnElement(parent);
-      await waitUntil(() => parent.submenuOpen);
-      await settleAnimations(dropdown);
-
-      return { dropdown, parent, child, sibling };
-    }
-
-    it('should keep the submenu open when the pointer travels into it', async () => {
-      const { parent, child, sibling } = await openSubmenu();
-
-      await moveMouseOnElement(sibling);
-      await moveMouseOnElement(child);
-      await aTimeout(300);
-
-      expect(parent.submenuOpen).to.be.true;
-    });
-
-    // Client-only, like this block: submenus open on pointer and keyboard input after hydration.
-    // The submenu's hide animation once read the show duration.
-    it('should run the submenu show and hide animations for the durations set above it', async () => {
-      const el = await fixtures[0]<HTMLDivElement>(html`
-        <div style="padding: 50px; --cs-show-duration: 120ms; --cs-hide-duration: 60ms;">
-          <cs-dropdown id="dropdown">
-            <cs-button slot="trigger">Dropdown</cs-button>
-            <cs-dropdown-item id="parent">
-              Parent
-              <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
-            </cs-dropdown-item>
-          </cs-dropdown>
-        </div>
-      `);
-      const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
-      const parent = el.querySelector<CsDropdownItem>('#parent')!;
-      dropdown.open = true;
-      await dropdown.updateComplete;
-      await settleAnimations(dropdown);
-
-      const submenu = parent.submenuElement;
-
-      // Through `submenuOpen`, the way the dropdown opens and closes submenus.
-      parent.submenuOpen = true;
-      await expectAnimationDuration(submenu, '--cs-show-duration');
-      await waitUntil(() => !submenu.classList.contains('show'));
-      // Show and hide share one keyframes rule, so a frame has to pass between them for hide to start afresh.
-      await nextFrame();
-
-      parent.submenuOpen = false;
-      await expectAnimationDuration(submenu, '--cs-hide-duration');
-      await waitUntil(() => submenu.hidden);
-    });
-
-    // Client-only, as above. Each method set `submenuOpen`, whose update ran the method a second time. A second
-    // close hid the popover at once, so the close never animated.
-    it('should open and close once, animating the close, when the methods are called directly', async () => {
-      const el = await fixtures[0]<HTMLDivElement>(html`
-        <div style="padding: 50px; --cs-hide-duration: 60ms;">
-          <cs-dropdown id="dropdown">
-            <cs-button slot="trigger">Dropdown</cs-button>
-            <cs-dropdown-item id="parent">
-              Parent
-              <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
-            </cs-dropdown-item>
-          </cs-dropdown>
-        </div>
-      `);
-      const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
-      const parent = el.querySelector<CsDropdownItem>('#parent')!;
-      dropdown.open = true;
-      await dropdown.updateComplete;
-      await settleAnimations(dropdown);
-
-      const submenu = parent.submenuElement;
-      const showPopover = sinon.spy(submenu, 'showPopover');
-      const hidePopover = sinon.spy(submenu, 'hidePopover');
-
-      await parent.openSubmenu();
-      expect(showPopover.callCount).to.equal(1);
-      expect(parent.submenuOpen).to.be.true;
-      await nextFrame();
-
-      const closed = parent.closeSubmenu();
-      await expectAnimationDuration(submenu, '--cs-hide-duration');
-      await closed;
-
-      expect(hidePopover.callCount).to.equal(1);
-      expect(submenu.hidden).to.be.true;
-      expect(parent.submenuOpen).to.be.false;
-    });
-
-    // Client-only, as above. The close hid the submenu once its animation ended even when the submenu had reopened
-    // in the meantime, leaving `submenuOpen` true with nothing on screen.
-    it('should keep the submenu open when it is reopened during the close animation', async () => {
-      const el = await fixtures[0]<HTMLDivElement>(html`
-        <div style="padding: 50px; --cs-hide-duration: 60ms;">
-          <cs-dropdown id="dropdown">
-            <cs-button slot="trigger">Dropdown</cs-button>
-            <cs-dropdown-item id="parent">
-              Parent
-              <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
-            </cs-dropdown-item>
-          </cs-dropdown>
-        </div>
-      `);
-      const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
-      const parent = el.querySelector<CsDropdownItem>('#parent')!;
-      dropdown.open = true;
-      await dropdown.updateComplete;
-      await settleAnimations(dropdown);
-
-      const submenu = parent.submenuElement;
-      const hidePopover = sinon.spy(submenu, 'hidePopover');
-
-      await parent.openSubmenu();
-      await nextFrame();
-
-      const closed = parent.closeSubmenu();
-      await expectAnimationDuration(submenu, '--cs-hide-duration');
-      const reopened = parent.openSubmenu();
-      await closed;
-      await reopened;
-
-      expect(parent.submenuOpen).to.be.true;
-      expect(submenu.hidden).to.be.false;
-      expect(submenu.hasAttribute('data-visible')).to.be.true;
-      expect(parent.getAttribute('aria-expanded')).to.equal('true');
-      expect(hidePopover.callCount).to.equal(0);
-    });
-
-    // Client-only, as above.
-    it('should open and close the submenu without motion when the user prefers reduced motion', async () => {
-      const el = await fixtures[0]<HTMLDivElement>(html`
-        <div style="padding: 50px; --cs-show-duration: 400ms; --cs-hide-duration: 400ms;">
-          <cs-dropdown id="dropdown">
-            <cs-button slot="trigger">Dropdown</cs-button>
-            <cs-dropdown-item id="parent">
-              Parent
-              <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
-            </cs-dropdown-item>
-          </cs-dropdown>
-        </div>
-      `);
-      const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
-      const parent = el.querySelector<CsDropdownItem>('#parent')!;
-      const submenu = parent.submenuElement;
-      await emulateMedia({ reducedMotion: 'reduce' });
-      try {
+        // Settle each scale-in before pointing at it, so the pointer lands where the item finally sits.
         dropdown.open = true;
         await dropdown.updateComplete;
         await settleAnimations(dropdown);
 
+        await moveMouseOnElement(parent);
+        await waitUntil(() => parent.submenuOpen);
+        await settleAnimations(dropdown);
+
+        return { dropdown, parent, child, sibling };
+      }
+
+      it('should keep the submenu open when the pointer travels into it', async () => {
+        const { parent, child, sibling } = await openSubmenu();
+
+        await moveMouseOnElement(sibling);
+        await moveMouseOnElement(child);
+        await aTimeout(300);
+
+        expect(parent.submenuOpen).to.be.true;
+      });
+
+      // The submenu's hide animation once read the show duration.
+      it('should run the submenu show and hide animations for the durations set above it', async () => {
+        const el = await fixture<HTMLDivElement>(html`
+          <div style="padding: 50px; --cs-show-duration: 120ms; --cs-hide-duration: 60ms;">
+            <cs-dropdown id="dropdown">
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item id="parent">
+                Parent
+                <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+              </cs-dropdown-item>
+            </cs-dropdown>
+          </div>
+        `);
+        const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
+        const parent = el.querySelector<CsDropdownItem>('#parent')!;
+        dropdown.open = true;
+        await dropdown.updateComplete;
+        await settleAnimations(dropdown);
+
+        const submenu = parent.submenuElement;
+
+        // Through `submenuOpen`, the way the dropdown opens and closes submenus.
         parent.submenuOpen = true;
-        await expectNoMotion(submenu, 'show');
+        await expectAnimationDuration(submenu, '--cs-show-duration');
         await waitUntil(() => !submenu.classList.contains('show'));
+        // Show and hide share one keyframes rule, so a frame has to pass between them for hide to start afresh.
         await nextFrame();
 
         parent.submenuOpen = false;
-        await expectNoMotion(submenu, 'hide');
+        await expectAnimationDuration(submenu, '--cs-hide-duration');
         await waitUntil(() => submenu.hidden);
-      } finally {
-        await emulateMedia({ reducedMotion: 'no-preference' });
-      }
+      });
+
+      // Each method set `submenuOpen`, whose update ran the method a second time. A second
+      // close hid the popover at once, so the close never animated.
+      it('should open and close once, animating the close, when the methods are called directly', async () => {
+        const el = await fixture<HTMLDivElement>(html`
+          <div style="padding: 50px; --cs-hide-duration: 60ms;">
+            <cs-dropdown id="dropdown">
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item id="parent">
+                Parent
+                <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+              </cs-dropdown-item>
+            </cs-dropdown>
+          </div>
+        `);
+        const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
+        const parent = el.querySelector<CsDropdownItem>('#parent')!;
+        dropdown.open = true;
+        await dropdown.updateComplete;
+        await settleAnimations(dropdown);
+
+        const submenu = parent.submenuElement;
+        const showPopover = sinon.spy(submenu, 'showPopover');
+        const hidePopover = sinon.spy(submenu, 'hidePopover');
+
+        await parent.openSubmenu();
+        expect(showPopover.callCount).to.equal(1);
+        expect(parent.submenuOpen).to.be.true;
+        await nextFrame();
+
+        const closed = parent.closeSubmenu();
+        await expectAnimationDuration(submenu, '--cs-hide-duration');
+        await closed;
+
+        expect(hidePopover.callCount).to.equal(1);
+        expect(submenu.hidden).to.be.true;
+        expect(parent.submenuOpen).to.be.false;
+      });
+
+      // The close hid the submenu once its animation ended even when the submenu had reopened
+      // in the meantime, leaving `submenuOpen` true with nothing on screen.
+      it('should keep the submenu open when it is reopened during the close animation', async () => {
+        const el = await fixture<HTMLDivElement>(html`
+          <div style="padding: 50px; --cs-hide-duration: 60ms;">
+            <cs-dropdown id="dropdown">
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item id="parent">
+                Parent
+                <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+              </cs-dropdown-item>
+            </cs-dropdown>
+          </div>
+        `);
+        const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
+        const parent = el.querySelector<CsDropdownItem>('#parent')!;
+        dropdown.open = true;
+        await dropdown.updateComplete;
+        await settleAnimations(dropdown);
+
+        const submenu = parent.submenuElement;
+        const hidePopover = sinon.spy(submenu, 'hidePopover');
+
+        await parent.openSubmenu();
+        await nextFrame();
+
+        const closed = parent.closeSubmenu();
+        await expectAnimationDuration(submenu, '--cs-hide-duration');
+        const reopened = parent.openSubmenu();
+        await closed;
+        await reopened;
+
+        expect(parent.submenuOpen).to.be.true;
+        expect(submenu.hidden).to.be.false;
+        expect(submenu.hasAttribute('data-visible')).to.be.true;
+        expect(parent.getAttribute('aria-expanded')).to.equal('true');
+        expect(hidePopover.callCount).to.equal(0);
+      });
+
+      it('should open and close the submenu without motion when the user prefers reduced motion', async () => {
+        const el = await fixture<HTMLDivElement>(html`
+          <div style="padding: 50px; --cs-show-duration: 400ms; --cs-hide-duration: 400ms;">
+            <cs-dropdown id="dropdown">
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item id="parent">
+                Parent
+                <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+              </cs-dropdown-item>
+            </cs-dropdown>
+          </div>
+        `);
+        const dropdown = el.querySelector<CsDropdown>('#dropdown')!;
+        const parent = el.querySelector<CsDropdownItem>('#parent')!;
+        const submenu = parent.submenuElement;
+        await emulateMedia({ reducedMotion: 'reduce' });
+        try {
+          dropdown.open = true;
+          await dropdown.updateComplete;
+          await settleAnimations(dropdown);
+
+          parent.submenuOpen = true;
+          await expectNoMotion(submenu, 'show');
+          await waitUntil(() => !submenu.classList.contains('show'));
+          await nextFrame();
+
+          parent.submenuOpen = false;
+          await expectNoMotion(submenu, 'hide');
+          await waitUntil(() => submenu.hidden);
+        } finally {
+          await emulateMedia({ reducedMotion: 'no-preference' });
+        }
+      });
+
+      it('should close the submenu when the pointer moves away and stays away', async () => {
+        const { parent, sibling } = await openSubmenu();
+
+        await moveMouseOnElement(sibling);
+        await aTimeout(300);
+
+        expect(parent.submenuOpen).to.be.false;
+      });
     });
-
-    it('should close the submenu when the pointer moves away and stays away', async () => {
-      const { parent, sibling } = await openSubmenu();
-
-      await moveMouseOnElement(sibling);
-      await aTimeout(300);
-
-      expect(parent.submenuOpen).to.be.false;
-    });
-  });
+  }
 
   describe('dismissible stack', () => {
     it('should only close the dropdown when pressing Escape on a dropdown with a popover inside', async () => {

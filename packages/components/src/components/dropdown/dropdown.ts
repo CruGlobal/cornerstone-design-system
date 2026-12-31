@@ -115,6 +115,11 @@ export default class CsDropdown extends CornerstoneElement {
     if (this.hasUpdated) {
       void this.syncAriaAttributes();
     }
+
+    // Still open from before it left. An open that has not run yet, or that `cs-show` stopped, has no active popup.
+    if (this.open && this.popup?.active) {
+      this.addOpenListeners();
+    }
   }
 
   disconnectedCallback() {
@@ -127,10 +132,7 @@ export default class CsDropdown extends CornerstoneElement {
     this.submenuCleanups.forEach((cleanup) => cleanup());
     this.submenuCleanups.clear();
 
-    document.removeEventListener('mousemove', this.handleGlobalMouseMove);
-    document.removeEventListener('keydown', this.handleDocumentKeyDown);
-    document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
-    unregisterDismissible(this);
+    this.removeOpenListeners();
   }
 
   firstUpdated(changedProperties: PropertyValues<typeof this>) {
@@ -261,6 +263,24 @@ export default class CsDropdown extends CornerstoneElement {
     return this.querySelector<CsButton | HTMLButtonElement>(':scope > [slot="trigger"]');
   }
 
+  /** Closes any other open dropdown and starts listening on the document for what closes this one. */
+  private addOpenListeners() {
+    openDropdowns.forEach((dropdown) => (dropdown.open = false));
+    openDropdowns.add(this);
+    registerDismissible(this);
+    document.addEventListener('keydown', this.handleDocumentKeyDown);
+    document.addEventListener('pointerdown', this.handleDocumentPointerDown);
+    document.addEventListener('mousemove', this.handleGlobalMouseMove);
+  }
+
+  private removeOpenListeners() {
+    openDropdowns.delete(this);
+    unregisterDismissible(this);
+    document.removeEventListener('keydown', this.handleDocumentKeyDown);
+    document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
+    document.removeEventListener('mousemove', this.handleGlobalMouseMove);
+  }
+
   /** Shows the dropdown menu. This should only be called from within updated(). */
   private async showMenu() {
     const anchor = this.getTrigger();
@@ -285,16 +305,13 @@ export default class CsDropdown extends CornerstoneElement {
       return;
     }
 
-    openDropdowns.forEach((dropdown) => (dropdown.open = false));
-
     this.popup.active = true; // Use cs-popup's active property instead of showPopover
     this.open = true;
-    openDropdowns.add(this);
-    registerDismissible(this);
+    // Removed before it opened, or by a `cs-show` listener: `connectedCallback()` does this if it comes back.
+    if (this.isConnected) {
+      this.addOpenListeners();
+    }
     this.syncAriaAttributes();
-    document.addEventListener('keydown', this.handleDocumentKeyDown);
-    document.addEventListener('pointerdown', this.handleDocumentPointerDown);
-    document.addEventListener('mousemove', this.handleGlobalMouseMove);
 
     // In case its still trying to hide, remove the class to cancel the hide animation.
     this.menu.classList.remove('hide');
@@ -402,12 +419,8 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     this.open = false;
-    openDropdowns.delete(this);
-    unregisterDismissible(this);
+    this.removeOpenListeners();
     this.syncAriaAttributes();
-    document.removeEventListener('keydown', this.handleDocumentKeyDown);
-    document.removeEventListener('pointerdown', this.handleDocumentPointerDown);
-    document.removeEventListener('mousemove', this.handleGlobalMouseMove);
 
     this.menu.classList.remove('show');
     await animateWithClass(this.menu, 'hide'); // Animate before hiding
@@ -526,7 +539,7 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     if (event.key === 'Tab') {
-      await this.hideMenu();
+      this.open = false;
     }
 
     if (

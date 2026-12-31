@@ -242,6 +242,23 @@ describe('<cs-dropdown-item>', () => {
           });
         }
 
+        it('should render a submenu, and say it has one, for content in the submenu slot', async () => {
+          const el = await fixture<CsDropdownItem>(html`
+            <cs-dropdown-item>
+              Parent
+              <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+            </cs-dropdown-item>
+          `);
+          await el.updateComplete;
+
+          expect(el.hasSubmenu).to.be.true;
+          expect(el.shadowRoot!.querySelectorAll('[part="submenu"]').length).to.equal(1);
+          expect(el.shadowRoot!.querySelectorAll('[part="submenu-icon"]').length).to.equal(1);
+          expect(el.getAttribute('aria-haspopup')).to.equal('menu');
+          expect(el.getAttribute('aria-expanded')).to.equal('false');
+          expect(el.matches(':state(has-submenu)')).to.be.true;
+        });
+
         it('should accept content in the details slot', async () => {
           const el = await fixture<CsDropdownItem>(html`
             <cs-dropdown-item>

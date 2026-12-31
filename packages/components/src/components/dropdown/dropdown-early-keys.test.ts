@@ -2,7 +2,7 @@ import { expect, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { resetMouse, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
-import { clientFixture, fixtures } from '../../internal/test/fixture.js';
+import { fixtures } from '../../internal/test/fixture.js';
 import { clickOnElement } from '../../internal/test/pointer-utilities.js';
 import type CsDropdownItem from '../dropdown-item/dropdown-item.js';
 import type CsDropdown from './dropdown.js';
@@ -154,99 +154,100 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
     });
   }
 
-  // SSR: a dropdown item with a submenu does not hydrate yet (UIUX-241).
-  describe('submenu (client-only)', () => {
-    async function startOpeningSubmenu() {
-      const dropdown = await clientFixture<CsDropdown>(html`
-        <cs-dropdown>
-          <cs-button slot="trigger" id="trigger">Fruit</cs-button>
-          <cs-dropdown-item id="more" style="--cs-show-duration: 10s">
-            More
-            <cs-dropdown-item slot="submenu" id="grape">Grape</cs-dropdown-item>
-            <cs-dropdown-item slot="submenu" id="lemon">Lemon</cs-dropdown-item>
-            <cs-dropdown-item slot="submenu" id="mango">Mango</cs-dropdown-item>
-          </cs-dropdown-item>
-          <cs-dropdown-item id="banana">Banana</cs-dropdown-item>
-        </cs-dropdown>
-      `);
-      const more = dropdown.querySelector<CsDropdownItem>('#more')!;
-      await waitUntil(() => more.active && more.hasSubmenu);
-      dropdown.querySelector<HTMLElement>('#trigger')!.focus();
-      await sendKeys({ press: 'Enter' });
-      await waitUntil(() => focusedId() === 'more');
-      await sendKeys({ press: 'ArrowRight' });
-      await waitUntil(() => focusedId() === 'grape');
-      expect(more.submenuElement.classList.contains('show'), 'the key should land mid-animation').to.be.true;
-      return { dropdown, more };
-    }
+  for (const fixture of fixtures) {
+    describe(`submenu with "${fixture.type}" rendering`, () => {
+      async function startOpeningSubmenu() {
+        const dropdown = await fixture<CsDropdown>(html`
+          <cs-dropdown>
+            <cs-button slot="trigger" id="trigger">Fruit</cs-button>
+            <cs-dropdown-item id="more" style="--cs-show-duration: 10s">
+              More
+              <cs-dropdown-item slot="submenu" id="grape">Grape</cs-dropdown-item>
+              <cs-dropdown-item slot="submenu" id="lemon">Lemon</cs-dropdown-item>
+              <cs-dropdown-item slot="submenu" id="mango">Mango</cs-dropdown-item>
+            </cs-dropdown-item>
+            <cs-dropdown-item id="banana">Banana</cs-dropdown-item>
+          </cs-dropdown>
+        `);
+        const more = dropdown.querySelector<CsDropdownItem>('#more')!;
+        await waitUntil(() => more.active && more.hasSubmenu);
+        dropdown.querySelector<HTMLElement>('#trigger')!.focus();
+        await sendKeys({ press: 'Enter' });
+        await waitUntil(() => focusedId() === 'more');
+        await sendKeys({ press: 'ArrowRight' });
+        await waitUntil(() => focusedId() === 'grape');
+        expect(more.submenuElement.classList.contains('show'), 'the key should land mid-animation').to.be.true;
+        return { dropdown, more };
+      }
 
-    async function settleSubmenu(more: CsDropdownItem) {
-      await settleAnimations(more);
-      // The submenu's own focus move is a timer set when its animation ends.
-      await new Promise((resolve) => setTimeout(resolve));
-      await nextFrame();
-    }
+      async function settleSubmenu(more: CsDropdownItem) {
+        await settleAnimations(more);
+        // The submenu's own focus move is a timer set when its animation ends.
+        await new Promise((resolve) => setTimeout(resolve));
+        await nextFrame();
+      }
 
-    it('should not open a submenu with the ArrowRight an app opened the menu with', async () => {
-      const dropdown = await clientFixture<CsDropdown>(html`
-        <cs-dropdown>
-          <cs-button slot="trigger" id="trigger">Fruit</cs-button>
-          <cs-dropdown-item id="more">
-            More
-            <cs-dropdown-item slot="submenu" id="grape">Grape</cs-dropdown-item>
-          </cs-dropdown-item>
-        </cs-dropdown>
-      `);
-      const trigger = dropdown.querySelector<HTMLElement>('#trigger')!;
-      const more = dropdown.querySelector<CsDropdownItem>('#more')!;
-      trigger.addEventListener('keydown', () => {
-        dropdown.open = true;
+      it('should not open a submenu with the ArrowRight an app opened the menu with', async () => {
+        const dropdown = await fixture<CsDropdown>(html`
+          <cs-dropdown>
+            <cs-button slot="trigger" id="trigger">Fruit</cs-button>
+            <cs-dropdown-item id="more">
+              More
+              <cs-dropdown-item slot="submenu" id="grape">Grape</cs-dropdown-item>
+            </cs-dropdown-item>
+          </cs-dropdown>
+        `);
+        const trigger = dropdown.querySelector<HTMLElement>('#trigger')!;
+        const more = dropdown.querySelector<CsDropdownItem>('#more')!;
+        trigger.addEventListener('keydown', () => {
+          dropdown.open = true;
+        });
+        await waitUntil(() => more.active && more.hasSubmenu);
+
+        trigger.focus();
+        const shown = oneEvent(dropdown, 'cs-after-show');
+        await sendKeys({ press: 'ArrowRight' });
+        await shown;
+
+        expect(more.submenuOpen).to.be.false;
+        expect(focusedId()).to.equal('more');
       });
-      await waitUntil(() => more.active && more.hasSubmenu);
 
-      trigger.focus();
-      const shown = oneEvent(dropdown, 'cs-after-show');
-      await sendKeys({ press: 'ArrowRight' });
-      await shown;
+      it('should keep the item an arrow key moved to when the submenu finishes opening', async () => {
+        const { dropdown, more } = await startOpeningSubmenu();
+        await sendKeys({ press: 'ArrowDown' });
+        expect(focusedId()).to.equal('lemon');
+        await settleSubmenu(more);
 
-      expect(more.submenuOpen).to.be.false;
-      expect(focusedId()).to.equal('more');
+        expect(focusedId()).to.equal('lemon');
+        expect(
+          [...dropdown.querySelectorAll('cs-dropdown-item')].filter((item) => item.active && item.slot),
+        ).to.have.lengthOf(1);
+        expect(dropdown.querySelector<CsDropdownItem>('#lemon')!.active).to.be.true;
+      });
+
+      it('should mark the row active that holds the focused control when the submenu finishes opening', async () => {
+        const { dropdown, more } = await startOpeningSubmenu();
+        const lemon = dropdown.querySelector<CsDropdownItem>('#lemon')!;
+        const input = document.createElement('input');
+        lemon.append(input);
+        input.focus();
+        await settleSubmenu(more);
+
+        expect(document.activeElement === input).to.be.true;
+        expect(lemon.active).to.be.true;
+        expect(dropdown.querySelector<CsDropdownItem>('#grape')!.active).to.be.false;
+      });
+
+      it('should leave focus on the parent item when the submenu is closed before it finishes opening', async () => {
+        const { more } = await startOpeningSubmenu();
+        await sendKeys({ press: 'ArrowLeft' });
+        await waitUntil(() => focusedId() === 'more');
+        await settleSubmenu(more);
+
+        expect(more.submenuOpen).to.be.false;
+        expect(focusedId()).to.equal('more');
+      });
     });
-
-    it('should keep the item an arrow key moved to when the submenu finishes opening', async () => {
-      const { dropdown, more } = await startOpeningSubmenu();
-      await sendKeys({ press: 'ArrowDown' });
-      expect(focusedId()).to.equal('lemon');
-      await settleSubmenu(more);
-
-      expect(focusedId()).to.equal('lemon');
-      expect(
-        [...dropdown.querySelectorAll('cs-dropdown-item')].filter((item) => item.active && item.slot),
-      ).to.have.lengthOf(1);
-      expect(dropdown.querySelector<CsDropdownItem>('#lemon')!.active).to.be.true;
-    });
-
-    it('should mark the row active that holds the focused control when the submenu finishes opening', async () => {
-      const { dropdown, more } = await startOpeningSubmenu();
-      const lemon = dropdown.querySelector<CsDropdownItem>('#lemon')!;
-      const input = document.createElement('input');
-      lemon.append(input);
-      input.focus();
-      await settleSubmenu(more);
-
-      expect(document.activeElement === input).to.be.true;
-      expect(lemon.active).to.be.true;
-      expect(dropdown.querySelector<CsDropdownItem>('#grape')!.active).to.be.false;
-    });
-
-    it('should leave focus on the parent item when the submenu is closed before it finishes opening', async () => {
-      const { more } = await startOpeningSubmenu();
-      await sendKeys({ press: 'ArrowLeft' });
-      await waitUntil(() => focusedId() === 'more');
-      await settleSubmenu(more);
-
-      expect(more.submenuOpen).to.be.false;
-      expect(focusedId()).to.equal('more');
-    });
-  });
+  }
 });

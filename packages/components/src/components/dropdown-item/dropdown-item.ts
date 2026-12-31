@@ -165,6 +165,12 @@ export default class CsDropdownItem extends CornerstoneElement implements Pick<A
   }
 
   private handleSlotChange = () => {
+    // Server-rendered slots fire before hydration, whose first render has to match the server's, with no submenu.
+    // `firstUpdated()` looks again.
+    if (!this.hasUpdated) {
+      return;
+    }
+
     this.hasSubmenu = this.hasSlotController.test('submenu');
     this.updateHasSubmenuState();
 
