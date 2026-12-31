@@ -1,6 +1,6 @@
 import { html, isServer } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { animate, prefersReducedMotion } from '../../internal/animate.js';
+import { animate, getCustomProperty, parseDuration, prefersReducedMotion } from '../../internal/animate.js';
 import CornerstoneElement from '../../internal/cornerstone-element.js';
 import { customElement } from '../../internal/custom-element.js';
 import { uniqueId } from '../../internal/math.js';
@@ -245,6 +245,7 @@ export default class CsToast extends CornerstoneElement {
       return;
     }
 
+    const duration = parseDuration(getCustomProperty(this, '--cs-transition-normal'));
     const animations: Promise<unknown>[] = [];
 
     for (const item of this.getToastItems()) {
@@ -259,7 +260,7 @@ export default class CsToast extends CornerstoneElement {
       if (Math.abs(deltaY) > 1) {
         // Only animate meaningful movements
         const animation = animate(item, [{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }], {
-          duration: 200,
+          duration,
           easing: 'cubic-bezier(0.2, 0, 0, 1)', // Material Design standard easing
         });
         animations.push(animation);
