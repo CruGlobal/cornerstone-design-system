@@ -37,28 +37,46 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
     return;
   }
 
-  const formElements = [...form.elements];
+  // From the prototype, because a field named "elements" or "requestSubmit" hides the form's own.
+  const { get: getElements } = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')!;
+  const formElements = [...(getElements!.call(form) as HTMLFormControlsCollection)];
 
-  // If we're the only formElement, we submit like a native input.
-  if (formElements.length === 1) {
-    form.requestSubmit(null);
+  // The first submit button, even a disabled one: the browser never moves on to the next, which may be "Delete". A
+  // `<cs-button>` with an `href` is a link, whatever its type says.
+  const button = formElements.find((el: HTMLButtonElement & CsButton) => el.type === 'submit' && !el.href) as
+    undefined | HTMLButtonElement | CsButton;
+
+  if (button) {
+    // A click, not requestSubmit(), so the button's click listeners run and can cancel it.
+    if (!button.matches(':disabled')) {
+      button.click();
+    }
     return;
   }
 
-  // A `<cs-button>` with an `href` is a link, whatever its type says.
-  const button = formElements.find(
-    (el: HTMLButtonElement & CsButton) => el.type === 'submit' && !el.href && !el.matches(':disabled'),
-  ) as undefined | HTMLButtonElement | CsButton;
-
-  // No button found, don't submit.
-  if (!button) {
-    return;
+  // With no submit button, the browser sends the form only when it has a single text field.
+  if (formElements.filter(isTextField).length <= 1) {
+    HTMLFormElement.prototype.requestSubmit.call(form, null);
   }
+}
 
-  if (['input', 'button'].includes(button.localName)) {
-    form.requestSubmit(button);
-  } else {
-    // requestSubmit() wont work with `<cs-button>`, so trigger a manual click.
-    button.click();
-  }
+// The fields that keep a form with no submit button from being sent on Enter when there is more than one. See
+// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission
+const nativeTextTypes = new Set(
+  'text search tel url email password date month week time datetime-local number'.split(' '),
+);
+const csTextFields = new Set([
+  'cs-combobox',
+  'cs-date-input',
+  'cs-input',
+  'cs-known-date',
+  'cs-number-input',
+  'cs-otp-input',
+  'cs-time-input',
+]);
+
+function isTextField(element: Element) {
+  return element.localName === 'input'
+    ? nativeTextTypes.has((element as HTMLInputElement).type)
+    : csTextFields.has(element.localName);
 }
