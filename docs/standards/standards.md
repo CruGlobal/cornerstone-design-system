@@ -100,7 +100,8 @@ the shape of each class in `src/events/`. Whether a tag's text is true is still 
 - [ ] Extends `CornerstoneElement` or `CornerstoneFormAssociatedElement`, never `LitElement`; styles on
       `static css`
 - [ ] Multi-word properties declare `attribute: 'kebab-case'`; boolean props default `false` and read
-      `with-*` / `without-*`
+      `with-*` / `without-*`, or `ssr-*` for a server-rendered slot fallback (`cs-card`'s `has-header`,
+      `has-media` and `has-footer` do that job too, and keep their names)
 - [ ] Event handlers are `handle<Subject>` taking `event`; custom events are one class per file in
       `src/events/`, named `cs-<kebab>`, `composed: true`
 - [ ] Class names inside the shadow root follow BEM; parts are kebab-case with `__` for a forwarded child

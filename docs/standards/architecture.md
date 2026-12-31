@@ -107,8 +107,9 @@ that belongs in `src/internal/` (not exported).
 - Browser APIs (`document`, `window`, `ResizeObserver`, `MutationObserver`) are guarded with `isServer` in
   constructors, field initializers, `connectedCallback()` and module scope, and never shimmed on
   `globalThis`.
-- A slot gated by `HasSlotController` in `render()` exposes a `with-*` attribute and uses the controller's
-  own guard, `this.hasSlotController.test('label', 'withLabel')`. Never hand-roll the `hasUpdated` check.
+- A slot gated by `HasSlotController` in `render()` exposes an `ssr-*` attribute and uses the controller's
+  own guard, `this.hasSlotController.test('label', 'ssrLabel')`. Never hand-roll the `hasUpdated` check.
+  `cs-card` keeps `has-header`, `has-media` and `has-footer` for the same job.
 - Never conditionally render a `<slot>`; use `hidden` so `slotchange` still fires.
 - An overlay that closes on Escape registers with `dismissible-stack`, or every open overlay closes at once.
 
@@ -144,7 +145,9 @@ the PRs it came from.
   npm hoisting decides which copy resolves. `packages/docs` resolved the root's Prettier 2 in CI after never
   declaring Prettier, and read the component manifest with no declared dependency on the library.
   `packages/build-tools/repo-check.js` fails on an undeclared import or script tool, and on a `devDependencies`
-  import in source that ships. It cannot see a package named in a config string.
+  import in source that ships, or an optional peer imported there outside the folder meant for it, directly or
+  through a file in that folder. It cannot see a package named in a config string, a generated file git
+  ignores, or what a package's import of itself by name leads to.
   <!-- evidence: PR #94, #98 -->
 
 - **A change to a shared control checks every component that embeds it.** A change to `cs-button`'s base

@@ -437,11 +437,11 @@ connectedCallback() {
 }
 ```
 
-#### Slot Detection & `with-*` Attributes
+#### Slot Detection & `ssr-*` Attributes
 
 Some components use `HasSlotController` to conditionally render parts of their template (e.g. a footer that only appears when a `footer` slot is present). During SSR, slot detection doesn't work because the DOM isn't available, so these parts would be missing from the initial server-rendered markup.
 
-To solve this, components that rely on slot detection in their `render()` method must provide `with-*` attributes as SSR fallbacks. There is exactly one correct spelling — pass the property name as the second argument to `test()`, and let the controller apply the guard:
+To solve this, components that rely on slot detection in their `render()` method must provide `ssr-*` attributes as SSR fallbacks. There is exactly one correct spelling. Pass the property name as the second argument to `test()`, and let the controller apply the guard:
 
 ```ts
 /**
@@ -456,19 +456,20 @@ render() {
 ```
 
 On server-rendered markup that has not yet hydrated (`didSSR` is `true` and `hasUpdated` is `false`), the
-`with-*` property is used. After hydration, `HasSlotController` takes over with real slot detection. Note that
+`ssr-*` property is used. After hydration, `HasSlotController` takes over with real slot detection. Note that
 the guard is on `didSSR`, not on `hasUpdated` alone — a client-only first render must fall straight through to
-slot detection, because no `with-*` attribute was ever set.
+slot detection, because no `ssr-*` attribute was ever set.
 
-Never hand-roll the guard. `this.hasUpdated ? test(name) : this.withX` checks only half of it and returns the
-`with-*` value on a client-only first render, which renders one frame from the attribute and the next from the
+Never hand-roll the guard. `this.hasUpdated ? test(name) : this.ssrX` checks only half of it and returns the
+`ssr-*` value on a client-only first render, which renders one frame from the attribute and the next from the
 slot. `isServer ? true : test(name)` claims every slot is filled on the server. A bare `test(name)` has no
 fallback at all, so the slot is reported empty on the server whatever the consumer slots in.
 
-**Every slot gated by `HasSlotController` must expose a `with-*` attribute the consumer can set.** A bare
+**Every slot gated by `HasSlotController` must expose an `ssr-*` attribute the consumer can set.** A bare
 `test(name)` in `render()` is not a style choice — it leaves the consumer no way to produce correct
-server-rendered markup, because nothing outside the component can reach the guard. All `with-*` SSR properties
-must include a JSDoc comment that clearly states the property is only required for SSR.
+server-rendered markup, because nothing outside the component can reach the guard. All `ssr-*` properties
+must include a JSDoc comment that clearly states the property is only required for SSR. The one exception to the
+name is `<cs-card>`, whose header, media and footer slots use `has-header`, `has-media` and `has-footer`.
 
 #### Which mechanism collapses an empty slot
 

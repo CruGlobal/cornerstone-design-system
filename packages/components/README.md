@@ -58,6 +58,8 @@ Anything a component needs at runtime — `lit`, for instance — belongs in `de
 npm install -D prettier
 ```
 
+A package that only some apps need is an optional peer dependency, listed in `devDependencies` too so our own build and tests have it. `@lit-labs/ssr` is one: only the `ssr/` files import it, so only an app that renders on the server installs it.
+
 ### Getting the Repo
 
 Clone the repo locally and install dependencies.
