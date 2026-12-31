@@ -95,8 +95,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   // A second click can start a send before the first one ends, so busy lasts until all of them have ended.
   private readonly sends = new Set<HTMLElement>();
   private acceptedClick?: Event;
-  // What the button was when that click ended, which is what a native button acts on. One that is disabled or a link by
-  // then does nothing, so it counts as "button".
+  // The type when that click ended, which is the one a native button acts on.
   private clickType: 'button' | 'submit' | 'reset' = 'button';
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
@@ -230,10 +229,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // Lit calls this as soon as a property is set.
     if (args[0] === 'type' && this.hasUpdated) {
       this.syncInnerType();
-    }
-    // An event has a phase only while its listeners run.
-    if (this.acceptedClick?.eventPhase) {
-      this.clickType = this.actingType();
+      // An event has a phase only while its listeners run.
+      if (this.acceptedClick?.eventPhase) {
+        this.clickType = this.innerType();
+      }
     }
   }
 
@@ -258,10 +257,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   // A native button with no type, or one it doesn't know, submits. This one does nothing, like its default.
   private innerType() {
     return this.type === 'submit' || this.type === 'reset' ? this.type : 'button';
-  }
-
-  private actingType() {
-    return this.disabled || this.isLink() ? 'button' : this.innerType();
   }
 
   // The form is sent with a native button beside this one, so `event.submitter`, its data and Turbo see a real button.
@@ -304,8 +299,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     button.formNoValidate = Boolean(this.formNoValidate);
 
     button.type = type;
-    // The button may have been disabled since the click, and a disabled one adds no name and value.
-    button.disabled = false;
     for (const [name, value] of Object.entries(hiddenStyles)) {
       button.style.setProperty(name, value, 'important');
     }
@@ -328,7 +321,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
     this.acceptedClick = event;
     const clicked = event.composedPath()[0] as Node;
-    this.clickType = this.actingType();
+    this.clickType = this.innerType();
     // By now the browser has acted on the click, if it is going to.
     setTimeout(() => {
       if (this.acceptedClick !== event) {
@@ -354,14 +347,14 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // on a busy button, handleClick() never sees it, so only a click it accepted counts.
     const isAccepted = this.acceptedClick?.defaultPrevented === false;
     this.acceptedClick = undefined;
-    if (this.actingType() !== 'button' && (!this.isBusy() || isAccepted)) {
+    if (!this.isBusy() || isAccepted) {
       this.actOnForm(event.type as 'submit' | 'reset');
     }
   }
 
   private actOnForm(type: 'submit' | 'reset') {
     const form = this.getForm();
-    if (!form) {
+    if (!form || this.disabled || this.isLink()) {
       return;
     }
 
