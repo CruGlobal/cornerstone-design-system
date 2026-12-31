@@ -1281,6 +1281,57 @@ describe('<cs-button>', () => {
           expect(handleSubmit.callCount).to.equal(0);
         });
 
+        // WebKit skips a click whose label is gone, so there the button has to act on its own.
+        for (const [from, to, later, expected] of [
+          ['button', 'submit', undefined, 'submit'],
+          ['submit', 'button', undefined, undefined],
+          ['submit', 'reset', undefined, 'reset'],
+          ['submit', undefined, 'reset', 'submit'],
+          ['reset', undefined, 'submit', 'reset'],
+        ] as const) {
+          const change = to ? `a listener makes it "${to}"` : `it becomes "${later}" right after`;
+
+          it(`should ${expected ?? 'do nothing'} when "${from}" is clicked, its label is replaced and ${change}`, async () => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form>
+                <cs-button type=${from}><span>Go</span></cs-button>
+              </form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+            const actions: string[] = [];
+            for (const name of ['submit', 'reset']) {
+              form.addEventListener(name, (event) => {
+                event.preventDefault();
+                actions.push(name);
+              });
+            }
+            button.addEventListener('click', () => {
+              if (to) {
+                button.type = to;
+              }
+              button.innerHTML = '<b>Working</b>';
+            });
+
+            button.querySelector('span')!.click();
+            if (later) {
+              button.type = later;
+            }
+            await aTimeout(10);
+
+            expect(actions).to.deep.equal(expected ? [expected] : []);
+          });
+        }
+
+        it('should send a name of 0', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form><cs-button type="submit" value="yes">Go</cs-button></form>
+          `);
+          const button = form.querySelector<CsButton>('cs-button')!;
+          Object.assign(button, { name: 0 });
+
+          expect(submitterFor(form, button, (submitter) => submitter.name)).to.equal('0');
+        });
+
         it('should copy what a submit listener reads, with the current name', async () => {
           const form = await fixture<HTMLFormElement>(html`
             <form><cs-button type="submit" name="old" onboarding-step="2" onclick="void 0">Go</cs-button></form>

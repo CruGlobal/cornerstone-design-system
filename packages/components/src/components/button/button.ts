@@ -95,6 +95,8 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   // A second click can start a send before the first one ends, so busy lasts until all of them have ended.
   private readonly sends = new Set<HTMLElement>();
   private acceptedClick?: Event;
+  // The type when that click ended, which is the one a native button acts on.
+  private clickType: 'button' | 'submit' | 'reset' = 'button';
 
   @query('.button') button: HTMLButtonElement | HTMLLinkElement;
   @query('slot:not([name])') labelSlot: HTMLSlotElement;
@@ -227,6 +229,10 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // Lit calls this as soon as a property is set.
     if (args[0] === 'type' && this.hasUpdated) {
       this.syncInnerType();
+      // An event has a phase only while its listeners run.
+      if (this.acceptedClick?.eventPhase) {
+        this.clickType = this.innerType();
+      }
     }
   }
 
@@ -269,7 +275,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
     // The properties, because React sets those and not the attributes. Setting an attribute sets its property too.
     const values: Record<string, unknown> = {
-      name: this.name || undefined,
+      name: this.name === '' ? undefined : this.name,
       value: this.value,
       formaction: this.formAction,
       formenctype: this.formEnctype,
@@ -315,7 +321,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
 
     this.acceptedClick = event;
     const clicked = event.composedPath()[0] as Node;
-    const isPlain = this.innerType() === 'button';
+    this.clickType = this.innerType();
     // By now the browser has acted on the click, if it is going to.
     setTimeout(() => {
       if (this.acceptedClick !== event) {
@@ -324,10 +330,9 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       this.acceptedClick = undefined;
 
       // WebKit does nothing when a listener or a render replaced the clicked child, as `<b>Saving</b>` for
-      // `<span>Save</span>` does. Any other click it skips, a native button skips too. A plain button had nothing to skip,
-      // even if it has become a submit button by now.
-      const type = this.innerType();
-      if (!isPlain && type !== 'button' && !event.defaultPrevented && !clicked.isConnected && this.isConnected) {
+      // `<span>Save</span>` does. Any other click it skips, a native button skips too.
+      const type = this.clickType;
+      if (type !== 'button' && !event.defaultPrevented && !clicked.isConnected && this.isConnected) {
         this.actOnForm(type);
       }
     });
