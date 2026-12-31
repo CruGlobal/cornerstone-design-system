@@ -1140,10 +1140,11 @@ describe('<cs-button>', () => {
           // A form that htmx runs, and the requests it would have sent.
           const htmxForm = async () => {
             const form = await fixture<HTMLFormElement>(html`
-              <form hx-post="/save" hx-swap="none">
+              <form hx-post="/save" hx-swap="none" hx-trigger="submit, change">
                 <input name="note" value="first" />
                 <cs-button type="submit" name="do" value="approve">Approve</cs-button>
                 <cs-button type="submit" name="do" value="reject" formaction="/no" formmethod="get">Reject</cs-button>
+                <cs-button type="reset">Reset</cs-button>
               </form>
             `);
             htmx.process(form);
@@ -1153,8 +1154,8 @@ describe('<cs-button>', () => {
               const { verb, path, formData } = (event as CustomEvent).detail.requestConfig;
               requests.push([verb, path, formData.get('note'), formData.get('do')]);
             });
-            const [approve, reject] = form.querySelectorAll<CsButton>('cs-button');
-            return { form, approve, reject, requests };
+            const [approve, reject, reset] = form.querySelectorAll<CsButton>('cs-button');
+            return { form, approve, reject, reset, requests };
           };
 
           it('should send one request per click, with the name, value, action and method of the clicked button', async () => {
@@ -1176,6 +1177,23 @@ describe('<cs-button>', () => {
 
             await clickOnElement(reject);
             expect(requests.length).to.equal(1);
+          });
+
+          it('should make htmx forget the last submit button when it resets the form', async () => {
+            const { form, reject, reset, requests } = await htmxForm();
+            const note = form.querySelector('input')!;
+
+            await clickOnElement(reject);
+            note.value = 'edited';
+            await clickOnElement(reset);
+            expect(note.value).to.equal('first');
+
+            // A send that no button starts, so it goes to the form's own address.
+            note.dispatchEvent(new Event('change', { bubbles: true }));
+            expect(requests).to.deep.equal([
+              ['get', '/no', 'first', 'reject'],
+              ['post', '/save', 'first', null],
+            ]);
           });
         });
 

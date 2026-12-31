@@ -35,8 +35,9 @@ const hiddenStyles = {
   'white-space': 'nowrap',
 };
 
-// htmx 2 puts this property on every form it runs. It never reads `event.submitter`, and learns which button was used
-// from a click on a native one. htmx 4 has no such mark and needs no help, because it reads `event.submitter`.
+// htmx 2 puts this property on every form on its page, even one with no `hx-*` attribute. It never reads
+// `event.submitter`, and learns which button was used last, submit or reset, from a click on a native one. htmx 4 has no
+// such mark and needs no help, because it reads `event.submitter`.
 const htmx2Mark = 'htmx-internal-data';
 
 /**
@@ -253,7 +254,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
   }
 
   // The form is sent with a native button beside this one, so `event.submitter`, its data and Turbo see a real button.
-  private constructLightDOMButton() {
+  private constructLightDOMButton(type: 'submit' | 'reset') {
     const button = document.createElement('button');
 
     for (const attribute of this.attributes) {
@@ -289,7 +290,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
     button.formNoValidate = Boolean(this.formNoValidate);
 
-    button.type = 'submit';
+    button.type = type;
     for (const [name, value] of Object.entries(hiddenStyles)) {
       button.style.setProperty(name, value, 'important');
     }
@@ -351,16 +352,16 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       return;
     }
 
-    // From the prototype, because a field named "reset" hides the form's own method.
-    if (type === 'reset') {
+    if (type === 'reset' && !(htmx2Mark in form)) {
+      // From the prototype, because a field named "reset" hides the form's own method.
       HTMLFormElement.prototype.reset.call(form);
     } else {
-      this.submit();
+      this.useLightDOMButton(type);
     }
   }
 
-  private submit() {
-    const lightDOMButton = this.constructLightDOMButton();
+  private useLightDOMButton(type: 'submit' | 'reset') {
+    const lightDOMButton = this.constructLightDOMButton(type);
     followTurboSend(lightDOMButton, (isSending) => {
       if (isSending) {
         this.sends.add(lightDOMButton);
@@ -373,7 +374,7 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     // From the prototype, because a field named "appendChild" hides the form's own method.
     Node.prototype.appendChild.call(this.parentNode!, lightDOMButton);
     const { form } = lightDOMButton;
-    if (form && htmx2Mark in form) {
+    if (type === 'reset' || (form && htmx2Mark in form)) {
       lightDOMButton.click();
     } else if (form) {
       // Not click(), which every click listener above this button would hear a second time.
