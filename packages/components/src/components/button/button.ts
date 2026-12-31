@@ -35,6 +35,10 @@ const hiddenStyles = {
   'white-space': 'nowrap',
 };
 
+// htmx 2 puts this property on every form it runs. It never reads `event.submitter`, and learns which button was used
+// from a click on a native one. htmx 4 has no such mark and needs no help, because it reads `event.submitter`.
+const htmx2Mark = 'htmx-internal-data';
+
 /**
  * @summary Buttons represent actions the user can take, such as submitting a form, opening a dialog, or navigating to
  *  another page.
@@ -260,8 +264,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       // Not setAttribute(), which throws on names that only the HTML parser takes, such as Alpine's `@click`.
       button.setAttributeNode(attribute.cloneNode() as Attr);
     }
-    // A slot that doesn't exist, so no component it sits in for a moment takes it for content.
-    button.slot = 'submitter';
 
     // The properties, because React sets those and not the attributes. Setting an attribute sets its property too.
     const values: Record<string, unknown> = {
@@ -357,18 +359,6 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
     }
   }
 
-  // htmx learns which button was used only from events on a native one, and never reads `event.submitter`. It listens on
-  // the form, or on this button when that is outside the form. The event stops there, or code further out that tracks
-  // focus, such as an autoplaying carousel, would count it.
-  private signalHtmx(type: 'focusin' | 'focusout', lightDOMButton: HTMLButtonElement, listener: Element) {
-    const stop = (event: Event) => event.stopPropagation();
-    // From the prototype, because a field named "append" hides the form's own method.
-    Element.prototype.append.call(listener, lightDOMButton);
-    listener.addEventListener(type, stop);
-    lightDOMButton.dispatchEvent(new FocusEvent(type, { bubbles: true, relatedTarget: this }));
-    listener.removeEventListener(type, stop);
-  }
-
   private submit() {
     const lightDOMButton = this.constructLightDOMButton();
     followTurboSend(lightDOMButton, (isSending) => {
@@ -380,19 +370,15 @@ export default class CsButton extends CornerstoneFormAssociatedElement implement
       this.isSending = this.sends.size > 0;
     });
 
-    const form = this.getForm();
-    const htmxListener = form && this.closest('form') === form ? form : this;
-    this.signalHtmx('focusin', lightDOMButton, htmxListener);
-
-    // Not the parent's append(), which a field named "append" hides on a form.
-    this.after(lightDOMButton);
-    if (lightDOMButton.form) {
+    // From the prototype, because a field named "appendChild" hides the form's own method.
+    Node.prototype.appendChild.call(this.parentNode!, lightDOMButton);
+    const { form } = lightDOMButton;
+    if (form && htmx2Mark in form) {
+      lightDOMButton.click();
+    } else if (form) {
       // Not click(), which every click listener above this button would hear a second time.
-      HTMLFormElement.prototype.requestSubmit.call(lightDOMButton.form, lightDOMButton);
+      HTMLFormElement.prototype.requestSubmit.call(form, lightDOMButton);
     }
-
-    // Or htmx would use this button's `formaction` for the form's next send, whatever starts it.
-    this.signalHtmx('focusout', lightDOMButton, htmxListener);
     lightDOMButton.remove();
   }
 

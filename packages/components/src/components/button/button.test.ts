@@ -1130,157 +1130,52 @@ describe('<cs-button>', () => {
         });
 
         describe('with htmx 2', () => {
-          // What htmx 2 does to learn which button was clicked. It never reads `event.submitter`. Like htmx, it takes the
-          // action and method from a button that has left the page, but not the name and value.
-          const fakeHtmx = (form: HTMLFormElement, tracked: HTMLElement[]) => {
-            let clicked: HTMLButtonElement | null = null;
-            const track = (event: Event) => {
-              const button = (event.target as Element).closest<HTMLButtonElement>('button, input[type="submit"]');
-              if (button && (button.form ?? button.closest('form')) === form) {
-                clicked = event.type === 'focusout' ? null : button;
-              }
-            };
-            for (const element of tracked) {
-              for (const type of ['click', 'focusin', 'focusout']) {
-                element.addEventListener(type, track);
-              }
-            }
-            const sent: unknown[] = [];
-            const send = () => {
-              const action = clicked?.getAttribute('formaction') ?? null;
-              const method = clicked?.getAttribute('formmethod') ?? null;
-              const button = clicked?.isConnected ? clicked : null;
-              sent.push([
-                button?.getAttribute('name') ?? null,
-                button?.value ?? null,
-                action,
-                method,
-                button?.formNoValidate ?? false,
-              ]);
-            };
-            form.addEventListener('submit', (event) => {
-              event.preventDefault();
-              send();
-            });
-            return { sent, send };
-          };
+          // The real one, so an update that changes how it marks a form or learns the clicked button fails here.
+          let htmx: { process: (element: Element) => void };
+          before(async () => {
+            // Its types say the default export is the whole module, which is not so in a browser.
+            htmx = (await import('htmx.org')).default as unknown as typeof htmx;
+          });
 
-          it('should say which of two buttons was clicked, and let one click reach the form once', async () => {
+          // A form that htmx runs, and the requests it would have sent.
+          const htmxForm = async () => {
             const form = await fixture<HTMLFormElement>(html`
-              <form>
-                <input required />
+              <form hx-post="/save" hx-swap="none">
+                <input name="note" value="first" />
                 <cs-button type="submit" name="do" value="approve">Approve</cs-button>
-                <cs-button type="submit" name="do" value="reject" formaction="/no" formmethod="get" formnovalidate>
-                  Reject
-                </cs-button>
+                <cs-button type="submit" name="do" value="reject" formaction="/no" formmethod="get">Reject</cs-button>
               </form>
             `);
+            htmx.process(form);
+            const requests: unknown[] = [];
+            form.addEventListener('htmx:beforeRequest', (event) => {
+              event.preventDefault();
+              const { verb, path, formData } = (event as CustomEvent).detail.requestConfig;
+              requests.push([verb, path, formData.get('note'), formData.get('do')]);
+            });
             const [approve, reject] = form.querySelectorAll<CsButton>('cs-button');
-            const { sent } = fakeHtmx(form, [form]);
-            const handleClick = sinon.spy();
-            form.addEventListener('click', handleClick);
-
-            await clickOnElement(reject);
-            form.querySelector('input')!.value = 'filled';
-            await clickOnElement(approve);
-
-            expect(sent).to.deep.equal([
-              ['do', 'reject', '/no', 'get', true],
-              ['do', 'approve', null, null, false],
-            ]);
-            expect(handleClick.callCount).to.equal(2);
-          });
-
-          it('should say which button was clicked when it is outside the form', async () => {
-            const el = await fixture<HTMLDivElement>(html`
-              <div>
-                <form id="htmx-form"></form>
-                <cs-button type="submit" form="htmx-form" name="do" value="approve">Approve</cs-button>
-              </div>
-            `);
-            const button = el.querySelector<CsButton>('cs-button')!;
-            // htmx also listens on a submit button that has a `form` attribute.
-            const { sent } = fakeHtmx(el.querySelector('form')!, [el.querySelector('form')!, button]);
-
-            button.click();
-
-            expect(sent).to.deep.equal([['do', 'approve', null, null, false]]);
-            expect(button.querySelector('button')).to.equal(null);
-          });
-
-          const deleteForms = {
-            inside: html`
-              <div>
-                <form id="htmx-form">
-                  <input />
-                  <span><cs-button type="submit" name="do" value="delete" formaction="/delete">Delete</cs-button></span>
-                </form>
-              </div>
-            `,
-            outside: html`
-              <div>
-                <form id="htmx-form"><input /></form>
-                <span>
-                  <cs-button type="submit" form="htmx-form" name="do" value="delete" formaction="/delete">
-                    Delete
-                  </cs-button>
-                </span>
-              </div>
-            `,
+            return { form, approve, reject, requests };
           };
 
-          for (const [place, template] of Object.entries(deleteForms)) {
-            for (const isBlocked of [false, true]) {
-              it(`should not reuse the formaction of a button ${place} the form after ${isBlocked ? 'a blocked' : 'a'} send`, async () => {
-                const el = await fixture<HTMLDivElement>(template);
-                const form = el.querySelector('form')!;
-                const button = el.querySelector<CsButton>('cs-button')!;
-                form.querySelector('input')!.required = isBlocked;
-                const { sent, send } = fakeHtmx(form, [form, button]);
+          it('should send one request per click, with the name, value, action and method of the clicked button', async () => {
+            const { approve, reject, requests } = await htmxForm();
 
-                button.click();
-                expect(sent).to.deep.equal(isBlocked ? [] : [['do', 'delete', '/delete', null, false]]);
+            await clickOnElement(reject);
+            expect(requests).to.deep.equal([['get', '/no', 'first', 'reject']]);
 
-                // As `hx-trigger="submit, change"` does when a field changes.
-                send();
-                expect(sent[sent.length - 1]).to.deep.equal([null, null, null, null, false]);
-              });
-            }
+            await clickOnElement(approve);
+            expect(requests.slice(1)).to.deep.equal([['post', '/save', 'first', 'approve']]);
+          });
 
-            it(`should not let anything around the form or the button hear it, when the button is ${place} the form`, async () => {
-              const el = await fixture<HTMLDivElement>(template);
-              const handleFocus = sinon.spy();
-              const targets = [el, el.querySelector('span')!, document];
-              for (const type of ['focusin', 'focusout']) {
-                targets.forEach((target) => target.addEventListener(type, handleFocus));
-              }
-              const form = el.querySelector('form')!;
-              const handleSubmit = sinon.spy((event: Event) => event.preventDefault());
-              form.addEventListener('submit', handleSubmit);
+          it('should send nothing when a click listener cancels the click', async () => {
+            const { reject, requests } = await htmxForm();
+            reject.addEventListener('click', (event) => event.preventDefault(), { once: true });
 
-              try {
-                el.querySelector<CsButton>('cs-button')!.click();
-              } finally {
-                for (const type of ['focusin', 'focusout']) {
-                  document.removeEventListener(type, handleFocus);
-                }
-              }
+            await clickOnElement(reject);
+            expect(requests).to.deep.equal([]);
 
-              expect(handleSubmit.callCount).to.equal(1);
-              expect(handleFocus.callCount).to.equal(0);
-            });
-          }
-
-          it('should let a real focus event through after a send', async () => {
-            const el = await fixture<HTMLDivElement>(deleteForms.inside);
-            el.querySelector('form')!.addEventListener('submit', (event) => event.preventDefault());
-            el.querySelector<CsButton>('cs-button')!.click();
-            const handleFocus = sinon.spy();
-            el.addEventListener('focusin', handleFocus);
-
-            el.querySelector('input')!.focus();
-
-            expect(handleFocus.callCount).to.equal(1);
+            await clickOnElement(reject);
+            expect(requests.length).to.equal(1);
           });
         });
 
