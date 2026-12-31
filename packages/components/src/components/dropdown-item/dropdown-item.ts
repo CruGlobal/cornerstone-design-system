@@ -223,8 +223,13 @@ export default class CsDropdownItem extends CornerstoneElement implements Pick<A
     // Animate the submenu
     await animateWithClass(submenu, 'show');
 
-    // Set focus to the first submenu item
+    // Set focus to the first submenu item, unless the submenu closed during the animation or focus is already inside it
     setTimeout(() => {
+      const hasFocus = [...this.children].some((el) => el.slot === 'submenu' && el.matches(':focus-within'));
+      if (!this.submenuOpen || hasFocus) {
+        return;
+      }
+
       const items = this.getSubmenuItems();
       if (items.length > 0) {
         items.forEach((item, index) => (item.active = index === 0));

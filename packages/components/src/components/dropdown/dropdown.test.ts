@@ -66,6 +66,32 @@ describe('<cs-dropdown>', () => {
           );
           await expect(el).to.be.accessible();
         });
+
+        // Closed, the menu is not displayed and axe skips it.
+        it('should pass accessibility tests with the menu open', async () => {
+          const el = await fixture<CsDropdown>(
+            html`<cs-dropdown
+              ><cs-button slot="trigger">Dropdown</cs-button><cs-dropdown-item>One</cs-dropdown-item
+              ><cs-dropdown-item type="checkbox" checked>Two</cs-dropdown-item></cs-dropdown
+            >`,
+          );
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await shown;
+          await expect(el).to.be.accessible();
+        });
+
+        it('should leave aria-expanded to the trigger, not the menu', async () => {
+          const el = await fixture<CsDropdown>(
+            html`<cs-dropdown
+              ><cs-button slot="trigger">Dropdown</cs-button><cs-dropdown-item>One</cs-dropdown-item></cs-dropdown
+            >`,
+          );
+          const shown = oneEvent(el, 'cs-after-show');
+          el.open = true;
+          await shown;
+          expect(el.shadowRoot!.querySelector('[role="menu"]')!.hasAttribute('aria-expanded')).to.be.false;
+        });
       });
 
       describe('accessibility', () => {
