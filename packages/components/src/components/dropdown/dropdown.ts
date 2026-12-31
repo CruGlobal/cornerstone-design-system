@@ -71,6 +71,7 @@ export default class CsDropdown extends CornerstoneElement {
   // The trigger that took the popup states through its ARIA contract. The contract keeps them, so they are cleared
   // when it leaves the slot or the dropdown leaves the page.
   private contractTrigger: AriaContract | null = null;
+  private openedByTrigger = false;
   private readonly warnedTriggers = new WeakSet<Element>();
 
   @query('slot:not([name])') defaultSlot: HTMLSlotElement;
@@ -268,6 +269,8 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     const focused = getDeepestActiveElement();
+    const { openedByTrigger } = this;
+    this.openedByTrigger = false;
     const showEvent = new CsShowEvent();
     this.dispatchEvent(showEvent);
     if (showEvent.defaultPrevented) {
@@ -296,13 +299,67 @@ export default class CsDropdown extends CornerstoneElement {
     // In case its still trying to hide, remove the class to cancel the hide animation.
     this.menu.classList.remove('hide');
     const animation = animateWithClass(this.menu, 'show'); // Animate the menu div
+    // Focus moves as soon as the popup renders, before the browser can deliver another key. A key that still reached the
+    // trigger would click it again and close the menu.
     await this.popup.updateComplete;
-    // Initial anchor slot changes can restart the popup on the next frame.
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     if (!this.open || !this.isConnected) {
       return;
     }
+    // With nothing focused, the browser applies `autofocus` on the next frame, unless something takes focus first. After
+    // a click on the trigger, only `autofocus` in the menu counts: in Safari a click focuses no button, and waiting for a
+    // field elsewhere would lose an early key.
+    const awaitsAutofocus =
+      focused === document.body &&
+      [this, ...(openedByTrigger ? [] : this.getRoots())].some((root) => root.querySelector('[autofocus]') !== null);
+    const placed = awaitsAutofocus ? null : this.focusInitialItem(focused);
 
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (!this.open || !this.isConnected) {
+      // Closed within that frame by something that left focus alone: give it back before the menu hides.
+      if (placed && [...this.children].some((el) => el.slot !== 'trigger' && el.matches(':focus-within'))) {
+        (focused as HTMLElement).focus({ preventScroll: true });
+      }
+      return;
+    }
+    // Check again after that frame: an app that fills the menu on cs-show can put another item first or replace them all,
+    // and a popup whose anchor was just slotted is only usable now.
+    this.focusInitialItem(focused, placed);
+
+    await animation;
+    if (!this.open || !this.isConnected) {
+      return;
+    }
+    this.dispatchEvent(new CsAfterShowEvent());
+  }
+
+  /** Whether `element` is in a submenu that is closed, or closing and about to hide what it holds. */
+  private isInClosedSubmenu(element: Element) {
+    for (let item = element.closest('cs-dropdown-item > [slot="submenu"]'); item;) {
+      const parent = item.parentElement as CsDropdownItem | null;
+      if (!parent?.submenuOpen) {
+        return true;
+      }
+      item = parent.closest('cs-dropdown-item > [slot="submenu"]');
+    }
+    return false;
+  }
+
+  /** The root this dropdown is in, and every root above it. */
+  private getRoots() {
+    const roots = [this.getRootNode() as Document | ShadowRoot];
+    for (let root = roots[0]; root instanceof ShadowRoot;) {
+      root = root.host.getRootNode() as Document | ShadowRoot;
+      roots.push(root);
+    }
+    return roots;
+  }
+
+  /**
+   * Moves focus to the first item of the open menu from `focused`, the element that had it when the menu opened. Focus
+   * anywhere else was put there by the user or the app, and stays. The item an earlier call placed focus on doesn't
+   * count, nor does the body, which is where focus goes when that item is removed. Returns the item it focused, or null.
+   */
+  private focusInitialItem(focused: Element | undefined, placed: CsDropdownItem | null = null) {
     const submenu = this.getCurrentSubmenuItem();
     const items = submenu ? this.getSubmenuItems(submenu) : this.getItems();
     const content = this.defaultSlot.assignedElements({ flatten: true });
@@ -310,29 +367,25 @@ export default class CsDropdown extends CornerstoneElement {
     const focusedContent = activeEls.find(
       (element) =>
         element instanceof HTMLElement &&
+        element !== placed &&
+        !this.isInClosedSubmenu(element) &&
         element.closest('cs-dropdown') === this &&
         !element.matches(':disabled, [disabled]') &&
         content.some((root) => root.contains(element)),
     );
+    const origins = placed ? [focused, placed, document.body] : [focused];
+    const movesFocus = !focusedContent && origins.includes(activeEls.at(-1));
 
-    // Input received while the popup becomes usable takes precedence over initial focus.
-    if (focusedContent || activeEls.pop() === focused) {
-      // A focused control inside a row keeps that row active.
-      const initialItem = focusedContent ? items.find((item) => item.contains(focusedContent)) : items[0];
-      items.forEach((item) => (item.active = item === initialItem));
-      if (!focusedContent) {
-        items[0]?.focus({ preventScroll: true });
-      }
-    } else {
-      // Focus moved outside the menu, so no row stays active from the last time it was open.
-      items.forEach((item) => (item.active = false));
+    // A focused control inside a row keeps that row active. With focus outside the menu, no row stays active from the
+    // last time it was open.
+    const activeItem = movesFocus ? items[0] : items.find((item) => focusedContent && item.contains(focusedContent));
+    items.forEach((item) => (item.active = item === activeItem));
+    if (!movesFocus) {
+      return null;
     }
 
-    await animation;
-    if (!this.open || !this.isConnected) {
-      return;
-    }
-    this.dispatchEvent(new CsAfterShowEvent());
+    activeItem?.focus({ preventScroll: true });
+    return activeItem ?? null;
   }
 
   /** Hides the dropdown menu. This should only be called from within updated(). */
@@ -384,13 +437,17 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     const activeElement = [...activeElements()].find((el) => el.localName === 'cs-dropdown-item');
-    const isFocusedOnItem = activeElement?.localName === 'cs-dropdown-item';
+    // A key an app used to open the menu is still on its way here when the first item takes focus. It wasn't pressed on
+    // that item, so it must not select it.
+    const isFocusedOnItem = activeElement !== undefined && event.composedPath().includes(activeElement);
     const currentSubmenuItem = this.getCurrentSubmenuItem();
     const isInSubmenu = !!currentSubmenuItem;
 
     const items = isInSubmenu ? this.getSubmenuItems(currentSubmenuItem) : this.getItems();
     const activeItem = items.find((item) => item === activeElement) ?? items.find((item) => item.active);
-    const activeItemIndex = activeItem ? items.indexOf(activeItem) : -1;
+    // That key starts from outside the items too, so an arrow goes to the first or the last one.
+    const startsOutside = activeElement !== undefined && !isFocusedOnItem;
+    const activeItemIndex = activeItem && !startsOutside ? items.indexOf(activeItem) : -1;
 
     let itemToSelect: CsDropdownItem | undefined;
 
@@ -586,6 +643,7 @@ export default class CsDropdown extends CornerstoneElement {
   /** Toggles the dropdown menu */
   private handleTriggerClick() {
     this.open = !this.open;
+    this.openedByTrigger = this.open;
   }
 
   /** Handles submenu opening events */
@@ -792,7 +850,7 @@ export default class CsDropdown extends CornerstoneElement {
   }
 
   /**
-   * Syncs aria attributes on the slotted trigger element and the menu based on the dropdown's current state. A
+   * Syncs aria attributes on the slotted trigger element based on the dropdown's current state. A
    * `<cs-button>` takes them through its ARIA contract and a `<button>` takes them on itself. Any other trigger gets a
    * warning and no popup states, since they would land on an element that is not a button.
    */
@@ -838,8 +896,6 @@ export default class CsDropdown extends CornerstoneElement {
       trigger.setAttribute('aria-haspopup', 'menu');
       trigger.setAttribute('aria-expanded', expanded);
     }
-
-    this.menu?.setAttribute('aria-expanded', 'false');
   }
 
   /** Warns once for each trigger that is not a button, which a keyboard user may have no way to open. */
