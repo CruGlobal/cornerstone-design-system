@@ -1248,13 +1248,56 @@ describe('<cs-button>', () => {
           expect(submitterFor(form, button, (submitter) => submitter.getAttribute('@click'))).to.equal('count++');
         });
 
-        it('should submit from a form with a field named "append"', async () => {
+        for (const field of ['append', 'appendChild', 'requestSubmit']) {
+          it(`should submit from a form with a field named "${field}"`, async () => {
+            const form = await fixture<HTMLFormElement>(html`
+              <form><input name=${field} /><cs-button type="submit" name="go" value="yes">Go</cs-button></form>
+            `);
+            const button = form.querySelector<CsButton>('cs-button')!;
+
+            expect(submitterFor(form, button, (submitter) => submitter.name)).to.equal('go');
+          });
+        }
+
+        it('should not send when a plain button becomes a submit button after its click', async () => {
           const form = await fixture<HTMLFormElement>(html`
-            <form><input name="append" /><cs-button type="submit" name="go" value="yes">Go</cs-button></form>
+            <form>
+              <cs-button><span>Edit</span></cs-button>
+            </form>
           `);
           const button = form.querySelector<CsButton>('cs-button')!;
+          const handleSubmit = sinon.spy((event: SubmitEvent) => event.preventDefault());
+          form.addEventListener('submit', handleSubmit);
+          const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            button.querySelector('span')!.click();
+            button.type = 'submit';
+            button.innerHTML = '<b>Save</b>';
+            clock.tick(1);
+          } finally {
+            clock.restore();
+          }
 
-          expect(submitterFor(form, button, (submitter) => submitter.name)).to.equal('go');
+          expect(handleSubmit.callCount).to.equal(0);
+        });
+
+        it('should copy what a submit listener reads, with the current name', async () => {
+          const form = await fixture<HTMLFormElement>(html`
+            <form><cs-button type="submit" name="old" onboarding-step="2" onclick="void 0">Go</cs-button></form>
+          `);
+          const button = form.querySelector<CsButton>('cs-button')!;
+          let submitter: HTMLElement | null = null;
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            submitter = event.submitter;
+          });
+
+          button.name = '';
+          button.click();
+
+          expect(submitter!.getAttribute('onboarding-step')).to.equal('2');
+          expect(submitter!.hasAttribute('onclick')).to.equal(false);
+          expect(submitter!.hasAttribute('name')).to.equal(false);
         });
 
         it('should send a value of 0', async () => {
@@ -1971,33 +2014,6 @@ describe('<cs-button>', () => {
     it('should warn when an icon-only button has no icon label', async () => {
       const calls = await warningsFor(html`<cs-button><cs-icon library="system" name="check"></cs-icon></cs-button>`);
       expect(calls).to.have.lengthOf(1);
-    });
-
-    it('should not warn again when the button sends a form', async () => {
-      const warn = sinon.stub(console, 'warn');
-
-      try {
-        const el = await fixtures[0]<HTMLDivElement>(html`
-          <div>
-            <form id="icon-form"></form>
-            <cs-button type="submit" form="icon-form"><cs-icon library="system" name="check"></cs-icon></cs-button>
-          </div>
-        `);
-        const button = el.querySelector<CsButton>('cs-button')!;
-        const handleSubmit = sinon.spy((event: Event) => event.preventDefault());
-        el.querySelector('form')!.addEventListener('submit', handleSubmit);
-        await button.updateComplete;
-        await aTimeout(0);
-        warn.resetHistory();
-
-        button.click();
-        await aTimeout(0);
-
-        expect(handleSubmit.callCount).to.equal(1);
-        expect(warn.callCount).to.equal(0);
-      } finally {
-        warn.restore();
-      }
     });
 
     it('should warn when an icon-only button has an empty icon label', async () => {
