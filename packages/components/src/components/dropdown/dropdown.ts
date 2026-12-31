@@ -334,12 +334,12 @@ export default class CsDropdown extends CornerstoneElement {
 
   /** Whether `element` is in a submenu that is closed, or closing and about to hide what it holds. */
   private isInClosedSubmenu(element: Element) {
-    for (let item = element.closest('[slot="submenu"]'); item;) {
+    for (let item = element.closest('cs-dropdown-item > [slot="submenu"]'); item;) {
       const parent = item.parentElement as CsDropdownItem | null;
       if (!parent?.submenuOpen) {
         return true;
       }
-      item = parent.closest('[slot="submenu"]');
+      item = parent.closest('cs-dropdown-item > [slot="submenu"]');
     }
     return false;
   }

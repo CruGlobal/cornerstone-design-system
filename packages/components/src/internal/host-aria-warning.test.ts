@@ -157,39 +157,39 @@ describe('warning about ARIA on a wrapper host', () => {
         expect(calls[0].args[0]).to.match(/ Found on: <cs-button class="save"> in <form id="profile">$/);
       });
 
-      it('names what each component really has', async () => {
-        const replacement = async (tag: string, attribute: string) => {
-          warn.resetHistory();
+      // One test each: a server render per row adds up, and a busy runner ran out of time with all of them in one.
+      for (const [tag, attribute, replacement] of [
+        ['cs-button', 'aria-label', 'Name it with its content'],
+        ['cs-checkbox', 'aria-label', 'Name it with its content'],
+        ['cs-input', 'aria-labelledby', 'cs-visually-hidden-label'],
+        ['cs-dialog', 'aria-label', 'Use the label attribute.'],
+        ['cs-copy-button', 'aria-label', 'copy-label'],
+        ['cs-animated-image', 'aria-label', 'Use the alt attribute.'],
+        ['cs-details', 'aria-label', 'Use the summary attribute or slot.'],
+        ['cs-dropdown', 'aria-label', 'no way to set that name yet'],
+        ['cs-popover', 'aria-label', 'no way to set that name yet'],
+        ['cs-scroller', 'aria-label', 'no way to set that name yet'],
+        ['cs-spinner', 'aria-label', 'no way to set that name yet'],
+        ['cs-tab-group', 'aria-label', 'no way to set that name yet'],
+        ['cs-button', 'aria-describedby', 'Use a <cs-tooltip>.'],
+        ['cs-input', 'aria-description', 'hint attribute or slot or a <cs-tooltip>'],
+        ['cs-checkbox', 'aria-describedby', 'Use the hint attribute or slot.'],
+        ['cs-dialog', 'aria-describedby', 'not supported yet'],
+        ['cs-button', 'aria-current', 'not supported yet, so open an issue'],
+        ['cs-button', 'aria-pressed', 'Use the pressed attribute.'],
+        ['cs-input', 'aria-pressed', 'not supported yet, so open an issue'],
+        ['cs-button', 'aria-expanded', '<cs-dropdown>'],
+        ['cs-button', 'aria-controls', 'not supported yet, so open an issue'],
+        ['cs-button', 'aria-disabled', 'Use the disabled attribute.'],
+        ['cs-button', 'role', 'Remove it if you meant it for the control'],
+      ]) {
+        it(`names what ${tag} really has in place of ${attribute}`, async () => {
           const name = unsafeStatic(tag);
           await fixture(html`<${name} ${markup([attribute])}>${children(tag)}</${name}>`);
           await aTimeout(0);
-          return warnedAbout(attribute)[0];
-        };
-
-        expect(await replacement('cs-button', 'aria-label')).to.contain('Name it with its content');
-        expect(await replacement('cs-checkbox', 'aria-label')).to.contain('Name it with its content');
-        expect(await replacement('cs-input', 'aria-labelledby')).to.contain('cs-visually-hidden-label');
-        expect(await replacement('cs-dialog', 'aria-label')).to.contain('Use the label attribute.');
-        expect(await replacement('cs-copy-button', 'aria-label')).to.contain('copy-label');
-        expect(await replacement('cs-animated-image', 'aria-label')).to.contain('Use the alt attribute.');
-        expect(await replacement('cs-details', 'aria-label')).to.contain('Use the summary attribute or slot.');
-        for (const tag of ['cs-dropdown', 'cs-popover', 'cs-scroller', 'cs-spinner', 'cs-tab-group']) {
-          expect(await replacement(tag, 'aria-label'), tag).to.contain('no way to set that name yet');
-        }
-        expect(await replacement('cs-button', 'aria-describedby')).to.contain('Use a <cs-tooltip>.');
-        expect(await replacement('cs-input', 'aria-description')).to.contain(
-          'hint attribute or slot or a <cs-tooltip>',
-        );
-        expect(await replacement('cs-checkbox', 'aria-describedby')).to.contain('Use the hint attribute or slot.');
-        expect(await replacement('cs-dialog', 'aria-describedby')).to.contain('not supported yet');
-        expect(await replacement('cs-button', 'aria-current')).to.contain('not supported yet, so open an issue');
-        expect(await replacement('cs-button', 'aria-pressed')).to.contain('Use the pressed attribute.');
-        expect(await replacement('cs-input', 'aria-pressed')).to.contain('not supported yet, so open an issue');
-        expect(await replacement('cs-button', 'aria-expanded')).to.contain('<cs-dropdown>');
-        expect(await replacement('cs-button', 'aria-controls')).to.contain('not supported yet, so open an issue');
-        expect(await replacement('cs-button', 'aria-disabled')).to.contain('Use the disabled attribute.');
-        expect(await replacement('cs-button', 'role')).to.contain('Remove it if you meant it for the control');
-      });
+          expect(warnedAbout(attribute)[0]).to.contain(replacement);
+        });
+      }
 
       it('stays silent about what Cornerstone components write themselves', async () => {
         await fixture(html`

@@ -1281,6 +1281,7 @@ describe('<cs-dropdown>', () => {
       expect(document.activeElement === input).to.be.true;
     });
 
+    // SSR: a dropdown item with a submenu does not hydrate yet (UIUX-241).
     it('should move focus out of a submenu that is closing when reopened during the hide animation', async () => {
       const dropdown = await clientFixture<CsDropdown>(html`
         <cs-dropdown>
