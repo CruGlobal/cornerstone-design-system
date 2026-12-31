@@ -67,7 +67,7 @@
   "src/components/tag/tag.test.ts": 2.2,
   "src/components/textarea/textarea.test.ts": 12,
   "src/components/time-input/internal/time-segments.test.ts": 0.4,
-  "src/components/time-input/time-input.test.ts": 24.6,
+  "src/components/time-input/time-input.test.ts": 29.1,
   "src/components/toast-item/toast-item.test.ts": 8.2,
   "src/components/toast/toast.test.ts": 5.6,
   "src/components/tooltip/tooltip.test.ts": 8.2,

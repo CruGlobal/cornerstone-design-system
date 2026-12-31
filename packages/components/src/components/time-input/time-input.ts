@@ -390,11 +390,21 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
   }
 
   @watch('disabled', { waitUntilFirstUpdate: true })
-  handleDisabledChange() {
-    if (this.disabled && this.open) {
+  async handleDisabledChange() {
+    if (!this.open) {
+      return;
+    }
+    if (!this.disabled) {
+      if (this.isConnected && this.popup.active) {
+        this.addOpenListeners();
+      }
+      return;
+    }
+    // Closing inside the running update would skip `handleOpenChange()`, which has already looked at `open`, and leave
+    // the listeners behind.
+    await this.updateComplete;
+    if (this.disabled) {
       this.open = false;
-    } else if (this.open) {
-      this.addOpenListeners();
     }
   }
 
@@ -411,6 +421,8 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       const showEvent = new CsShowEvent();
       this.dispatchEvent(showEvent);
       if (showEvent.defaultPrevented) {
+        // A move in the same task may have added them already.
+        this.removeOpenListeners();
         this.open = false;
         return;
       }
@@ -939,7 +951,9 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
 
     // `handleDocumentKeyDown` closes the popup, which also keeps Escape from closing a dialog around this.
     if (event.key === 'Escape') {
-      event.preventDefault();
+      if (this.open) {
+        event.preventDefault();
+      }
       return;
     }
 
@@ -971,13 +985,14 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     }
 
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) {
-      // Left to the browser when readonly, so the keys scroll the column.
-      if (this.readonly) {
+      // Left to the browser when readonly, so the keys scroll the column. One with nothing to scroll would pass the
+      // scroll on to the page.
+      if (this.readonly && column.scrollHeight > column.clientHeight) {
         return;
       }
       event.preventDefault();
       const items = this.columnItemsFor(field);
-      if (items.length === 0) {
+      if (this.readonly || items.length === 0) {
         return;
       }
       const { value } = items[this.nextItemIndex(items, this.segments[field], event.key)];

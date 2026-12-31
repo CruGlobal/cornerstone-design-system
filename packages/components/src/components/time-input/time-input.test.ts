@@ -1224,6 +1224,7 @@ describe('<cs-time-input>', () => {
         await sendKeys({ press: 'PageUp' });
         expect(columns.every((listbox) => listbox.getAttribute('aria-readonly') === 'true')).to.be.true;
         expect(el.shadowRoot!.querySelector<HTMLButtonElement>('.now-button')!.disabled).to.be.true;
+        await expect(el).to.be.accessible();
         columns[0].querySelector<HTMLElement>('[data-value="12"]')!.click();
         el.shadowRoot!.querySelector<HTMLElement>('.now-button')!.click();
         await el.updateComplete;
@@ -1329,26 +1330,93 @@ describe('<cs-time-input>', () => {
         }
       });
 
-      it('lets a dialog around it close with Escape after it was moved and opened in the same task', async () => {
-        const dialog = await fixture<CsDialog>(html`
-          <cs-dialog label="Shift" open>
-            <cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>
-          </cs-dialog>
-        `);
-        const el = dialog.querySelector<CsTimeInput>('cs-time-input')!;
-        await settleAnimations(dialog);
-        const shown = oneEvent(el, 'cs-after-show');
-        el.open = true;
-        dialog.append(el);
-        await shown;
-        const hidden = oneEvent(el, 'cs-after-hide');
-        el.open = false;
-        await hidden;
+      // Each of these ends with the popup closed, so the next Escape belongs to the dialog.
+      for (const { title, attributes, act } of [
+        {
+          title: 'moved and opened in the same task, then closed',
+          attributes: '',
+          act: async (el: CsTimeInput, dialog: CsDialog) => {
+            const shown = oneEvent(el, 'cs-after-show');
+            el.open = true;
+            dialog.append(el);
+            await shown;
+            const hidden = oneEvent(el, 'cs-after-hide');
+            el.open = false;
+            await hidden;
+          },
+        },
+        {
+          title: 'moved and opened in the same task, but the open was cancelled',
+          attributes: '',
+          act: async (el: CsTimeInput, dialog: CsDialog) => {
+            el.addEventListener('cs-show', (event) => event.preventDefault(), { once: true });
+            el.open = true;
+            dialog.append(el);
+            await el.updateComplete;
+          },
+        },
+        {
+          title: 'disabled while open',
+          attributes: 'open',
+          act: async (el: CsTimeInput) => {
+            const hidden = oneEvent(el, 'cs-after-hide');
+            el.disabled = true;
+            await hidden;
+          },
+        },
+        {
+          title: 'enabled and disabled again while open',
+          attributes: 'open disabled',
+          act: async (el: CsTimeInput) => {
+            el.disabled = false;
+            await el.updateComplete;
+            const hidden = oneEvent(el, 'cs-after-hide');
+            el.disabled = true;
+            await hidden;
+          },
+        },
+        {
+          title: 'removed, then enabled while open',
+          attributes: 'open disabled',
+          act: async (el: CsTimeInput) => {
+            el.remove();
+            el.disabled = false;
+            await el.updateComplete;
+          },
+        },
+        {
+          title: 'removed before its first render while open',
+          attributes: '',
+          act: async (_el: CsTimeInput, dialog: CsDialog) => {
+            const late = document.createElement('cs-time-input');
+            late.open = true;
+            dialog.append(late);
+            late.remove();
+            await late.updateComplete;
+          },
+        },
+      ]) {
+        it(`leaves Escape to a dialog around it when ${title}`, async () => {
+          const dialog = await fixture<CsDialog>(html`
+            <cs-dialog label="Shift" open>
+              <cs-time-input
+                lang="en-GB"
+                label="Start"
+                value="10:30"
+                ?open=${attributes.includes('open')}
+                ?disabled=${attributes.includes('disabled')}
+              ></cs-time-input>
+              <button>Save</button>
+            </cs-dialog>
+          `);
+          await settleAnimations(dialog);
+          await act(dialog.querySelector<CsTimeInput>('cs-time-input')!, dialog);
 
-        getSegment(el, 'hour').focus();
-        await sendKeys({ press: 'Escape' });
-        await waitUntil(() => !dialog.open, 'Escape should close the dialog');
-      });
+          dialog.querySelector('button')!.focus();
+          await sendKeys({ press: 'Escape' });
+          await waitUntil(() => !dialog.open, 'Escape should close the dialog');
+        });
+      }
 
       it('closes with Escape when it was rendered open and disabled, then enabled', async () => {
         const el = await fixture<CsTimeInput>(
