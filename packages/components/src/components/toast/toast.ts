@@ -245,7 +245,7 @@ export default class CsToast extends CornerstoneElement {
       return;
     }
 
-    const duration = parseDuration(getCustomProperty(this, '--cs-transition-normal'));
+    const duration = parseDuration(getCustomProperty(this, '--cs-transition-normal') || '200ms');
     const animations: Promise<unknown>[] = [];
 
     for (const item of this.getToastItems()) {

@@ -326,8 +326,22 @@ describe('<cs-toast>', () => {
           const first = await el.create('First message', { duration: 0 });
           await settleAnimations(el);
 
+          // Not the theme's own value, so a duration written into the component can't pass.
+          el.style.setProperty('--cs-transition-normal', '400ms');
           await el.create('Second message', { duration: 0 });
           await expectAnimationDuration(first, '--cs-transition-normal');
+          await settleAnimations(el);
+        });
+
+        it('should still slide the existing toast items into place when no theme sets the motion token', async () => {
+          const el = await fixture<CsToast>(html`<cs-toast></cs-toast>`);
+          const first = await el.create('First message', { duration: 0 });
+          await settleAnimations(el);
+
+          el.style.setProperty('--cs-transition-normal', 'initial');
+          await el.create('Second message', { duration: 0 });
+          await waitUntil(() => first.getAnimations().length > 0);
+          expect(first.getAnimations().map((animation) => animation.effect?.getTiming().duration)).to.deep.equal([200]);
           await settleAnimations(el);
         });
       });
