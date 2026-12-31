@@ -129,6 +129,31 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
     }
   }
 
+  for (const fixture of fixtures) {
+    it(`should start from the first enabled item with the ArrowDown an app opened the menu with, with "${fixture.type}" rendering`, async () => {
+      const dropdown = await fixture<CsDropdown>(html`
+        <cs-dropdown>
+          <cs-button slot="trigger" id="trigger">Fruit</cs-button>
+          <cs-dropdown-item id="apple" disabled>Apple</cs-dropdown-item>
+          <cs-dropdown-item id="banana">Banana</cs-dropdown-item>
+          <cs-dropdown-item id="cherry">Cherry</cs-dropdown-item>
+        </cs-dropdown>
+      `);
+      const trigger = dropdown.querySelector<HTMLElement>('#trigger')!;
+      trigger.addEventListener('keydown', () => {
+        dropdown.open = true;
+      });
+      await waitUntil(() => dropdown.querySelector('#cherry')!.hasAttribute('aria-posinset'));
+
+      trigger.focus();
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      await sendKeys({ press: 'ArrowDown' });
+      await shown;
+
+      expect(focusedId()).to.equal('banana');
+    });
+  }
+
   // SSR: a dropdown item with a submenu does not hydrate yet (UIUX-241).
   describe('submenu (client-only)', () => {
     async function startOpeningSubmenu() {

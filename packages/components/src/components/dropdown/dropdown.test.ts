@@ -1281,31 +1281,32 @@ describe('<cs-dropdown>', () => {
       expect(document.activeElement === input).to.be.true;
     });
 
-    for (const readyState of ['loading', 'complete']) {
-      it(`should ${readyState === 'loading' ? 'wait for' : 'ignore'} autofocus elsewhere on a page that is ${readyState}`, async () => {
-        const host = await clientFixture<HTMLDivElement>(html`
-          <div>
-            <cs-dropdown>
-              <button slot="trigger">Menu</button>
-              <cs-dropdown-item>One</cs-dropdown-item>
-            </cs-dropdown>
-            <input autofocus aria-label="Search" />
-          </div>
-        `);
-        const dropdown = host.querySelector('cs-dropdown')!;
-        (document.activeElement as HTMLElement).blur();
-        const state = sinon.stub(document, 'readyState').value(readyState);
+    // The browser applies `autofocus` on the next frame, so the frame is held back to see who has focus before it.
+    for (const opener of ['the app', 'its trigger']) {
+      it(`should ${opener === 'the app' ? 'leave the next frame to' : 'not wait for'} autofocus beside it when opened by ${opener}`, async () => {
+        const host = await clientFixture<HTMLDivElement>(html`<div></div>`);
+        const root = host.attachShadow({ mode: 'open' });
+        root.innerHTML = `
+          <cs-dropdown><button slot="trigger">Menu</button><cs-dropdown-item>One</cs-dropdown-item></cs-dropdown>
+          <input autofocus aria-label="Search" />
+        `;
+        const dropdown = root.querySelector('cs-dropdown')!;
+        const item = root.querySelector('cs-dropdown-item')!;
+        await waitUntil(() => item.active);
+        (root.activeElement as HTMLElement | null)?.blur();
         const clock = useFakeFrameClock();
         try {
-          dropdown.open = true;
+          if (opener === 'the app') {
+            dropdown.open = true;
+          } else {
+            dropdown.querySelector('button')!.click();
+          }
           await dropdown.updateComplete;
           await dropdown.shadowRoot!.querySelector('cs-popup')!.updateComplete;
           await aTimeout(0);
-          const focusedItem = document.activeElement === dropdown.querySelector('cs-dropdown-item');
-          expect(focusedItem).to.equal(readyState === 'complete');
+          expect(root.activeElement === item).to.equal(opener === 'its trigger');
         } finally {
           clock.restore();
-          state.restore();
         }
       });
     }

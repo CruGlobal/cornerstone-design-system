@@ -71,6 +71,7 @@ export default class CsDropdown extends CornerstoneElement {
   // The trigger that took the popup states through its ARIA contract. The contract keeps them, so they are cleared
   // when it leaves the slot or the dropdown leaves the page.
   private contractTrigger: AriaContract | null = null;
+  private openedByTrigger = false;
   private readonly warnedTriggers = new WeakSet<Element>();
 
   @query('slot:not([name])') defaultSlot: HTMLSlotElement;
@@ -268,6 +269,8 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     const focused = getDeepestActiveElement();
+    const { openedByTrigger } = this;
+    this.openedByTrigger = false;
     const showEvent = new CsShowEvent();
     this.dispatchEvent(showEvent);
     if (showEvent.defaultPrevented) {
@@ -302,11 +305,12 @@ export default class CsDropdown extends CornerstoneElement {
     if (!this.open || !this.isConnected) {
       return;
     }
-    // With nothing focused, the browser applies `autofocus` on the next frame, unless something takes focus first. In the
-    // rest of the page it does that only while the page loads.
+    // With nothing focused, the browser applies `autofocus` on the next frame, unless something takes focus first. After
+    // a click on the trigger, only `autofocus` in the menu counts: in Safari a click focuses no button, and waiting for a
+    // field elsewhere would lose an early key.
     const awaitsAutofocus =
       focused === document.body &&
-      (document.readyState === 'complete' ? this : document).querySelector('[autofocus]') !== null;
+      [this, ...(openedByTrigger ? [] : this.getRoots())].some((root) => root.querySelector('[autofocus]') !== null);
     const placed = awaitsAutofocus ? null : this.focusInitialItem(focused);
 
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -326,6 +330,16 @@ export default class CsDropdown extends CornerstoneElement {
       return;
     }
     this.dispatchEvent(new CsAfterShowEvent());
+  }
+
+  /** The root this dropdown is in, and every root above it. */
+  private getRoots() {
+    const roots = [this.getRootNode() as Document | ShadowRoot];
+    for (let root = roots[0]; root instanceof ShadowRoot;) {
+      root = root.host.getRootNode() as Document | ShadowRoot;
+      roots.push(root);
+    }
+    return roots;
   }
 
   /**
@@ -418,7 +432,9 @@ export default class CsDropdown extends CornerstoneElement {
 
     const items = isInSubmenu ? this.getSubmenuItems(currentSubmenuItem) : this.getItems();
     const activeItem = items.find((item) => item === activeElement) ?? items.find((item) => item.active);
-    const activeItemIndex = activeItem ? items.indexOf(activeItem) : -1;
+    // That key starts from outside the items too, so an arrow goes to the first or the last one.
+    const startsOutside = activeElement !== undefined && !isFocusedOnItem;
+    const activeItemIndex = activeItem && !startsOutside ? items.indexOf(activeItem) : -1;
 
     let itemToSelect: CsDropdownItem | undefined;
 
@@ -614,6 +630,7 @@ export default class CsDropdown extends CornerstoneElement {
   /** Toggles the dropdown menu */
   private handleTriggerClick() {
     this.open = !this.open;
+    this.openedByTrigger = this.open;
   }
 
   /** Handles submenu opening events */
