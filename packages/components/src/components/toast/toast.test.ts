@@ -340,7 +340,6 @@ describe('<cs-toast>', () => {
 
           el.style.setProperty('--cs-transition-normal', 'initial');
           await el.create('Second message', { duration: 0 });
-          await waitUntil(() => first.getAnimations().length > 0);
           expect(first.getAnimations().map((animation) => animation.effect?.getTiming().duration)).to.deep.equal([200]);
           await settleAnimations(el);
         });

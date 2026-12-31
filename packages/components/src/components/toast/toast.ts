@@ -245,6 +245,7 @@ export default class CsToast extends CornerstoneElement {
       return;
     }
 
+    // Every theme sets the token. Without one, 200ms keeps the slide going, as in cs-accordion-item.
     const duration = parseDuration(getCustomProperty(this, '--cs-transition-normal') || '200ms');
     const animations: Promise<unknown>[] = [];
 
