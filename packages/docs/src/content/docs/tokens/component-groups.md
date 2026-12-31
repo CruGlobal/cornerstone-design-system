@@ -120,7 +120,7 @@ Not every form control uses all of these custom properties. For example, [radio]
 </cs-scroller>
 
 ```html {.example}
-<form class="cs-stack">
+<div class="cs-stack">
   <cs-input label="Input" placeholder="Placeholder"></cs-input>
   <cs-select label="Select" value="option-1">
     <cs-option value="option-1">Option 1</cs-option>
@@ -137,7 +137,7 @@ Not every form control uses all of these custom properties. For example, [radio]
   <cs-switch>Switch</cs-switch>
   <cs-slider label="Range"></cs-slider>
   <cs-button>Button</cs-button>
-</form>
+</div>
 ```
 
 ## Buttons

@@ -4,6 +4,7 @@ import { html } from 'lit';
 import sinon from 'sinon';
 import { axNodeInTree } from '../../internal/test/ax-node.js';
 import { expectEvent } from '../../internal/test/expect-event.js';
+import { useFakeFrameClock } from '../../internal/test/fake-frame-clock.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { clickOnElement, isWebkit } from '../../internal/test/pointer-utilities.js';
@@ -1087,6 +1088,47 @@ describe('<cs-select>', () => {
 
           expect(listbox.hidden).to.be.true;
         });
+      });
+
+      describe('keys pressed before the first frame', () => {
+        for (const key of ['Enter', 'Escape']) {
+          it(`should keep focus on the select when ${key} closes it before the listbox's first frame`, async () => {
+            const el = await fixture<CsSelect>(html`
+              <cs-select>
+                <cs-option value="option-1">Option 1</cs-option>
+                <cs-option value="option-2">Option 2</cs-option>
+              </cs-select>
+            `);
+            const displayInput = el.shadowRoot!.querySelector<HTMLInputElement>('.display-input')!;
+            const listbox = el.shadowRoot!.querySelector<HTMLElement>('.listbox')!;
+            const press = (name: string) =>
+              displayInput.dispatchEvent(
+                new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, composed: true }),
+              );
+            const clock = useFakeFrameClock();
+
+            try {
+              el.focus();
+              press('ArrowDown');
+              await el.updateComplete;
+              expect(el.open, 'open after ArrowDown').to.be.true;
+
+              press(key);
+              await el.updateComplete;
+              // The frame the opening asked for arrives only now, after the key has closed the listbox
+              clock.runToFrame();
+              // `waitUntil` gives up before the test times out, so the clock is always restored
+              await waitUntil(() => listbox.hidden, 'the listbox never hid');
+
+              expect(el.open).to.be.false;
+              expect(el.value).to.equal(key === 'Enter' ? 'option-1' : null);
+              expect(document.activeElement).to.equal(el);
+              expect(el.shadowRoot!.activeElement).to.equal(displayInput);
+            } finally {
+              clock.restore();
+            }
+          });
+        }
       });
 
       describe('keyboard navigation', () => {

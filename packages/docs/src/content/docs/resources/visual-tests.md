@@ -1008,7 +1008,7 @@ Harmony tests show how related components look together. These can help validate
 <h3>Form Controls</h3>
 
 ```html {.example}
-<form class="cs-stack">
+<div class="cs-stack">
   <cs-input label="Input" placeholder="Placeholder"></cs-input>
   <cs-select label="Select" value="option-1">
     <cs-option value="option-1">Option 1</cs-option>
@@ -1025,7 +1025,7 @@ Harmony tests show how related components look together. These can help validate
   <cs-switch>Switch</cs-switch>
   <cs-slider label="Range"></cs-slider>
   <cs-button>Button</cs-button>
-</form>
+</div>
 ```
 
 <h3>Progress</h3>

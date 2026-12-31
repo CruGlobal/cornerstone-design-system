@@ -938,7 +938,10 @@ export default class CsSelect extends CornerstoneFormAssociatedElement {
 
       // Select the appropriate option based on value after the listbox opens
       requestAnimationFrame(() => {
-        this.setCurrentOption(this.currentOption);
+        // A key can close the listbox before this frame, and focusing a hidden option would drop focus from the select
+        if (this.isOpenAndEnabled) {
+          this.setCurrentOption(this.currentOption);
+        }
       });
 
       await animateWithClass(this.popup.popup, 'show');

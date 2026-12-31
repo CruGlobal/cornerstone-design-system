@@ -171,7 +171,10 @@ export default class CsOtpInput extends CornerstoneFormAssociatedElement {
   /** Makes the field readonly — the value displays but cannot be edited by the user. */
   @property({ type: Boolean, reflect: true }) readonly = false;
 
-  /** When true, the form is submitted automatically once all segments are filled. */
+  /**
+   * When true, the form is submitted automatically once all segments are filled. It clicks the form's first submit
+   * button, and does nothing while that button is disabled.
+   */
   @property({ type: Boolean, reflect: true }) autosubmit = false;
 
   /** Automatically focuses the field when the page loads. */
