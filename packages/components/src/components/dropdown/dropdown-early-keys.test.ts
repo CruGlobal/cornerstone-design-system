@@ -1,4 +1,4 @@
-import { expect, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { resetMouse, sendKeys } from '@web/test-runner-commands';
 import { html } from 'lit';
 import { settleAnimations } from '../../internal/test/finish-animations.js';
@@ -92,6 +92,38 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
         }
       }
     });
+  }
+
+  for (const fixture of fixtures) {
+    for (const press of ['Enter', 'Space', 'ArrowRight']) {
+      it(`should not act on an item with the ${press} an app opened the menu with, with "${fixture.type}" rendering`, async () => {
+        const dropdown = await fixture<CsDropdown>(html`
+          <cs-dropdown>
+            <cs-button slot="trigger" id="trigger">Fruit</cs-button>
+            <cs-dropdown-item id="apple">Apple</cs-dropdown-item>
+            <cs-dropdown-item id="banana">Banana</cs-dropdown-item>
+          </cs-dropdown>
+        `);
+        const trigger = dropdown.querySelector<HTMLElement>('#trigger')!;
+        const selections: string[] = [];
+        dropdown.addEventListener('cs-select', (event) => selections.push(event.detail.item.id));
+        trigger.addEventListener('keydown', (event) => {
+          event.preventDefault();
+          dropdown.open = true;
+        });
+        await waitUntil(() => dropdown.querySelector<CsDropdownItem>('#apple')!.active);
+
+        trigger.focus();
+        const shown = oneEvent(dropdown, 'cs-after-show');
+        await sendKeys({ down: press });
+        await shown;
+
+        expect(selections).to.deep.equal([]);
+        expect(dropdown.open).to.be.true;
+        expect(focusedId()).to.equal('apple');
+        await sendKeys({ up: press });
+      });
+    }
   }
 
   // SSR: a dropdown item with a submenu does not hydrate yet (UIUX-241).

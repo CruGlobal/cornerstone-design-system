@@ -402,7 +402,9 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     const activeElement = [...activeElements()].find((el) => el.localName === 'cs-dropdown-item');
-    const isFocusedOnItem = activeElement?.localName === 'cs-dropdown-item';
+    // A key an app used to open the menu is still on its way here when the first item takes focus. It wasn't pressed on
+    // that item, so it must not select it.
+    const isFocusedOnItem = activeElement !== undefined && event.composedPath().includes(activeElement);
     const currentSubmenuItem = this.getCurrentSubmenuItem();
     const isInSubmenu = !!currentSubmenuItem;
 
@@ -810,7 +812,7 @@ export default class CsDropdown extends CornerstoneElement {
   }
 
   /**
-   * Syncs aria attributes on the slotted trigger element and the menu based on the dropdown's current state. A
+   * Syncs aria attributes on the slotted trigger element based on the dropdown's current state. A
    * `<cs-button>` takes them through its ARIA contract and a `<button>` takes them on itself. Any other trigger gets a
    * warning and no popup states, since they would land on an element that is not a button.
    */
