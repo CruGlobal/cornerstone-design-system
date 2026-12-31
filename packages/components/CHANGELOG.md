@@ -1,5 +1,43 @@
 # @cruglobal/cornerstone-components
 
+## 0.16.0
+
+### Breaking
+
+- [#471](https://github.com/CruGlobal/cornerstone-design-system/pull/471) [`bbfb51b`](https://github.com/CruGlobal/cornerstone-design-system/commit/bbfb51b18e27ace767e4ecf5f9e29704b384ab05) Thanks [@rguinee](https://github.com/rguinee)! - A submit or reset `cs-button` now acts after its `click` listeners. Disabling or removing it there stops the send, so set `loading` in the form's `submit` listener. To block a send, call `preventDefault()`, not `stopPropagation()`. If the click also closes a dialog, clear the form in `cs-after-hide`, not `cs-hide`.
+
+- [#480](https://github.com/CruGlobal/cornerstone-design-system/pull/480) [`0f5445d`](https://github.com/CruGlobal/cornerstone-design-system/commit/0f5445d8b0eccc73f0d4906ee2ceab51d67c121d) Thanks [@rguinee](https://github.com/rguinee)! - Enter in a Cornerstone text field or slider, and `autosubmit` on `cs-otp-input`, now do nothing when the form's first submit button is disabled. With no submit button, a form's only text field now sends it even beside other controls, such as a `cs-select`, and a slider never does. To stop a send, cancel the Enter `keydown`, or `cs-complete` for `autosubmit`.
+
+- [#479](https://github.com/CruGlobal/cornerstone-design-system/pull/479) [`e6ceb26`](https://github.com/CruGlobal/cornerstone-design-system/commit/e6ceb26f89d51b25fb903a0b7b5eac595bcd0be6) Thanks [@rguinee](https://github.com/rguinee)! - Scripts that listen for clicks on native submit or reset buttons no longer hear one from the hidden button behind a `cs-button`, unless the page uses htmx 1 or 2. Listen for the `cs-button` click, or the form's `submit` or `reset`, instead.
+
+- [#479](https://github.com/CruGlobal/cornerstone-design-system/pull/479) [`e6ceb26`](https://github.com/CruGlobal/cornerstone-design-system/commit/e6ceb26f89d51b25fb903a0b7b5eac595bcd0be6) Thanks [@rguinee](https://github.com/rguinee)! - A `cs-button` whose `type` becomes `submit` or `reset` during a click now acts on that same click. For Edit and Save, use two buttons, and in React give each its own `key`.
+
+### Added
+
+- [#471](https://github.com/CruGlobal/cornerstone-design-system/pull/471) [`bbfb51b`](https://github.com/CruGlobal/cornerstone-design-system/commit/bbfb51b18e27ace767e4ecf5f9e29704b384ab05) Thanks [@rguinee](https://github.com/rguinee)! - `formMethod` on `cs-button` accepts `dialog`, which closes the native `<dialog>` around the form and sends nothing.
+
+### Fixed
+
+- [#474](https://github.com/CruGlobal/cornerstone-design-system/pull/474) [`a063bc1`](https://github.com/CruGlobal/cornerstone-design-system/commit/a063bc1759479966342d5ba6d5182b1b2e4f1e38) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-dropdown>` handles keys pressed while its menu or a submenu is still opening, instead of losing them, closing the menu or dropping focus. The open menu no longer carries `aria-expanded="false"`.
+
+- [#481](https://github.com/CruGlobal/cornerstone-design-system/pull/481) [`2c6a608`](https://github.com/CruGlobal/cornerstone-design-system/commit/2c6a608c2653dda421fac4ac18621aae01e74032) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-dropdown>` fires `cs-hide` once on Tab, stays quiet once removed, keeps working when moved while open, and hydrates server-rendered submenus. A cancelled `cs-hide` leaves submenus open and no longer fires `cs-show`.
+
+- [#478](https://github.com/CruGlobal/cornerstone-design-system/pull/478) [`75e2039`](https://github.com/CruGlobal/cornerstone-design-system/commit/75e20390c5e2d3973e0cf6c4e53450aa33038a40) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-select>` keeps focus when Enter or Escape closes it right after it opens.
+
+- [#475](https://github.com/CruGlobal/cornerstone-design-system/pull/475) [`86ba2f0`](https://github.com/CruGlobal/cornerstone-design-system/commit/86ba2f0520fdeaaaa51df8a93a9d534cdad7a140) Thanks [@rguinee](https://github.com/rguinee)! - A key pressed while `<cs-time-input>`'s popup is still opening goes to the time list, instead of stepping the hour the wrong way. In the list, Escape leaves a dialog around the input open, `readonly` blocks changes, arrow keys follow right-to-left pages, and screen readers find the current time after a server render.
+
+- [#472](https://github.com/CruGlobal/cornerstone-design-system/pull/472) [`3900807`](https://github.com/CruGlobal/cornerstone-design-system/commit/3900807c17d30f03fcd9c16804551b5e4edd6706) Thanks [@rguinee](https://github.com/rguinee)! - `<cs-toast>` slides older toasts out of the way over `--cs-transition-normal` (150ms by default) instead of a fixed 200ms.
+
+- [#471](https://github.com/CruGlobal/cornerstone-design-system/pull/471) [`bbfb51b`](https://github.com/CruGlobal/cornerstone-design-system/commit/bbfb51b18e27ace767e4ecf5f9e29704b384ab05) Thanks [@rguinee](https://github.com/rguinee)! - A `cs-button` first rendered with `loading` now matches `:state(loading)`, and one that turns into a link during a Turbo send is no longer busy.
+
+- [#471](https://github.com/CruGlobal/cornerstone-design-system/pull/471) [`bbfb51b`](https://github.com/CruGlobal/cornerstone-design-system/commit/bbfb51b18e27ace767e4ecf5f9e29704b384ab05) Thanks [@rguinee](https://github.com/rguinee)! - `formAction`, `formMethod`, `formEnctype`, `formNoValidate` and `formTarget` on `cs-button` now work when set as properties, as React does. Whichever of the attribute or property is set last wins. A function set as `formAction` logs a console warning, and the form's own action runs.
+
+- [#471](https://github.com/CruGlobal/cornerstone-design-system/pull/471) [`bbfb51b`](https://github.com/CruGlobal/cornerstone-design-system/commit/bbfb51b18e27ace767e4ecf5f9e29704b384ab05) Thanks [@rguinee](https://github.com/rguinee)! - `preventDefault()` in a `click` listener now stops a submit or reset `cs-button`, as with a native button. Each listener runs once per click, except that on a page that uses htmx 1 or 2, listeners around the button still hear a second one. A submit button works right under a shadow root, and `type` does nothing on a link.
+
+- [#471](https://github.com/CruGlobal/cornerstone-design-system/pull/471) [`bbfb51b`](https://github.com/CruGlobal/cornerstone-design-system/commit/bbfb51b18e27ace767e4ecf5f9e29704b384ab05) Thanks [@rguinee](https://github.com/rguinee)! - A submit `cs-button` with an attribute such as Alpine's `@click`, or in a form with a field named `append`, now sends the form, a `value` of `0` is sent as `0`, and one of `false` is sent empty. Enter in a Cornerstone field skips a `cs-button` that has an `href`.
+
+- [#480](https://github.com/CruGlobal/cornerstone-design-system/pull/480) [`0f5445d`](https://github.com/CruGlobal/cornerstone-design-system/commit/0f5445d8b0eccc73f0d4906ee2ceab51d67c121d) Thanks [@rguinee](https://github.com/rguinee)! - Enter in a Cornerstone text field clicks a native submit button, so its `click` listeners run and can cancel the send. Shift+Enter works too, and so does a form with a field named `elements` or `requestSubmit`.
+
 ## 0.15.0
 
 ### Breaking
