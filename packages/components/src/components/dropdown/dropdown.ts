@@ -332,6 +332,18 @@ export default class CsDropdown extends CornerstoneElement {
     this.dispatchEvent(new CsAfterShowEvent());
   }
 
+  /** Whether `element` is in a submenu that is closed, or closing and about to hide what it holds. */
+  private isInClosedSubmenu(element: Element) {
+    for (let item = element.closest('[slot="submenu"]'); item;) {
+      const parent = item.parentElement as CsDropdownItem | null;
+      if (!parent?.submenuOpen) {
+        return true;
+      }
+      item = parent.closest('[slot="submenu"]');
+    }
+    return false;
+  }
+
   /** The root this dropdown is in, and every root above it. */
   private getRoots() {
     const roots = [this.getRootNode() as Document | ShadowRoot];
@@ -356,6 +368,7 @@ export default class CsDropdown extends CornerstoneElement {
       (element) =>
         element instanceof HTMLElement &&
         element !== placed &&
+        !this.isInClosedSubmenu(element) &&
         element.closest('cs-dropdown') === this &&
         !element.matches(':disabled, [disabled]') &&
         content.some((root) => root.contains(element)),

@@ -1281,6 +1281,35 @@ describe('<cs-dropdown>', () => {
       expect(document.activeElement === input).to.be.true;
     });
 
+    it('should move focus out of a submenu that is closing when reopened during the hide animation', async () => {
+      const dropdown = await clientFixture<CsDropdown>(html`
+        <cs-dropdown>
+          <button slot="trigger">Menu</button>
+          <cs-dropdown-item id="parent">
+            Parent
+            <cs-dropdown-item slot="submenu" id="child">Child</cs-dropdown-item>
+          </cs-dropdown-item>
+        </cs-dropdown>
+      `);
+      const parent = dropdown.querySelector<CsDropdownItem>('#parent')!;
+      const child = dropdown.querySelector<CsDropdownItem>('#child')!;
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      dropdown.open = true;
+      await shown;
+      await parent.openSubmenu();
+      await waitUntil(() => document.activeElement === child);
+
+      const hiding = oneEvent(dropdown, 'cs-hide');
+      dropdown.open = false;
+      await hiding;
+      dropdown.open = true;
+      await waitUntil(() => parent.submenuElement.hidden);
+      await nextFrame();
+
+      expect(dropdown.open).to.be.true;
+      expect(document.activeElement === parent).to.be.true;
+    });
+
     // The browser applies `autofocus` on the next frame, so the frame is held back to see who has focus before it.
     for (const opener of ['the app', 'its trigger']) {
       it(`should ${opener === 'the app' ? 'leave the next frame to' : 'not wait for'} autofocus beside it when opened by ${opener}`, async () => {
