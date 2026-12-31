@@ -35,8 +35,8 @@ const hiddenStyles = {
   'white-space': 'nowrap',
 };
 
-// htmx 2 puts this property on every form on its page, even one with no `hx-*` attribute. It never reads
-// `event.submitter`, and learns which button was used last, submit or reset, from a click on a native one. htmx 4 has no
+// htmx 1 and 2 put this property on every form on its page, even one with no `hx-*` attribute. They never read
+// `event.submitter`, and learn which button was used last, submit or reset, from a click on a native one. htmx 4 has no
 // such mark and needs no help, because it reads `event.submitter`.
 const htmx2Mark = 'htmx-internal-data';
 
