@@ -766,12 +766,37 @@ describe('<cs-dropdown>', () => {
         });
       });
 
+      describe('rendered open', () => {
+        it('should fire cs-after-show and move focus to the first item', async () => {
+          const afterShowSpy = sinon.spy();
+          document.addEventListener('cs-after-show', afterShowSpy);
+
+          try {
+            const el = await fixture<CsDropdown>(html`
+              <cs-dropdown open>
+                <cs-button slot="trigger">Dropdown</cs-button>
+                <cs-dropdown-item>One</cs-dropdown-item>
+              </cs-dropdown>
+            `);
+            await waitUntil(() => afterShowSpy.called);
+
+            expect(afterShowSpy.callCount).to.equal(1);
+            expect(document.activeElement).to.equal(el.querySelector('cs-dropdown-item'));
+          } finally {
+            document.removeEventListener('cs-after-show', afterShowSpy);
+          }
+        });
+      });
+
       describe('closing with Tab', () => {
         async function openMenu() {
           const el = await fixture<CsDropdown>(html`
             <cs-dropdown>
               <cs-button slot="trigger">Dropdown</cs-button>
-              <cs-dropdown-item>One</cs-dropdown-item>
+              <cs-dropdown-item id="parent">
+                One
+                <cs-dropdown-item slot="submenu">Child</cs-dropdown-item>
+              </cs-dropdown-item>
             </cs-dropdown>
           `);
           el.open = true;
@@ -796,9 +821,13 @@ describe('<cs-dropdown>', () => {
           expect(afterHideSpy.callCount).to.equal(1);
         });
 
-        it('should stay open when cs-hide is prevented', async () => {
+        it('should stay open, submenu and all, when cs-hide is prevented', async () => {
           const el = await openMenu();
+          const parent = el.querySelector<CsDropdownItem>('#parent')!;
+          await parent.openSubmenu();
+          const showSpy = sinon.spy();
           const hideSpy = sinon.spy((event: Event) => event.preventDefault());
+          el.addEventListener('cs-show', showSpy);
           el.addEventListener('cs-hide', hideSpy);
 
           await sendKeys({ press: 'Tab' });
@@ -806,8 +835,30 @@ describe('<cs-dropdown>', () => {
           await settleAnimations(el);
 
           expect(hideSpy.callCount).to.equal(1);
+          expect(showSpy.callCount, 'cs-show for a menu that never closed').to.equal(0);
           expect(el.open).to.be.true;
           expect(el.shadowRoot!.querySelector('cs-popup')!.active).to.be.true;
+          expect(parent.submenuOpen).to.be.true;
+        });
+
+        it('should stay open when cs-show and cs-hide are both prevented', async () => {
+          const el = await openMenu();
+          let events = 0;
+          // Past a few turns it is a loop that would hang the page, so let it end and fail below.
+          const prevent = (event: Event) => {
+            events += 1;
+            if (events < 5) {
+              event.preventDefault();
+            }
+          };
+          el.addEventListener('cs-show', prevent);
+          el.addEventListener('cs-hide', prevent);
+
+          await sendKeys({ press: 'Tab' });
+          await el.updateComplete;
+
+          expect(events).to.equal(1);
+          expect(el.open).to.be.true;
         });
       });
 
@@ -828,9 +879,11 @@ describe('<cs-dropdown>', () => {
           `);
           const first = el.querySelector<CsDropdown>('#first')!;
           const second = el.querySelector<CsDropdown>('#second')!;
+          const shown = oneEvent(first, 'cs-after-show');
           first.open = true;
           await first.updateComplete;
           await settleAnimations(first);
+          await shown;
           return { el, first, second, section: el.querySelector('section')! };
         }
 
@@ -868,6 +921,81 @@ describe('<cs-dropdown>', () => {
           await first.updateComplete;
           expect(second.open).to.be.true;
           expect(first.open, 'open after another dropdown opened').to.be.false;
+        });
+
+        it('should get no events from a dropdown that was opening when it is removed', async () => {
+          const { first, second } = await openFirstOfTwo();
+          const hideSpy = sinon.spy();
+          first.addEventListener('cs-hide', hideSpy);
+
+          second.open = true;
+          first.remove();
+          await second.updateComplete;
+          await settleAnimations(second);
+          await first.updateComplete;
+
+          expect(second.open).to.be.true;
+          expect(hideSpy.callCount).to.equal(0);
+        });
+
+        for (const when of ['before it opens', 'while cs-show fires']) {
+          it(`should get no events when removed ${when}, and close on Escape when put back`, async () => {
+            const { first, second, section } = await openFirstOfTwo();
+            first.open = false;
+            await first.updateComplete;
+            await settleAnimations(first);
+
+            first.open = true;
+            if (when === 'before it opens') {
+              first.remove();
+            } else {
+              first.addEventListener('cs-show', () => first.remove(), { once: true });
+            }
+            await first.updateComplete;
+            await aTimeout(0);
+            const hideSpy = sinon.spy();
+            first.addEventListener('cs-hide', hideSpy);
+            second.open = true;
+            await second.updateComplete;
+            await settleAnimations(second);
+            expect(second.open).to.be.true;
+            expect(hideSpy.callCount).to.equal(0);
+
+            section.append(first);
+            await first.updateComplete;
+            await sendKeys({ press: 'Escape' });
+            await first.updateComplete;
+            expect(first.open).to.be.false;
+          });
+        }
+
+        it('should select with Space after it is moved while a typed letter is remembered', async () => {
+          const { first, section } = await openFirstOfTwo();
+          const item = first.querySelector('cs-dropdown-item')!;
+          const selectSpy = sinon.spy();
+          first.addEventListener('cs-select', selectSpy);
+          await sendKeys({ press: 'o' });
+
+          section.append(first);
+          await first.updateComplete;
+          item.focus();
+          await sendKeys({ press: 'Space' });
+
+          expect(selectSpy.callCount).to.equal(1);
+        });
+
+        it('should finish opening when reopened and moved during the hide animation', async () => {
+          const { first, section } = await openFirstOfTwo();
+          first.open = false;
+          await first.updateComplete;
+
+          const shown = oneEvent(first, 'cs-after-show');
+          first.open = true;
+          section.append(first);
+          await shown;
+
+          expect(first.open).to.be.true;
+          expect(document.activeElement).to.equal(first.querySelector('cs-dropdown-item'));
         });
 
         it('should close the open dropdown when it is put back open', async () => {
@@ -1710,6 +1838,39 @@ describe('<cs-dropdown>', () => {
   }
 
   describe('dismissible stack', () => {
+    // Last in the file: a modal dialog uses up the page's one native `autofocus`, which a test above needs.
+    for (const fixture of fixtures) {
+      it(`should leave Escape to a dialog opened over a dropdown that is then moved, with "${fixture.type}" rendering`, async () => {
+        const el = await fixture<HTMLDivElement>(html`
+          <div>
+            <cs-dropdown>
+              <cs-button slot="trigger">Dropdown</cs-button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+            <section></section>
+            <cs-dialog label="Over it"></cs-dialog>
+          </div>
+        `);
+        const dropdown = el.querySelector('cs-dropdown')!;
+        const dialog = el.querySelector('cs-dialog')!;
+        dropdown.open = true;
+        await dropdown.updateComplete;
+        await settleAnimations(dropdown);
+        const shown = oneEvent(dialog, 'cs-after-show');
+        dialog.open = true;
+        await shown;
+
+        el.querySelector('section')!.append(dropdown);
+        await dropdown.updateComplete;
+        const hidden = oneEvent(dialog, 'cs-after-hide');
+        await sendKeys({ press: 'Escape' });
+        await hidden;
+
+        expect(dialog.open).to.be.false;
+        expect(dropdown.open).to.be.true;
+      });
+    }
+
     it('should only close the dropdown when pressing Escape on a dropdown with a popover inside', async () => {
       const el = await fixtures[0]<HTMLDivElement>(html`
         <div>

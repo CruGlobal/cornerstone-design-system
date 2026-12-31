@@ -72,6 +72,8 @@ export default class CsDropdown extends CornerstoneElement {
   // when it leaves the slot or the dropdown leaves the page.
   private contractTrigger: AriaContract | null = null;
   private openedByTrigger = false;
+  // Set when it leaves the page open, so that it takes its document listeners up again if it comes back.
+  private leftWhileOpen = false;
   private readonly warnedTriggers = new WeakSet<Element>();
 
   @query('slot:not([name])') defaultSlot: HTMLSlotElement;
@@ -116,23 +118,31 @@ export default class CsDropdown extends CornerstoneElement {
       void this.syncAriaAttributes();
     }
 
-    // Still open from before it left. An open that has not run yet, or that `cs-show` stopped, has no active popup.
-    if (this.open && this.popup?.active) {
+    // Put back while still open.
+    if (this.leftWhileOpen && this.open) {
       this.addOpenListeners();
     }
+    this.leftWhileOpen = false;
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this.releaseContractTrigger();
     clearInterval(this.userTypedTimeout);
+    this.userTypedQuery = '';
     this.closeAllSubmenus();
 
     // Clean up all submenu positioning
     this.submenuCleanups.forEach((cleanup) => cleanup());
     this.submenuCleanups.clear();
 
-    this.removeOpenListeners();
+    // A move connects again before this runs, so a moved dropdown keeps its listeners and its place in the Escape order.
+    queueMicrotask(() => {
+      if (!this.isConnected && openDropdowns.has(this)) {
+        this.removeOpenListeners();
+        this.leftWhileOpen = true;
+      }
+    });
   }
 
   firstUpdated(changedProperties: PropertyValues<typeof this>) {
@@ -159,7 +169,6 @@ export default class CsDropdown extends CornerstoneElement {
       if (this.open) {
         await this.showMenu();
       } else {
-        this.closeAllSubmenus();
         await this.hideMenu();
       }
     }
@@ -265,7 +274,12 @@ export default class CsDropdown extends CornerstoneElement {
 
   /** Closes any other open dropdown and starts listening on the document for what closes this one. */
   private addOpenListeners() {
-    openDropdowns.forEach((dropdown) => (dropdown.open = false));
+    openDropdowns.forEach((dropdown) => {
+      // One removed a moment ago can still be in the list, and is to be left alone.
+      if (dropdown.isConnected) {
+        dropdown.open = false;
+      }
+    });
     openDropdowns.add(this);
     registerDismissible(this);
     document.addEventListener('keydown', this.handleDocumentKeyDown);
@@ -288,15 +302,8 @@ export default class CsDropdown extends CornerstoneElement {
       return;
     }
 
-    const focused = getDeepestActiveElement();
     const { openedByTrigger } = this;
     this.openedByTrigger = false;
-    const showEvent = new CsShowEvent();
-    this.dispatchEvent(showEvent);
-    if (showEvent.defaultPrevented) {
-      this.open = false;
-      return;
-    }
 
     // Already open, as after a cancelled cs-hide: nothing to do. Mid-hide the popup is still active but the hide has
     // already dropped this entry, along with the document listeners and the dismissible entry, so a reopen must put
@@ -305,11 +312,21 @@ export default class CsDropdown extends CornerstoneElement {
       return;
     }
 
+    const focused = getDeepestActiveElement();
+    const showEvent = new CsShowEvent();
+    this.dispatchEvent(showEvent);
+    if (showEvent.defaultPrevented) {
+      this.open = false;
+      return;
+    }
+
     this.popup.active = true; // Use cs-popup's active property instead of showPopover
     this.open = true;
-    // Removed before it opened, or by a `cs-show` listener: `connectedCallback()` does this if it comes back.
+    // Removed before it opened, or by a `cs-show` listener: `connectedCallback()` adds them if it comes back.
     if (this.isConnected) {
       this.addOpenListeners();
+    } else {
+      this.leftWhileOpen = true;
     }
     this.syncAriaAttributes();
 
@@ -419,6 +436,8 @@ export default class CsDropdown extends CornerstoneElement {
     }
 
     this.open = false;
+    this.leftWhileOpen = false;
+    this.closeAllSubmenus();
     this.removeOpenListeners();
     this.syncAriaAttributes();
 
