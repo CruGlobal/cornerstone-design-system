@@ -48,7 +48,7 @@
     "prettier": "^3.8.3",
     "prismjs": "^1.30.0",
     "remark-directive": "^4.0.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "unist-util-visit": "^5.1.0"
   }
 }
