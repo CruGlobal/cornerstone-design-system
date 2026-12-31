@@ -302,10 +302,12 @@ export default class CsDropdown extends CornerstoneElement {
     if (!this.open || !this.isConnected) {
       return;
     }
-    // With nothing focused, the browser applies `autofocus` on the next frame, unless something takes focus first.
+    // With nothing focused, the browser applies `autofocus` on the next frame, unless something takes focus first. In the
+    // rest of the page it does that only while the page loads.
     const awaitsAutofocus =
-      focused === document.body && [document, this].some((root) => root.querySelector('[autofocus]') !== null);
-    const placed = awaitsAutofocus ? null : this.focusInitialItem([focused]);
+      focused === document.body &&
+      (document.readyState === 'complete' ? this : document).querySelector('[autofocus]') !== null;
+    const placed = awaitsAutofocus ? null : this.focusInitialItem(focused);
 
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     if (!this.open || !this.isConnected) {
@@ -315,9 +317,9 @@ export default class CsDropdown extends CornerstoneElement {
       }
       return;
     }
-    // Check again after that frame: an app that fills the menu on cs-show can put another item first, and a popup whose
-    // anchor was just slotted is only usable now.
-    this.focusInitialItem([focused, placed ?? focused]);
+    // Check again after that frame: an app that fills the menu on cs-show can put another item first or replace them all,
+    // and a popup whose anchor was just slotted is only usable now.
+    this.focusInitialItem(focused, placed);
 
     await animation;
     if (!this.open || !this.isConnected) {
@@ -327,34 +329,36 @@ export default class CsDropdown extends CornerstoneElement {
   }
 
   /**
-   * Moves focus to the first item of the open menu, but only from `origins`. Focus anywhere else was put there by the
-   * user or the app while the menu was opening, and stays. Returns the item it focused, or null.
+   * Moves focus to the first item of the open menu from `focused`, the element that had it when the menu opened. Focus
+   * anywhere else was put there by the user or the app, and stays. The item an earlier call placed focus on doesn't
+   * count, nor does the body, which is where focus goes when that item is removed. Returns the item it focused, or null.
    */
-  private focusInitialItem(origins: (Element | null | undefined)[]) {
+  private focusInitialItem(focused: Element | undefined, placed: CsDropdownItem | null = null) {
     const submenu = this.getCurrentSubmenuItem();
     const items = submenu ? this.getSubmenuItems(submenu) : this.getItems();
-    const activeEls = [...activeElements()];
-
-    if (origins.includes(activeEls.at(-1))) {
-      const [firstItem] = items;
-      items.forEach((item) => (item.active = item === firstItem));
-      firstItem?.focus({ preventScroll: true });
-      return firstItem ?? null;
-    }
-
     const content = this.defaultSlot.assignedElements({ flatten: true });
+    const activeEls = [...activeElements()];
     const focusedContent = activeEls.find(
       (element) =>
         element instanceof HTMLElement &&
+        element !== placed &&
         element.closest('cs-dropdown') === this &&
         !element.matches(':disabled, [disabled]') &&
         content.some((root) => root.contains(element)),
     );
+    const origins = placed ? [focused, placed, document.body] : [focused];
+    const movesFocus = !focusedContent && origins.includes(activeEls.at(-1));
 
     // A focused control inside a row keeps that row active. With focus outside the menu, no row stays active from the
     // last time it was open.
-    items.forEach((item) => (item.active = focusedContent !== undefined && item.contains(focusedContent)));
-    return null;
+    const activeItem = movesFocus ? items[0] : items.find((item) => focusedContent && item.contains(focusedContent));
+    items.forEach((item) => (item.active = item === activeItem));
+    if (!movesFocus) {
+      return null;
+    }
+
+    activeItem?.focus({ preventScroll: true });
+    return activeItem ?? null;
   }
 
   /** Hides the dropdown menu. This should only be called from within updated(). */

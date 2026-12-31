@@ -1248,6 +1248,68 @@ describe('<cs-dropdown>', () => {
       expect(document.activeElement === added).to.be.true;
     });
 
+    it('should focus the first item when an app replaces the items while the menu opens', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const added = document.createElement('cs-dropdown-item');
+      added.textContent = 'Zero';
+      await beforeFirstFrame(dropdown, async () => {
+        dropdown.querySelectorAll('cs-dropdown-item').forEach((item) => item.remove());
+        dropdown.append(added);
+        await added.updateComplete;
+      });
+      expect(document.activeElement === added).to.be.true;
+    });
+
+    it('should leave focus on a control in the menu when reopened during the hide animation', async () => {
+      const host = await createDropdown();
+      const dropdown = host.querySelector('cs-dropdown')!;
+      const input = dropdown.querySelector('input')!;
+      const animation = await startOpening(dropdown);
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      animation.finish();
+      await shown;
+      input.focus();
+      const hiding = oneEvent(dropdown, 'cs-hide');
+      dropdown.open = false;
+      await hiding;
+      dropdown.open = true;
+      await dropdown.updateComplete;
+      await nextFrame();
+      await nextFrame();
+
+      expect(document.activeElement === input).to.be.true;
+    });
+
+    for (const readyState of ['loading', 'complete']) {
+      it(`should ${readyState === 'loading' ? 'wait for' : 'ignore'} autofocus elsewhere on a page that is ${readyState}`, async () => {
+        const host = await clientFixture<HTMLDivElement>(html`
+          <div>
+            <cs-dropdown>
+              <button slot="trigger">Menu</button>
+              <cs-dropdown-item>One</cs-dropdown-item>
+            </cs-dropdown>
+            <input autofocus aria-label="Search" />
+          </div>
+        `);
+        const dropdown = host.querySelector('cs-dropdown')!;
+        (document.activeElement as HTMLElement).blur();
+        const state = sinon.stub(document, 'readyState').value(readyState);
+        const clock = useFakeFrameClock();
+        try {
+          dropdown.open = true;
+          await dropdown.updateComplete;
+          await dropdown.shadowRoot!.querySelector('cs-popup')!.updateComplete;
+          await aTimeout(0);
+          const focusedItem = document.activeElement === dropdown.querySelector('cs-dropdown-item');
+          expect(focusedItem).to.equal(readyState === 'complete');
+        } finally {
+          clock.restore();
+          state.restore();
+        }
+      });
+    }
+
     it('should focus the first item of a dropdown added already open while another control has focus', async () => {
       const host = await clientFixture<HTMLDivElement>(html`<div><button>Add a menu</button></div>`);
       host.querySelector('button')!.focus();

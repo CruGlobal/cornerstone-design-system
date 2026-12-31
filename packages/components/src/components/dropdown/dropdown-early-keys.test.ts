@@ -95,7 +95,7 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
   }
 
   for (const fixture of fixtures) {
-    for (const press of ['Enter', 'Space', 'ArrowRight']) {
+    for (const press of ['Enter', 'Space']) {
       it(`should not act on an item with the ${press} an app opened the menu with, with "${fixture.type}" rendering`, async () => {
         const dropdown = await fixture<CsDropdown>(html`
           <cs-dropdown>
@@ -115,13 +115,16 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
 
         trigger.focus();
         const shown = oneEvent(dropdown, 'cs-after-show');
-        await sendKeys({ down: press });
-        await shown;
+        try {
+          await sendKeys({ down: press });
+          await shown;
 
-        expect(selections).to.deep.equal([]);
-        expect(dropdown.open).to.be.true;
-        expect(focusedId()).to.equal('apple');
-        await sendKeys({ up: press });
+          expect(selections).to.deep.equal([]);
+          expect(dropdown.open).to.be.true;
+          expect(focusedId()).to.equal('apple');
+        } finally {
+          await sendKeys({ up: press });
+        }
       });
     }
   }
@@ -158,6 +161,32 @@ describe('<cs-dropdown> keys pressed while the menu is opening', () => {
       await new Promise((resolve) => setTimeout(resolve));
       await nextFrame();
     }
+
+    it('should not open a submenu with the ArrowRight an app opened the menu with', async () => {
+      const dropdown = await clientFixture<CsDropdown>(html`
+        <cs-dropdown>
+          <cs-button slot="trigger" id="trigger">Fruit</cs-button>
+          <cs-dropdown-item id="more">
+            More
+            <cs-dropdown-item slot="submenu" id="grape">Grape</cs-dropdown-item>
+          </cs-dropdown-item>
+        </cs-dropdown>
+      `);
+      const trigger = dropdown.querySelector<HTMLElement>('#trigger')!;
+      const more = dropdown.querySelector<CsDropdownItem>('#more')!;
+      trigger.addEventListener('keydown', () => {
+        dropdown.open = true;
+      });
+      await waitUntil(() => more.active && more.hasSubmenu);
+
+      trigger.focus();
+      const shown = oneEvent(dropdown, 'cs-after-show');
+      await sendKeys({ press: 'ArrowRight' });
+      await shown;
+
+      expect(more.submenuOpen).to.be.false;
+      expect(focusedId()).to.equal('more');
+    });
 
     it('should keep the item an arrow key moved to when the submenu finishes opening', async () => {
       const { dropdown, more } = await startOpeningSubmenu();
