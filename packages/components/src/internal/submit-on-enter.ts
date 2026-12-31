@@ -24,6 +24,9 @@ export function submitOnEnter<T extends HTMLElement>(event: KeyboardEvent, el: T
   }
 }
 
+// Forms where Enter was pressed before their submit button loaded, so pressing it twice sends once.
+const waitingForms = new WeakSet<HTMLFormElement>();
+
 export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
   let form: HTMLFormElement | null = null;
 
@@ -36,6 +39,23 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
   }
 
   if (!form) {
+    return;
+  }
+
+  // Until `<cs-button>` loads, its buttons aren't in `form.elements`, so any other choice could be the wrong button.
+  const unloadedButton =
+    !customElements.get('cs-button') && form.querySelector<CsButton>('cs-button[type="submit"]:not([href])');
+  if (unloadedButton) {
+    if (!waitingForms.has(form)) {
+      waitingForms.add(form);
+      void customElements
+        .whenDefined('cs-button')
+        .then(() => unloadedButton.updateComplete)
+        .then(() => {
+          waitingForms.delete(form);
+          submitForm(el);
+        });
+    }
     return;
   }
 
@@ -59,11 +79,6 @@ export function submitForm(el: HTMLElement | CornerstoneFormAssociatedElement) {
     if (!button.matches(':disabled')) {
       button.click();
     }
-    return;
-  }
-
-  // A submit button that has not loaded yet isn't in `form.elements`, but the form does have one.
-  if (form.querySelector('cs-button[type="submit"]:not(:defined, [href])')) {
     return;
   }
 

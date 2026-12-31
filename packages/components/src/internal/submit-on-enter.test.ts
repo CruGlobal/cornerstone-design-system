@@ -223,6 +223,51 @@ describe('submitOnEnter', () => {
         }
       });
 
+      // Not beside a native range, because Firefox ignores Enter in one.
+      it('should press the submit button from a slider', async () => {
+        const events = await pressEnter(html`
+          <form><cs-slider label="Size"></cs-slider><cs-button type="submit" id="save">Save</cs-button></form>
+        `);
+        expect(events).to.deep.equal(['click save', 'submit']);
+      });
+
+      it('should wait for a submit button that has not loaded, then press it once', async () => {
+        const form = await fixture<HTMLFormElement>(html`
+          <form>
+            <cs-input></cs-input>
+            <cs-button type="submit" name="save">Save</cs-button>
+            <button name="delete">Delete</button>
+          </form>
+        `);
+        const submitters: string[] = [];
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submitters.push((event.submitter as HTMLButtonElement).name);
+        });
+
+        // The page has already loaded it, so act as if the registry has not.
+        let load = () => {};
+        const loaded = new Promise<void>((resolve) => (load = resolve));
+        const get = sinon.stub(customElements, 'get').callThrough();
+        const whenDefined = sinon.stub(customElements, 'whenDefined').callThrough();
+        try {
+          get.withArgs('cs-button').returns(undefined);
+          whenDefined.withArgs('cs-button').returns(loaded.then(() => HTMLElement));
+          form.querySelector('cs-input')!.focus();
+          await sendKeys({ press: 'Enter' });
+          await sendKeys({ press: 'Enter' });
+          await aTimeout(50);
+          expect(submitters).to.deep.equal([]);
+        } finally {
+          get.restore();
+          whenDefined.restore();
+        }
+
+        load();
+        await aTimeout(50);
+        expect(submitters).to.deep.equal(['save']);
+      });
+
       for (const isDisabled of [true, false]) {
         it(`should ${isDisabled ? 'send nothing' : 'press the first button'} when an autosubmit code field is filled and that button is ${isDisabled ? 'disabled' : 'enabled'}`, async () => {
           const form = await fixture<HTMLFormElement>(html`
