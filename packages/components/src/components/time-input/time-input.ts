@@ -52,9 +52,6 @@ export type CsTimeInputSize = 'xs' | 's' | 'm' | 'l' | 'xl';
 export type CsTimeInputPlacement = 'top' | 'top-start' | 'top-end' | 'bottom' | 'bottom-start' | 'bottom-end';
 export type CsTimeInputHourFormat = 'auto' | '12' | '24';
 
-let uniqueId = 0;
-const generateId = (): string => `cs-time-input-${++uniqueId}`;
-
 const SINGLE_GROUP = 'single';
 
 /**
@@ -149,7 +146,9 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
 
   private readonly hasSlotController = new HasSlotController(this, 'hint', 'label', 'footer');
   private readonly localize = new LocalizeController(this);
-  private readonly popupId = generateId();
+  // Every id built on this stays in the shadow root, so it needs no random part. One would differ between the server and
+  // the browser, and after hydration `aria-activedescendant` would point at an option that isn't there.
+  private readonly popupId = 'popup';
   private readonly keyboardHelpId = `${this.popupId}-help`;
 
   private pendingValue: string | null = null;
@@ -399,20 +398,27 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       }
       this.addOpenListeners();
       this.popup.active = true;
+      // The columns can't take focus until the popup has rendered as active.
       await this.updateComplete;
-      await animateWithClass(this.popup.popup, 'show');
-      // Closed during the show animation: the hide that closed it owns the final state. The pending focus move
-      // belongs to this open, so drop it, or the next pointer open would move focus into the columns.
+      await this.popup.updateComplete;
+      // Focus moves before the show animation, not after it, or a key pressed meanwhile would step the segment. The
+      // move belongs to this open, so a close that got here first drops it, or the next pointer open would make it.
+      const { moveFocusToColumnOnShow } = this;
+      this.moveFocusToColumnOnShow = false;
       if (!this.isOpenAndEnabled) {
-        this.moveFocusToColumnOnShow = false;
+        return;
+      }
+      const animation = animateWithClass(this.popup.popup, 'show');
+      if (moveFocusToColumnOnShow) {
+        this.focusFirstColumn();
+      }
+      await animation;
+      // Closed during the show animation: the hide that closed it owns the final state.
+      if (!this.isOpenAndEnabled) {
         return;
       }
       // Center each column on its current value.
       this.scrollColumnsToCurrent();
-      if (this.moveFocusToColumnOnShow) {
-        this.moveFocusToColumnOnShow = false;
-        this.focusFirstColumn();
-      }
       this.dispatchEvent(new CsAfterShowEvent());
     } else {
       const hideEvent = new CsHideEvent();
@@ -718,10 +724,10 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
     // Popup-specific shortcuts the controller doesn't know about.
     if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();
-      this.moveFocusToColumnOnShow = true;
       if (this.open) {
         this.focusFirstColumn();
       } else {
+        this.moveFocusToColumnOnShow = true;
         this.show();
       }
       return;

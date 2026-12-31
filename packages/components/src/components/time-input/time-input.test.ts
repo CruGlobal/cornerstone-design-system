@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/t
 import { emulateMedia, sendKeys } from '@web/test-runner-commands';
 import sinon from 'sinon';
 import { expectAnimationDuration, expectNoMotion } from '../../internal/test/expect-animation-duration.js';
+import { finishAnimations, settleAnimations } from '../../internal/test/finish-animations.js';
 import { fixtures } from '../../internal/test/fixture.js';
 import { runFormControlBaseTests } from '../../internal/test/form-control-base-tests.js';
 import { serialize } from '../../utilities/form.js';
@@ -1103,6 +1104,89 @@ describe('<cs-time-input>', () => {
         );
         await el.updateComplete;
         await expect(el).to.be.accessible();
+      });
+    });
+  }
+
+  for (const fixture of fixtures) {
+    describe(`keys while the popup opens, with "${fixture.type}" rendering`, () => {
+      /** The segment or column that has focus. */
+      function focusedPart(el: CsTimeInput) {
+        const active = el.shadowRoot!.activeElement as HTMLElement | null;
+        return active?.dataset.segment ? `segment ${active.dataset.segment}` : `column ${active?.dataset.field}`;
+      }
+
+      /** Opens the popup by the keyboard or the expand button, with its show animation held open for 10s. */
+      async function startOpening(opener: string) {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input
+            lang="en-GB"
+            label="Start"
+            value="10:30"
+            style="--cs-show-duration: 10s"
+          ></cs-time-input>`,
+        );
+        const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+        if (opener === 'the expand button') {
+          el.shadowRoot!.querySelector<HTMLElement>('[part~="expand-button"]')!.click();
+        } else {
+          getSegment(el, 'hour').focus();
+          await sendKeys({ press: 'Alt+ArrowDown' });
+        }
+        await waitUntil(() => popup.popup.classList.contains('show'), 'the popup should start its show animation');
+        return { el, popup };
+      }
+
+      for (const opener of ['Alt+ArrowDown', 'the expand button']) {
+        for (const { key, value, focus, open } of [
+          { key: 'ArrowDown', value: '11:30', focus: 'column hour', open: true },
+          { key: 'ArrowUp', value: '09:30', focus: 'column hour', open: true },
+          { key: 'Tab', value: '10:30', focus: 'column minute', open: true },
+          { key: 'Enter', value: '10:30', focus: 'segment hour', open: false },
+          { key: 'Escape', value: '10:30', focus: 'segment hour', open: false },
+        ]) {
+          for (const timing of ['during', 'after']) {
+            it(`handles ${key} ${timing} the show animation, when opened by ${opener}`, async () => {
+              const { el, popup } = await startOpening(opener);
+              if (timing === 'after') {
+                const shown = oneEvent(el, 'cs-after-show');
+                finishAnimations(popup);
+                await shown;
+              }
+
+              await sendKeys({ press: key });
+              await settleAnimations(popup);
+              await settleAnimations(popup);
+              await waitUntil(() => popup.active === open);
+              await el.updateComplete;
+
+              expect(el.value).to.equal(value);
+              expect(el.open).to.equal(open);
+              expect(focusedPart(el)).to.equal(focus);
+            });
+          }
+        }
+      }
+
+      it('points aria-activedescendant at the current option as soon as the column has focus', async () => {
+        const { el } = await startOpening('Alt+ArrowDown');
+        const column = el.shadowRoot!.activeElement as HTMLElement;
+        expect(focusedPart(el)).to.equal('column hour');
+        const option = el.shadowRoot!.getElementById(column.getAttribute('aria-activedescendant')!)!;
+        expect(option.dataset.value).to.equal('10');
+        expect(option.getAttribute('aria-selected')).to.equal('true');
+      });
+
+      it('keeps the column an arrow key moved to when Alt+ArrowDown was pressed in an open popup', async () => {
+        const { el, popup } = await startOpening('Alt+ArrowDown');
+        getSegment(el, 'hour').focus();
+        await sendKeys({ press: 'Alt+ArrowDown' });
+        await sendKeys({ press: 'ArrowRight' });
+        expect(focusedPart(el)).to.equal('column minute');
+        const shown = oneEvent(el, 'cs-after-show');
+        finishAnimations(popup);
+        await shown;
+        expect(focusedPart(el)).to.equal('column minute');
       });
     });
   }
