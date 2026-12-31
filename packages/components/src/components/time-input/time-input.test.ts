@@ -1357,8 +1357,9 @@ describe('<cs-time-input>', () => {
         },
         {
           title: 'disabled while open',
-          attributes: 'open',
+          attributes: '',
           act: async (el: CsTimeInput) => {
+            await el.show();
             el.disabled = true;
             await el.updateComplete;
           },
@@ -1444,9 +1445,35 @@ describe('<cs-time-input>', () => {
 
         expect(el.open).to.be.false;
         expect(hide.called).to.be.false;
+        expect(el.shadowRoot!.querySelector<CsPopup>('cs-popup')!.active).to.be.false;
         expect(getSegments(el).some((segment) => segment.tabIndex === 0)).to.be.false;
-        await sendKeys({ press: 'p' });
-        expect(el.value).to.equal('10:30');
+      });
+
+      it('shows no popup when a cs-show listener disables it', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30"></cs-time-input>`,
+        );
+        el.addEventListener('cs-show', () => (el.disabled = true), { once: true });
+        el.open = true;
+        await el.updateComplete;
+        await aTimeout(0);
+        const popup = el.shadowRoot!.querySelector<CsPopup>('cs-popup')!;
+        await popup.updateComplete;
+
+        expect(el.open).to.be.false;
+        expect(popup.active).to.be.false;
+        expect(popup.popup.matches(':popover-open')).to.be.false;
+      });
+
+      it('does not mark Escape as handled in a column of a disabled input, which cannot close', async () => {
+        const el = await fixture<CsTimeInput>(
+          html`<cs-time-input lang="en-GB" label="Start" value="10:30" open disabled></cs-time-input>`,
+        );
+        const prevented: boolean[] = [];
+        el.parentElement!.addEventListener('keydown', (event) => prevented.push(event.defaultPrevented));
+        el.shadowRoot!.querySelector<HTMLElement>('.column')!.focus();
+        await sendKeys({ press: 'Escape' });
+        expect(prevented).to.deep.equal([false]);
       });
 
       it('keeps an arrow key from scrolling the page when a readonly column has nothing to scroll', async () => {

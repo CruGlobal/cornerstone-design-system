@@ -396,6 +396,8 @@ export default class CsTimeInput extends CornerstoneFormAssociatedElement {
       // `cs-hide` to refuse, and no focus to give back to a disabled field.
       this.removeOpenListeners();
       this.open = false;
+      // Set by hand in `handleOpenChange()`, so rendering `?active` alone can miss it.
+      this.popup.active = false;
     } else if (this.open && this.popup.active) {
       this.addOpenListeners();
     }
