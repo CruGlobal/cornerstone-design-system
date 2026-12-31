@@ -1322,6 +1322,43 @@ describe('<cs-button>', () => {
           });
         }
 
+        for (const [name, change] of [
+          ['disabled', (button: CsButton) => button.setAttribute('disabled', '')],
+          ['a link', (button: CsButton) => (button.href = '#next')],
+        ] as const) {
+          for (const isDuring of [false, true]) {
+            const when = isDuring ? 'during the click' : 'right after the click';
+
+            it(`should ${isDuring ? 'send nothing' : 'send its value'} when its label is replaced and it becomes ${name} ${when}`, async () => {
+              const form = await fixture<HTMLFormElement>(html`
+                <form>
+                  <cs-button type="submit" name="do" value="save"><span>Save</span></cs-button>
+                </form>
+              `);
+              const button = form.querySelector<CsButton>('cs-button')!;
+              const sent: unknown[] = [];
+              form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                sent.push(new FormData(form, event.submitter).get('do'));
+              });
+              button.addEventListener('click', () => {
+                button.innerHTML = '<b>Saving</b>';
+                if (isDuring) {
+                  change(button);
+                }
+              });
+
+              button.querySelector('span')!.click();
+              if (!isDuring) {
+                change(button);
+              }
+              await aTimeout(10);
+
+              expect(sent).to.deep.equal(isDuring ? [] : ['save']);
+            });
+          }
+        }
+
         it('should send a name of 0', async () => {
           const form = await fixture<HTMLFormElement>(html`
             <form><cs-button type="submit" value="yes">Go</cs-button></form>
