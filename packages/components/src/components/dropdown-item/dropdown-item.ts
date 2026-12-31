@@ -106,7 +106,7 @@ export default class CsDropdownItem extends CornerstoneElement implements Pick<A
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener?.('click', this.handleHostClick);
-    this.addEventListener?.('mouseenter', this.handleMouseEnter.bind(this));
+    this.addEventListener?.('mouseenter', this.handleMouseEnter);
     this.shadowRoot?.addEventListener?.('click', this.handleClick, { capture: true });
     this.shadowRoot?.addEventListener?.('slotchange', this.handleSlotChange);
   }
@@ -165,6 +165,12 @@ export default class CsDropdownItem extends CornerstoneElement implements Pick<A
   }
 
   private handleSlotChange = () => {
+    // Server-rendered slots fire before hydration, whose first render has to match the server's, with no submenu.
+    // `firstUpdated()` looks again.
+    if (!this.hasUpdated) {
+      return;
+    }
+
     this.hasSubmenu = this.hasSlotController.test('submenu');
     this.updateHasSubmenuState();
 
@@ -316,12 +322,12 @@ export default class CsDropdownItem extends CornerstoneElement implements Pick<A
   };
 
   /** Handles mouse enter to open the submenu */
-  private handleMouseEnter() {
+  private handleMouseEnter = () => {
     if (this.hasSubmenu && !this.disabled) {
       this.notifyParentOfOpening();
       this.submenuOpen = true;
     }
-  }
+  };
 
   render() {
     return html`
