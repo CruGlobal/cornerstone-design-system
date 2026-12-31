@@ -221,7 +221,7 @@ On Android, Chrome can also read the code from an incoming SMS with the [WebOTP 
 
 ### Autosubmit
 
-Add the `autosubmit` attribute to submit the containing form automatically when the last segment is filled. The `cs-complete` event fires first and is cancelable — call `preventDefault()` to stop the submission.
+Add the `autosubmit` attribute to submit the containing form automatically when the last segment is filled. The `cs-complete` event fires first and is cancelable — call `preventDefault()` to stop the submission. It clicks the form's first submit button, and does nothing while that button is disabled. With no submit button, it submits only when this is the form's one [text field](/form-controls#submitting-with-enter).
 
 ```html {.example}
 <form class="autosubmit">

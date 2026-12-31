@@ -13,6 +13,23 @@ use-cases:
 
 Cornerstone form controls are form-associated custom elements, meaning they will submit with forms just like native `<form>` controls. They also support constraint validation, which is the platform's version of client-side form validation.
 
+## Submitting with Enter
+
+<kbd>Enter</kbd> in `<cs-input>`, `<cs-number-input>`, `<cs-combobox>`, `<cs-otp-input>` or `<cs-slider>` sends the form the way it does in a native field. The date and time fields don't send it.
+
+- It clicks the form's first submit button. If that one is disabled, nothing happens, so put the main button first.
+- With no submit button, it sends the form only from its one text field, never from a slider. Date and time fields count as text fields. A checkbox, a select or a textarea doesn't.
+
+To stop it, cancel the key:
+
+```js
+field.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+  }
+});
+```
+
 ## Constraint Validation
 
 Client-side validation can be enabled through the browser's [Constraint Validation API](https://developer.mozilla.org/en-US/docs/Web/Guide/HTML/HTML5/Constraint_validation) for Cornerstone form controls. You can activate it using attributes such as `required`, `pattern`, `minlength`, `maxlength`, etc. Cornerstone implements many of the same attributes as native form controls, but check the documentation for a list of supported properties for each component.
